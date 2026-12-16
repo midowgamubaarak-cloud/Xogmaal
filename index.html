@@ -12,10 +12,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <!-- Firebase Modular SDK v11.6.1 (Real-Time Firestore Cloud Sync) -->
+  <!-- Firebase Modular SDK v11.6.1 (Real-Time Database RTDB + Firestore Cloud Sync) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getDatabase, ref as rtdbRef, set as rtdbSet, get as rtdbGet, onValue as rtdbOnValue, off as rtdbOff, goOnline as rtdbGoOnline } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
     import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore, doc, setDoc, getDoc, getDocFromCache, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     window.XogmaalCloudSDK = {
@@ -23,6 +24,13 @@
       getAuth,
       signInAnonymously,
       signInWithCustomToken,
+      getDatabase,
+      rtdbRef,
+      rtdbSet,
+      rtdbGet,
+      rtdbOnValue,
+      rtdbOff,
+      rtdbGoOnline,
       initializeFirestore,
       persistentLocalCache,
       persistentMultipleTabManager,
@@ -33,6 +41,7 @@
       getDocFromCache,
       onSnapshot
     };
+    window.dispatchEvent(new CustomEvent('xogmaal-firebase-sdk-ready'));
   </script>
 
   <script>
@@ -200,6 +209,9 @@
             </div>
           </div>
 
+          <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-950 leading-relaxed">
+            <strong><i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>Realtime Database (RTDB):</strong> Geli <code>databaseURL</code> si uu si toos ah ugu shaqeeyo <strong>Firebase Realtime Database</strong>. Hubi in Firebase Console &rarr; Realtime Database &rarr; Rules ay ku qoran yihiin <code>".read": true, ".write": true</code> (ama Auth).
+          </div>
           <div id="fb-modal-status-msg" class="hidden p-3.5 rounded-xl text-xs font-bold"></div>
 
           <div class="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -759,13 +771,33 @@
     let persistSaveTimer = null;
     let isRestoringFromStorage = false;
 
+    const XOGMAAL_CLIENT_ID = (() => {
+      try {
+        let cid = window.sessionStorage.getItem('XOGMAAL_CLIENT_ID');
+        if (!cid) {
+          cid = 'cli_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
+          window.sessionStorage.setItem('XOGMAAL_CLIENT_ID', cid);
+        }
+        return cid;
+      } catch (e) {
+        return 'cli_' + Math.random().toString(36).slice(2, 10);
+      }
+    })();
+
     let firebaseLiveState = {
       connected: false,
+      engine: 'rtdb', // 'rtdb' | 'firestore'
+      rtdbOnline: false,
+      permissionError: false,
       app: null,
       auth: null,
       db: null,
+      rtdb: null,
       unsubscribe: null,
+      connUnsub: null,
       isApplyingRemote: false,
+      isPushing: false,
+      pendingPayload: null,
       lastCloudSync: null,
       projectId: ''
     };
@@ -824,10 +856,14 @@
       }
       const wsView = document.getElementById('workspace-view');
       const isWorkspaceOpen = wsView ? !wsView.classList.contains('hidden') : false;
+      const modTime = Number(appState.lastModifiedAt) || 0;
 
       return {
-        version: '3.0',
-        savedAt: new Date().toISOString(),
+        version: '3.1',
+        savedAt: modTime > 0 ? new Date(modTime).toISOString() : null,
+        lastModifiedAt: modTime,
+        lastModifiedBy: appState.lastModifiedBy || '',
+        syncRevision: Number(appState.syncRevision) || 0,
         isWorkspaceOpen,
         billingCycle: appState.billingCycle,
         selectedPlan: appState.selectedPlan,
@@ -857,9 +893,14 @@
       };
     }
 
-    function persistAllDataImmediately(skipCloudPush = false) {
+    function persistAllDataImmediately(skipCloudPush = false, isDataMutation = false) {
       if (isRestoringFromStorage) return;
       try {
+        if (isDataMutation && !firebaseLiveState.isApplyingRemote) {
+          appState.lastModifiedAt = Date.now();
+          appState.lastModifiedBy = XOGMAAL_CLIENT_ID;
+          appState.syncRevision = (Number(appState.syncRevision) || 0) + 1;
+        }
         const fullState = buildFullPersistentState();
         const serialized = JSON.stringify(fullState);
         try {
@@ -876,9 +917,13 @@
         const statusTextEl = document.getElementById('ws-rtdb-status-text');
         if (statusTextEl) {
           const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          statusTextEl.textContent = firebaseLiveState.connected
-            ? `Cloud Synced ${timeStr} ✓`
-            : `Saved ${timeStr} ✓`;
+          if (firebaseLiveState.connected) {
+            statusTextEl.textContent = firebaseLiveState.permissionError
+              ? 'Rules Error 🔒'
+              : (firebaseLiveState.engine === 'rtdb' ? `RTDB Syncing ${timeStr}` : `Cloud Synced ${timeStr} ✓`);
+          } else {
+            statusTextEl.textContent = `Saved ${timeStr} ✓`;
+          }
         }
 
         if (!skipCloudPush && firebaseLiveState.connected && !firebaseLiveState.isApplyingRemote) {
@@ -889,16 +934,16 @@
       }
     }
 
-    function scheduleAutoSave(immediate = false) {
+    function scheduleAutoSave(immediate = false, isDataMutation = immediate) {
       if (isRestoringFromStorage) return;
       if (immediate) {
         if (persistSaveTimer) clearTimeout(persistSaveTimer);
-        persistAllDataImmediately();
+        persistAllDataImmediately(false, isDataMutation);
         return;
       }
       if (persistSaveTimer) clearTimeout(persistSaveTimer);
       persistSaveTimer = setTimeout(() => {
-        persistAllDataImmediately();
+        persistAllDataImmediately(false, isDataMutation);
       }, 150);
     }
 
@@ -906,6 +951,10 @@
       if (!saved || typeof saved !== 'object') return false;
       isRestoringFromStorage = true;
       try {
+        const parsedTime = Number(saved.lastModifiedAt) || (saved.savedAt ? new Date(saved.savedAt).getTime() : 0);
+        if (parsedTime > 0) appState.lastModifiedAt = parsedTime;
+        if (saved.lastModifiedBy) appState.lastModifiedBy = saved.lastModifiedBy;
+        if (saved.syncRevision !== undefined) appState.syncRevision = Number(saved.syncRevision) || 0;
         if (saved.billingCycle) appState.billingCycle = saved.billingCycle;
         if (saved.selectedPlan) appState.selectedPlan = saved.selectedPlan;
         if (saved.activeAccountingSubTab) appState.activeAccountingSubTab = saved.activeAccountingSubTab;
@@ -2270,7 +2319,7 @@
       syncWorkspaceHeader();
       renderWorkspaceSidebarModules();
       switchWorkspaceTab(targetTab);
-      scheduleAutoSave(true);
+      scheduleAutoSave(true, false);
     }
 
     function backToLanding() {
@@ -2278,7 +2327,7 @@
       document.getElementById('workspace-view').classList.add('hidden');
       document.getElementById('landing-view').classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      scheduleAutoSave(true);
+      scheduleAutoSave(true, false);
     }
 
     function toggleMobileSidebar() {
@@ -4133,6 +4182,8 @@
         });
       }
 
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('add-to-cart');
       showToast(`${qtyToAdd}x ${item.name} waa lagu daray dambiisha POS-ka.`, 'info');
       renderProcurementTab(document.getElementById('ws-content-area'));
     }
@@ -4153,6 +4204,8 @@
       } else {
         line.qty = nextQty;
       }
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('update-cart-qty');
       renderProcurementTab(document.getElementById('ws-content-area'));
     }
 
@@ -4160,6 +4213,8 @@
       if (!enforceEditPermission('ka saaro alaab dambiisha POS-ka')) return;
       if (!appState.posCart || !appState.posCart[lineIndex]) return;
       appState.posCart.splice(lineIndex, 1);
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('remove-cart-line');
       renderProcurementTab(document.getElementById('ws-content-area'));
     }
 
@@ -6057,15 +6112,78 @@
       const landingBadgeText = document.getElementById('landing-storage-badge-text');
       if (landingBadge && landingBadgeText) {
         if (firebaseLiveState.connected) {
-          landingBadge.className = 'cursor-pointer hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-300 text-[11px] font-bold';
-          landingBadgeText.textContent = `Firebase Cloud: ${firebaseLiveState.projectId} ✓`;
+          if (firebaseLiveState.permissionError) {
+            landingBadge.className = 'cursor-pointer hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-300 text-[11px] font-bold';
+            landingBadgeText.textContent = `Firebase Rules Error 🔒`;
+          } else {
+            landingBadge.className = 'cursor-pointer hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-300 text-[11px] font-bold';
+            const modeLabel = firebaseLiveState.engine === 'rtdb' ? 'RTDB Live' : 'Firestore';
+            landingBadgeText.textContent = `${modeLabel}: ${firebaseLiveState.projectId} ✓`;
+          }
         } else {
           landingBadge.className = 'cursor-pointer hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold';
           landingBadgeText.textContent = 'Xogta Waa Xafidan Tahay';
         }
       }
+
+      const wsBadge = document.getElementById('ws-rtdb-status-badge');
+      const wsText = document.getElementById('ws-rtdb-status-text');
+      if (wsBadge && wsText && firebaseLiveState.connected) {
+        if (firebaseLiveState.permissionError) {
+          wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+          wsText.textContent = 'RTDB Rules Error 🔒';
+        } else if (firebaseLiveState.engine === 'rtdb') {
+          wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+          wsText.textContent = firebaseLiveState.rtdbOnline ? 'RTDB Live ✓' : 'RTDB Connecting...';
+        }
+      }
+
       if (!document.getElementById('platform-admin-modal')?.classList.contains('hidden')) {
         renderPlatformAdminModalContent();
+      }
+    }
+
+    function normalizeRtdbUrl(urlStr, projectId) {
+      let clean = (urlStr || '').trim();
+      if (!clean) return '';
+      if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+        clean = 'https://' + clean;
+      }
+      return clean.replace(/\/+$/, '');
+    }
+
+    function applyIncomingCloudPayload(rawPayload) {
+      if (!rawPayload) return;
+      try {
+        const incoming = typeof rawPayload === 'string' ? JSON.parse(rawPayload) : rawPayload;
+        if (!incoming || !Array.isArray(incoming.companies)) return;
+
+        const incomingTime = Number(incoming.lastModifiedAt) || (incoming.savedAt ? new Date(incoming.savedAt).getTime() : 0);
+        const currentTime = Number(appState.lastModifiedAt) || 0;
+        const incomingRev = Number(incoming.syncRevision) || 0;
+        const currentRev = Number(appState.syncRevision) || 0;
+
+        if (incoming.lastModifiedBy === XOGMAAL_CLIENT_ID && incomingRev <= currentRev) {
+          return;
+        }
+
+        if (incomingTime > currentTime || (incoming.lastModifiedBy && incoming.lastModifiedBy !== XOGMAAL_CLIENT_ID && incomingTime >= currentTime)) {
+          firebaseLiveState.isApplyingRemote = true;
+          try {
+            applyRestoredFullState(incoming);
+            persistAllDataImmediately(true, false);
+            refreshActiveUIAfterSync();
+            const wsText = document.getElementById('ws-rtdb-status-text');
+            if (wsText) {
+              const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+              wsText.textContent = `RTDB Updated ${t} ✓`;
+            }
+          } finally {
+            firebaseLiveState.isApplyingRemote = false;
+          }
+        }
+      } catch (parseErr) {
+        console.warn('Cloud payload parse error:', parseErr);
       }
     }
 
@@ -6082,9 +6200,18 @@
           firebaseLiveState.unsubscribe();
           firebaseLiveState.unsubscribe = null;
         }
+        if (firebaseLiveState.connUnsub) {
+          firebaseLiveState.connUnsub();
+          firebaseLiveState.connUnsub = null;
+        }
+
+        const cleanConfig = { ...config };
+        if (cleanConfig.databaseURL) {
+          cleanConfig.databaseURL = normalizeRtdbUrl(cleanConfig.databaseURL, cleanConfig.projectId);
+        }
 
         const appName = `xogmaal-cloud-${Date.now()}`;
-        const app = sdk.initializeApp(config, appName);
+        const app = sdk.initializeApp(cleanConfig, appName);
         const auth = sdk.getAuth(app);
         try {
           await sdk.signInAnonymously(auth);
@@ -6092,7 +6219,100 @@
           console.warn('Firebase Anonymous Auth notice:', authErr);
         }
 
-        // Initialize Firestore with offline persistence & long-polling fallback for restricted networks/iframes
+        firebaseLiveState.permissionError = false;
+        const useRtdb = Boolean(cleanConfig.databaseURL && sdk.getDatabase);
+        const localSnapshot = buildFullPersistentState();
+        const localTime = Number(localSnapshot.lastModifiedAt) || 0;
+
+        if (useRtdb) {
+          const rtdb = sdk.getDatabase(app, cleanConfig.databaseURL);
+          try { sdk.rtdbGoOnline(rtdb); } catch (e) {}
+
+          const stateRef = sdk.rtdbRef(rtdb, 'xogmaal_platform/global_state_v1');
+          const connRef = sdk.rtdbRef(rtdb, '.info/connected');
+
+          firebaseLiveState.connUnsub = sdk.rtdbOnValue(connRef, (connSnap) => {
+            firebaseLiveState.rtdbOnline = connSnap.val() === true;
+            updateFirebaseStatusIndicators();
+          });
+
+          try {
+            const snap = await sdk.rtdbGet(stateRef);
+            if (snap && snap.exists() && snap.val()) {
+              const val = snap.val();
+              const remoteRaw = val.payload ? val.payload : val;
+              const remoteState = typeof remoteRaw === 'string' ? JSON.parse(remoteRaw) : remoteRaw;
+              const remoteTime = Number(remoteState?.lastModifiedAt) || (remoteState?.savedAt ? new Date(remoteState.savedAt).getTime() : 0);
+
+              if (Array.isArray(remoteState?.companies) && (remoteTime > localTime || localTime === 0)) {
+                firebaseLiveState.isApplyingRemote = true;
+                applyRestoredFullState(remoteState);
+                persistAllDataImmediately(true, false);
+                refreshActiveUIAfterSync();
+                firebaseLiveState.isApplyingRemote = false;
+              } else {
+                await sdk.rtdbSet(stateRef, {
+                  payload: JSON.stringify(localSnapshot),
+                  updatedAt: new Date().toISOString(),
+                  lastModifiedAt: localTime || Date.now(),
+                  lastModifiedBy: XOGMAAL_CLIENT_ID,
+                  projectId: cleanConfig.projectId
+                });
+              }
+            } else {
+              await sdk.rtdbSet(stateRef, {
+                payload: JSON.stringify(localSnapshot),
+                updatedAt: new Date().toISOString(),
+                lastModifiedAt: localTime || Date.now(),
+                lastModifiedBy: XOGMAAL_CLIENT_ID,
+                projectId: cleanConfig.projectId
+              });
+            }
+          } catch (rtdbErr) {
+            const errMsg = (rtdbErr?.message || '').toLowerCase();
+            if (errMsg.includes('permission_denied') || errMsg.includes('permission denied')) {
+              firebaseLiveState.permissionError = true;
+              throw new Error('Permission Denied: Fadlan Firebase Console -> Realtime Database -> Rules ka dhig ".read": true iyo ".write": true.');
+            }
+            console.warn('RTDB initial sync notice:', rtdbErr);
+          }
+
+          firebaseLiveState.unsubscribe = sdk.rtdbOnValue(
+            stateRef,
+            (dataSnap) => {
+              if (!dataSnap.exists() || firebaseLiveState.isApplyingRemote) return;
+              const val = dataSnap.val();
+              if (!val) return;
+              const remoteRaw = val.payload ? val.payload : val;
+              applyIncomingCloudPayload(remoteRaw);
+            },
+            (listenErr) => {
+              const msg = (listenErr?.message || '').toLowerCase();
+              if (msg.includes('permission_denied') || msg.includes('permission denied')) {
+                firebaseLiveState.permissionError = true;
+                updateFirebaseStatusIndicators();
+                showToast('Firebase RTDB Rules way xiran yihiin (Permission Denied).', 'error');
+              }
+            }
+          );
+
+          firebaseLiveState.engine = 'rtdb';
+          firebaseLiveState.rtdb = rtdb;
+          firebaseLiveState.db = null;
+          firebaseLiveState.connected = true;
+          firebaseLiveState.app = app;
+          firebaseLiveState.auth = auth;
+          firebaseLiveState.projectId = cleanConfig.projectId;
+          firebaseLiveState.lastCloudSync = new Date().toISOString();
+
+          updateFirebaseStatusIndicators();
+          if (!silent) {
+            showToast(`Si guul ah ayaa loogu xiray Firebase Realtime Database (${cleanConfig.projectId})!`, 'success');
+          }
+          return true;
+        }
+
+        // Fallback: Cloud Firestore
         let db;
         try {
           db = sdk.initializeFirestore(app, {
@@ -6104,9 +6324,6 @@
         }
 
         const stateDocRef = sdk.doc(db, 'xogmaal_platform', 'global_state_v1');
-        const localSnapshot = buildFullPersistentState();
-
-        // Safely attempt initial document fetch without throwing fatal offline errors
         let snap = null;
         let isOfflineMode = false;
         try {
@@ -6116,9 +6333,7 @@
           if (fetchErr?.code === 'unavailable' || msg.includes('offline') || msg.includes('network')) {
             isOfflineMode = true;
             try {
-              if (sdk.getDocFromCache) {
-                snap = await sdk.getDocFromCache(stateDocRef);
-              }
+              if (sdk.getDocFromCache) snap = await sdk.getDocFromCache(stateDocRef);
             } catch (cacheErr) {
               snap = null;
             }
@@ -6129,31 +6344,32 @@
 
         if (snap && snap.exists() && snap.data() && snap.data().payload) {
           const remoteState = JSON.parse(snap.data().payload);
-          const remoteTime = new Date(remoteState?.savedAt || 0).getTime();
-          const localTime = new Date(localSnapshot?.savedAt || 0).getTime();
-          if (remoteTime > localTime && Array.isArray(remoteState.companies)) {
+          const remoteTime = Number(remoteState?.lastModifiedAt) || (remoteState?.savedAt ? new Date(remoteState.savedAt).getTime() : 0);
+          if (Array.isArray(remoteState.companies) && (remoteTime > localTime || localTime === 0)) {
             firebaseLiveState.isApplyingRemote = true;
             applyRestoredFullState(remoteState);
-            persistAllDataImmediately(true);
+            persistAllDataImmediately(true, false);
             refreshActiveUIAfterSync();
             firebaseLiveState.isApplyingRemote = false;
           } else if (!isOfflineMode) {
             sdk.setDoc(stateDocRef, {
               payload: JSON.stringify(localSnapshot),
               updatedAt: new Date().toISOString(),
-              projectId: config.projectId
+              lastModifiedAt: localTime || Date.now(),
+              lastModifiedBy: XOGMAAL_CLIENT_ID,
+              projectId: cleanConfig.projectId
             }, { merge: true }).catch(() => {});
           }
         } else {
-          // Queue initial write (Firestore automatically syncs once connection is established)
           sdk.setDoc(stateDocRef, {
             payload: JSON.stringify(localSnapshot),
             updatedAt: new Date().toISOString(),
-            projectId: config.projectId
+            lastModifiedAt: localTime || Date.now(),
+            lastModifiedBy: XOGMAAL_CLIENT_ID,
+            projectId: cleanConfig.projectId
           }, { merge: true }).catch(() => {});
         }
 
-        // Real-Time Firestore Listener with graceful error handling
         firebaseLiveState.unsubscribe = sdk.onSnapshot(
           stateDocRef,
           { includeMetadataChanges: true },
@@ -6161,36 +6377,26 @@
             if (!docSnap.exists() || firebaseLiveState.isApplyingRemote) return;
             const data = docSnap.data();
             if (!data || !data.payload) return;
-            try {
-              const incoming = JSON.parse(data.payload);
-              const current = buildFullPersistentState();
-              const incomingTime = new Date(incoming?.savedAt || 0).getTime();
-              const currentTime = new Date(current?.savedAt || 0).getTime();
-              if (incomingTime > currentTime && Array.isArray(incoming.companies)) {
-                firebaseLiveState.isApplyingRemote = true;
-                applyRestoredFullState(incoming);
-                persistAllDataImmediately(true);
-                refreshActiveUIAfterSync();
-                firebaseLiveState.isApplyingRemote = false;
-              }
-            } catch (parseErr) {}
+            applyIncomingCloudPayload(data.payload);
           },
           (snapErr) => {
             console.warn('Firestore snapshot listener notice:', snapErr?.message || snapErr);
           }
         );
 
+        firebaseLiveState.engine = 'firestore';
         firebaseLiveState.connected = true;
         firebaseLiveState.app = app;
         firebaseLiveState.auth = auth;
         firebaseLiveState.db = db;
-        firebaseLiveState.projectId = config.projectId;
+        firebaseLiveState.rtdb = null;
+        firebaseLiveState.projectId = cleanConfig.projectId;
         firebaseLiveState.lastCloudSync = new Date().toISOString();
 
         updateFirebaseStatusIndicators();
         if (!silent) {
           if (isOfflineMode) {
-            showToast(`Firebase (${config.projectId}) waa lagu xiray (Offline Queue Active — wuu sync-garoobayaa markay internet-ku soo laabto).`, 'warning');
+            showToast(`Firebase (${config.projectId}) waa lagu xiray (Offline Queue Active).`, 'warning');
           } else {
             showToast(`Si guul ah ayaa loogu xiray Firebase Cloud (${config.projectId})!`, 'success');
           }
@@ -6204,30 +6410,69 @@
           const statusBox = document.getElementById('fb-modal-status-msg');
           if (statusBox) {
             statusBox.className = 'p-3.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
-            statusBox.textContent = `Khalad ayaa dhacay: ${err.message || 'Hubi furayaasha Firebase & Firestore Rules.'}`;
+            statusBox.textContent = `Khalad ayaa dhacay: ${err.message || 'Hubi furayaasha Firebase & Database Rules.'}`;
             statusBox.classList.remove('hidden');
           }
-          showToast('Ku xirista Firebase way fashilantay. Hubi furayaasha.', 'error');
+          showToast('Ku xirista Firebase way fashilantay. Hubi furayaasha ama Rules-ka.', 'error');
         }
         return false;
       }
     }
 
     async function pushToFirebaseCloud(snapshotObj = null) {
-      if (!firebaseLiveState.connected || !firebaseLiveState.db || firebaseLiveState.isApplyingRemote) return;
+      if (!firebaseLiveState.connected || firebaseLiveState.isApplyingRemote) return;
       const sdk = window.XogmaalCloudSDK;
       if (!sdk) return;
+
+      firebaseLiveState.pendingPayload = snapshotObj || buildFullPersistentState();
+      if (firebaseLiveState.isPushing) return;
+
+      firebaseLiveState.isPushing = true;
       try {
-        const payloadObj = snapshotObj || buildFullPersistentState();
-        const stateDocRef = sdk.doc(firebaseLiveState.db, 'xogmaal_platform', 'global_state_v1');
-        await sdk.setDoc(stateDocRef, {
-          payload: JSON.stringify(payloadObj),
-          updatedAt: new Date().toISOString(),
-          projectId: firebaseLiveState.projectId
-        }, { merge: true });
-        firebaseLiveState.lastCloudSync = new Date().toISOString();
+        while (firebaseLiveState.pendingPayload) {
+          const payloadObj = firebaseLiveState.pendingPayload;
+          firebaseLiveState.pendingPayload = null;
+
+          if (firebaseLiveState.engine === 'rtdb' && firebaseLiveState.rtdb) {
+            const stateRef = sdk.rtdbRef(firebaseLiveState.rtdb, 'xogmaal_platform/global_state_v1');
+            await sdk.rtdbSet(stateRef, {
+              payload: JSON.stringify(payloadObj),
+              updatedAt: new Date().toISOString(),
+              lastModifiedAt: Number(payloadObj.lastModifiedAt) || Date.now(),
+              lastModifiedBy: XOGMAAL_CLIENT_ID,
+              projectId: firebaseLiveState.projectId
+            });
+          } else if (firebaseLiveState.db) {
+            const stateDocRef = sdk.doc(firebaseLiveState.db, 'xogmaal_platform', 'global_state_v1');
+            await sdk.setDoc(stateDocRef, {
+              payload: JSON.stringify(payloadObj),
+              updatedAt: new Date().toISOString(),
+              lastModifiedAt: Number(payloadObj.lastModifiedAt) || Date.now(),
+              lastModifiedBy: XOGMAAL_CLIENT_ID,
+              projectId: firebaseLiveState.projectId
+            }, { merge: true });
+          }
+
+          firebaseLiveState.permissionError = false;
+          firebaseLiveState.lastCloudSync = new Date().toISOString();
+          const statusTextEl = document.getElementById('ws-rtdb-status-text');
+          if (statusTextEl) {
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            statusTextEl.textContent = firebaseLiveState.engine === 'rtdb'
+              ? `RTDB Synced ${timeStr} ✓`
+              : `Cloud Synced ${timeStr} ✓`;
+          }
+        }
       } catch (err) {
         console.warn('Cloud push error:', err);
+        const msg = (err?.message || '').toLowerCase();
+        if (msg.includes('permission_denied') || msg.includes('permission denied')) {
+          firebaseLiveState.permissionError = true;
+          updateFirebaseStatusIndicators();
+          showToast('Firebase Rules-ka way xiran yihiin (Permission Denied). Fur .read/.write!', 'error');
+        }
+      } finally {
+        firebaseLiveState.isPushing = false;
       }
     }
 
@@ -6237,7 +6482,7 @@
         return;
       }
       await pushToFirebaseCloud();
-      showToast('Xogta oo dhan waa la waafajiyay (Synced) Firebase Cloud!', 'success');
+      showToast('Xogta oo dhan waa la waafajiyay (Synced) Firebase!', 'success');
     }
 
     async function saveAndConnectFirebase(e) {
@@ -6274,11 +6519,18 @@
         firebaseLiveState.unsubscribe();
         firebaseLiveState.unsubscribe = null;
       }
+      if (firebaseLiveState.connUnsub) {
+        firebaseLiveState.connUnsub();
+        firebaseLiveState.connUnsub = null;
+      }
       window.localStorage.removeItem(XOGMAAL_FB_CONFIG_KEY);
       firebaseLiveState.connected = false;
+      firebaseLiveState.rtdbOnline = false;
+      firebaseLiveState.permissionError = false;
       firebaseLiveState.app = null;
       firebaseLiveState.auth = null;
       firebaseLiveState.db = null;
+      firebaseLiveState.rtdb = null;
       firebaseLiveState.projectId = '';
       updateFirebaseStatusIndicators();
       closeFirebaseConfigModal();
@@ -6366,12 +6618,15 @@
       setBillingCycle(appState.billingCycle || 'monthly');
       selectPlan(appState.selectedPlan || 'super');
 
-      // Haddii furayaal Firebase ah hore loogu kaydiyay, si otomaatig ah ugu xir
+      // Haddii furayaal Firebase ah hore loogu kaydiyay, si otomaatig ah ugu xir marka SDK diyaar noqdo
       const savedFb = getSavedFirebaseConfig();
       if (savedFb && savedFb.apiKey && savedFb.projectId) {
-        setTimeout(() => {
-          connectToFirebaseWithConfig(savedFb, true);
-        }, 350);
+        const autoConnectFb = () => connectToFirebaseWithConfig(savedFb, true);
+        if (window.XogmaalCloudSDK) {
+          setTimeout(autoConnectFb, 150);
+        } else {
+          window.addEventListener('xogmaal-firebase-sdk-ready', autoConnectFb, { once: true });
+        }
       }
 
       if (restored && restored.isWorkspaceOpen) {
