@@ -2774,6 +2774,8 @@
               </div>
             </div>
 
+            <div id="acc-selected-party-panel">${renderSelectedJournalPartyCard()}</div>
+
             <div class="grid sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
               <div class="lg:col-span-3">
                 <label class="block text-xs font-bold text-slate-700 mb-1">Sharaxaadda Xisaabta *</label>
@@ -3026,6 +3028,228 @@
       scheduleAutoSave();
     }
 
+    function escapeJournalHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getJournalPartyBalanceSummary(type, party) {
+      const entries = appState.journalEntries || [];
+      const isClient = type === 'client';
+      const partyName = ((isClient ? party.name : party.company) || '').trim().toLowerCase();
+      const partyId = (party.id || '').trim().toLowerCase();
+      const partyPhoneDigits = String(party.phone || '').replace(/\D/g, '');
+
+      const matchedEntries = entries.filter(je => {
+        const desc = (je.desc || '').toLowerCase();
+        const descDigits = desc.replace(/\D/g, '');
+        if (partyName && partyName.length >= 2 && desc.includes(partyName)) return true;
+        if (partyId && partyId.length >= 3 && desc.includes(partyId)) return true;
+        if (partyPhoneDigits.length >= 7 && descDigits.includes(partyPhoneDigits)) return true;
+        return false;
+      });
+
+      let totalDebit1020 = 0;
+      let totalCredit1020 = 0;
+      let totalCredit2010 = 0;
+      let totalDebit2010 = 0;
+      let totalVolume = 0;
+
+      matchedEntries.forEach(je => {
+        const amt = Number(je.amount) || 0;
+        if (isClient) {
+          if (je.debitCode === '1020') totalDebit1020 += amt;
+          if (je.creditCode === '1020') totalCredit1020 += amt;
+          if (je.creditCode === '4010' || je.creditCode === '4020') totalVolume += amt;
+        } else {
+          if (je.creditCode === '2010') totalCredit2010 += amt;
+          if (je.debitCode === '2010') totalDebit2010 += amt;
+          if (je.debitCode === '1030' || je.debitCode === '1510' || je.debitCode === '1520') totalVolume += amt;
+        }
+      });
+
+      if (isClient) {
+        const netBalance = totalDebit1020 - totalCredit1020;
+        return {
+          type: 'client',
+          matchedEntries,
+          totalDebtAdded: totalDebit1020,
+          totalSettled: totalCredit1020,
+          totalVolume,
+          netBalance,
+          statusLabel: netBalance > 0
+            ? 'Waxaan ku leenahay (Receivable)'
+            : (netBalance < 0 ? 'Isaga ayaa nagu leh (Credit)' : 'Xisaabtu way siman tahay')
+        };
+      } else {
+        const netBalance = totalCredit2010 - totalDebit2010;
+        return {
+          type: 'vendor',
+          matchedEntries,
+          totalDebtAdded: totalCredit2010,
+          totalSettled: totalDebit2010,
+          totalVolume,
+          netBalance,
+          statusLabel: netBalance > 0
+            ? 'Wuxuu igu leeyahay (Payable)'
+            : (netBalance < 0 ? 'Waxaan ku leenahay (Advance)' : 'Xisaabtu way siman tahay')
+        };
+      }
+    }
+
+    function clearSelectedJournalParty() {
+      appState.selectedJournalParty = null;
+      const panel = document.getElementById('acc-selected-party-panel');
+      if (panel) panel.innerHTML = '';
+      const recIn = document.getElementById('acc-search-receivable');
+      const payIn = document.getElementById('acc-search-payable');
+      if (recIn) recIn.value = '';
+      if (payIn) payIn.value = '';
+    }
+
+    function fillJournalAmountFromParty(amountVal) {
+      const amtInput = document.getElementById('je-amount');
+      if (amtInput && amountVal > 0) {
+        amtInput.value = Number(amountVal).toFixed(2);
+        amtInput.focus();
+      }
+    }
+
+    function renderSelectedJournalPartyCard() {
+      const sel = appState.selectedJournalParty;
+      if (!sel || !sel.type || !sel.id) return '';
+
+      const isClient = sel.type === 'client';
+      const party = isClient
+        ? (appState.clients || []).find(c => c.id === sel.id || c.name === sel.id)
+        : (appState.vendors || []).find(v => v.id === sel.id || v.company === sel.id);
+
+      if (!party) return '';
+
+      const summary = getJournalPartyBalanceSummary(sel.type, party);
+      const displayName = isClient ? party.name : party.company;
+      const metaExtra = isClient
+        ? `${party.address ? escapeJournalHtml(party.address) : 'Cinwaan lama qorin'}${party.stage ? ` • <span class="font-semibold text-emerald-700">${escapeJournalHtml(party.stage)}</span>` : ''}`
+        : `${party.category ? escapeJournalHtml(party.category) : 'Supplier / Vendor'}`;
+
+      const absBal = Math.abs(summary.netBalance);
+      const borderTheme = isClient ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-amber-50/40';
+      const badgeTheme = summary.netBalance === 0
+        ? 'bg-slate-200 text-slate-700'
+        : (isClient
+          ? (summary.netBalance > 0 ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950')
+          : (summary.netBalance > 0 ? 'bg-amber-600 text-white' : 'bg-emerald-600 text-white'));
+
+      const balanceDisplayColor = summary.netBalance === 0
+        ? 'text-slate-700'
+        : (isClient
+          ? (summary.netBalance > 0 ? 'text-emerald-700' : 'text-amber-700')
+          : (summary.netBalance > 0 ? 'text-amber-800' : 'text-emerald-700'));
+
+      return `
+        <div class="rounded-2xl border-2 ${borderTheme} p-4 space-y-3.5 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${isClient ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                  ${isClient ? 'Macmiil (Customer)' : 'Vendor / Alaab-qeybiye'}
+                </span>
+                ${party.id ? `<span class="font-mono text-[11px] font-bold text-slate-500">${escapeJournalHtml(party.id)}</span>` : ''}
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeTheme}">
+                  ${summary.statusLabel}
+                </span>
+              </div>
+              <h4 class="font-display font-extrabold text-base sm:text-lg text-slate-900">${escapeJournalHtml(displayName)}</h4>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                <span><i class="fa-solid fa-user text-slate-400 mr-1"></i>${escapeJournalHtml(party.contact || 'Lama qorin')}</span>
+                <span class="font-mono"><i class="fa-solid fa-phone text-slate-400 mr-1"></i>${escapeJournalHtml(party.phone || '—')}</span>
+                <span><i class="fa-solid ${isClient ? 'fa-location-dot' : 'fa-tags'} text-slate-400 mr-1"></i>${metaExtra}</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-2 self-start sm:self-center shrink-0">
+              ${absBal > 0 ? `
+                <button type="button" onclick="fillJournalAmountFromParty(${absBal})" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-[11px] font-bold transition-colors flex items-center gap-1.5">
+                  <i class="fa-solid fa-bolt text-amber-400"></i>
+                  <span>Buuxi Cadadka (${formatMoney(absBal)})</span>
+                </button>
+              ` : ''}
+              <button type="button" onclick="clearSelectedJournalParty()" title="Xir xogta" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 text-xs font-bold transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase text-slate-400">
+                ${isClient ? 'Deyn ku qoran (AR Dr 1020)' : 'Deyn uu nagu leeyahay (AP Cr 2010)'}
+              </div>
+              <div class="mt-1 font-mono font-extrabold text-sm sm:text-base text-slate-900">${formatMoney(summary.totalDebtAdded)}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase text-slate-400">
+                ${isClient ? 'Lacag laga qabtay (AR Cr 1020)' : 'Lacag la siiyay (AP Dr 2010)'}
+              </div>
+              <div class="mt-1 font-mono font-extrabold text-sm sm:text-base text-indigo-700">${formatMoney(summary.totalSettled)}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase text-slate-400">
+                ${isClient ? 'Iibka guud (Sales Volume)' : 'Soo iibsiga guud (Purchases)'}
+              </div>
+              <div class="mt-1 font-mono font-extrabold text-sm sm:text-base text-slate-700">${formatMoney(summary.totalVolume)}</div>
+            </div>
+            <div class="bg-white rounded-xl border-2 ${isClient ? 'border-emerald-300' : 'border-amber-300'} p-3">
+              <div class="text-[10px] font-bold uppercase ${balanceDisplayColor}">
+                Haraaga Hadda (Net Balance)
+              </div>
+              <div class="mt-1 font-mono font-extrabold text-base sm:text-lg ${balanceDisplayColor}">${formatMoney(absBal)}</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-600">
+              <span>Taariikhda Xisaabta ee ${escapeJournalHtml(displayName)} (Journal Entries)</span>
+              <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${summary.matchedEntries.length} Dhaqdhaqaaq</span>
+            </div>
+            ${summary.matchedEntries.length > 0 ? `
+              <div class="overflow-x-auto max-h-44 overflow-y-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50/70 text-[10px] uppercase text-slate-400 border-b border-slate-100 sticky top-0">
+                    <tr>
+                      <th class="px-3 py-2">ID / Taariikh</th>
+                      <th class="px-3 py-2">Sharaxaadda</th>
+                      <th class="px-3 py-2">Dr / Cr</th>
+                      <th class="px-3 py-2 text-right">Cadadka ($)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${summary.matchedEntries.map(je => `
+                      <tr class="hover:bg-slate-50">
+                        <td class="px-3 py-2 whitespace-nowrap">
+                          <span class="font-mono font-bold text-indigo-600">${escapeJournalHtml(je.id)}</span>
+                          <span class="text-[10px] text-slate-400 block">${escapeJournalHtml(je.date)}</span>
+                        </td>
+                        <td class="px-3 py-2 text-slate-700">${escapeJournalHtml(je.desc)}</td>
+                        <td class="px-3 py-2 font-mono text-[11px] whitespace-nowrap">
+                          <span class="text-emerald-700">Dr ${escapeJournalHtml(je.debitCode)}</span> /
+                          <span class="text-indigo-700">Cr ${escapeJournalHtml(je.creditCode)}</span>
+                        </td>
+                        <td class="px-3 py-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap">${formatMoney(je.amount)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : `
+              <div class="px-3.5 py-3 text-xs text-slate-500">
+                Weli wax Journal Entry ah oo toos ugu qoran <strong>${escapeJournalHtml(displayName)}</strong> lama helin.
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
     function filterJournalReceivableDropdown(query) {
       const box = document.getElementById('acc-receivable-results');
       const otherBox = document.getElementById('acc-payable-results');
@@ -3043,15 +3267,24 @@
       if (list.length === 0) {
         box.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">Macmiil lama helin. Ku dar qaybta <strong>Ganacsi & Maamul (CRM)</strong>.</div>`;
       } else {
-        box.innerHTML = list.map(c => `
-          <button type="button" onclick="selectJournalReceivableParty('${(c.id || c.name).replace(/'/g, "\\'")}')" class="w-full text-left px-3.5 py-2.5 hover:bg-emerald-50 transition-colors flex items-center justify-between gap-2">
-            <div>
-              <div class="font-bold text-xs text-slate-900">${c.name}</div>
-              <div class="text-[11px] text-slate-500">${c.contact || ''} • <span class="font-mono">${c.phone || ''}</span></div>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0">Dooro</span>
-          </button>
-        `).join('');
+        box.innerHTML = list.map(c => {
+          const sum = getJournalPartyBalanceSummary('client', c);
+          const balText = sum.netBalance > 0
+            ? `Ku maqan: ${formatMoney(sum.netBalance)}`
+            : (sum.netBalance < 0 ? `Credit: ${formatMoney(Math.abs(sum.netBalance))}` : '$0.00');
+          const balClass = sum.netBalance > 0
+            ? 'bg-emerald-100 text-emerald-800'
+            : (sum.netBalance < 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600');
+          return `
+            <button type="button" onclick="selectJournalReceivableParty('${(c.id || c.name).replace(/'/g, "\\'")}')" class="w-full text-left px-3.5 py-2.5 hover:bg-emerald-50 transition-colors flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-xs text-slate-900 truncate">${escapeJournalHtml(c.name)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeJournalHtml(c.contact || '')} • <span class="font-mono">${escapeJournalHtml(c.phone || '')}</span></div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono ${balClass} shrink-0">${balText}</span>
+            </button>
+          `;
+        }).join('');
       }
       box.classList.remove('hidden');
     }
@@ -3062,14 +3295,18 @@
       if (box) box.classList.add('hidden');
       if (!found) return;
 
+      appState.selectedJournalParty = { type: 'client', id: found.id || found.name };
+
       const searchInput = document.getElementById('acc-search-receivable');
       const otherInput = document.getElementById('acc-search-payable');
       const descInput = document.getElementById('je-desc');
       const debitSelect = document.getElementById('je-debit');
       const creditSelect = document.getElementById('je-credit');
+      const panel = document.getElementById('acc-selected-party-panel');
 
       if (searchInput) searchInput.value = `${found.name} (${found.phone || ''})`;
       if (otherInput) otherInput.value = '';
+      if (panel) panel.innerHTML = renderSelectedJournalPartyCard();
       if (descInput) {
         descInput.value = `Lacag qabasho deyn ah — Macmiil: ${found.name} (${found.phone || ''})`;
         descInput.focus();
@@ -3077,7 +3314,8 @@
       if (debitSelect) debitSelect.value = '1010';
       if (creditSelect) creditSelect.value = '1020';
 
-      showToast(`Macmiilka "${found.name}" waxaa lagu daray Sharaxaadda Xisaabta.`, 'info');
+      const sum = getJournalPartyBalanceSummary('client', found);
+      showToast(`Macmiilka "${found.name}" — ${sum.statusLabel}: ${formatMoney(Math.abs(sum.netBalance))}`, 'info');
     }
 
     function filterJournalPayableDropdown(query) {
@@ -3097,15 +3335,24 @@
       if (list.length === 0) {
         box.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">Vendor lama helin. Ku dar qaybta <strong>Iibka & Soo Iibsashada</strong>.</div>`;
       } else {
-        box.innerHTML = list.map(v => `
-          <button type="button" onclick="selectJournalPayableParty('${v.id.replace(/'/g, "\\'")}')" class="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 transition-colors flex items-center justify-between gap-2">
-            <div>
-              <div class="font-bold text-xs text-slate-900">${v.company}</div>
-              <div class="text-[11px] text-slate-500">${v.contact || ''} • <span class="font-mono">${v.phone || ''}</span></div>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 shrink-0">Dooro</span>
-          </button>
-        `).join('');
+        box.innerHTML = list.map(v => {
+          const sum = getJournalPartyBalanceSummary('vendor', v);
+          const balText = sum.netBalance > 0
+            ? `Nagu leh: ${formatMoney(sum.netBalance)}`
+            : (sum.netBalance < 0 ? `Hormaris: ${formatMoney(Math.abs(sum.netBalance))}` : '$0.00');
+          const balClass = sum.netBalance > 0
+            ? 'bg-amber-100 text-amber-800'
+            : (sum.netBalance < 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600');
+          return `
+            <button type="button" onclick="selectJournalPayableParty('${v.id.replace(/'/g, "\\'")}')" class="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 transition-colors flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-xs text-slate-900 truncate">${escapeJournalHtml(v.company)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeJournalHtml(v.contact || '')} • <span class="font-mono">${escapeJournalHtml(v.phone || '')}</span></div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono ${balClass} shrink-0">${balText}</span>
+            </button>
+          `;
+        }).join('');
       }
       box.classList.remove('hidden');
     }
@@ -3116,14 +3363,18 @@
       if (box) box.classList.add('hidden');
       if (!found) return;
 
+      appState.selectedJournalParty = { type: 'vendor', id: found.id };
+
       const searchInput = document.getElementById('acc-search-payable');
       const otherInput = document.getElementById('acc-search-receivable');
       const descInput = document.getElementById('je-desc');
       const debitSelect = document.getElementById('je-debit');
       const creditSelect = document.getElementById('je-credit');
+      const panel = document.getElementById('acc-selected-party-panel');
 
       if (searchInput) searchInput.value = `${found.company} (${found.phone || ''})`;
       if (otherInput) otherInput.value = '';
+      if (panel) panel.innerHTML = renderSelectedJournalPartyCard();
       if (descInput) {
         descInput.value = `Bixinta deyn lagu lahaa — Vendor: ${found.company} (${found.phone || ''})`;
         descInput.focus();
@@ -3131,7 +3382,8 @@
       if (debitSelect) debitSelect.value = '2010';
       if (creditSelect) creditSelect.value = '1010';
 
-      showToast(`Vendor-ka "${found.company}" waxaa lagu daray Sharaxaadda Xisaabta.`, 'info');
+      const sum = getJournalPartyBalanceSummary('vendor', found);
+      showToast(`Vendor-ka "${found.company}" — ${sum.statusLabel}: ${formatMoney(Math.abs(sum.netBalance))}`, 'info');
     }
 
     function addDoubleEntryTransaction(e) {
