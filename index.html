@@ -102,6 +102,8 @@
     }
     @media print {
       body * { visibility: hidden; }
+      body.printing-pos-receipt #printable-statement,
+      body.printing-pos-receipt #printable-statement * { visibility: hidden !important; }
       #printable-statement, #printable-statement * { visibility: visible; }
       #printable-statement {
         position: absolute;
@@ -111,18 +113,41 @@
         box-shadow: none !important;
         border: none !important;
       }
-      #printable-pos-receipt, #printable-pos-receipt * { visibility: visible; }
+      body.printing-pos-receipt #pos-tx-modal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        inset: auto !important;
+        backdrop-filter: none !important;
+      }
+      body.printing-pos-receipt #pos-tx-modal-content {
+        display: block !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 12px !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+      }
+      #printable-pos-receipt, #printable-pos-receipt * { visibility: visible !important; }
       #printable-pos-receipt {
-        position: fixed;
-        left: 0;
-        top: 0;
-        width: 100%;
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
         max-width: 100% !important;
         margin: 0 !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
         box-shadow: none !important;
         border: none !important;
-        z-index: 99999;
       }
+      body:not(.printing-pos-receipt) #pos-tx-modal { display: none !important; }
       .no-print { display: none !important; }
     }
   </style>
@@ -135,7 +160,7 @@
   <!-- ===================================================================== -->
   <!-- MODAL: POS RECEIPT PRINT, EDIT & QUICK MODELS                        -->
   <!-- ===================================================================== -->
-  <div id="pos-tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 no-print">
+  <div id="pos-tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
     <div id="pos-tx-modal-content" class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-200 fade-in max-h-[90vh] overflow-y-auto">
       <!-- Populated dynamically -->
     </div>
@@ -898,6 +923,7 @@
         journalEntries: appState.journalEntries || [],
         posTransactions: appState.posTransactions || [],
         posCart: appState.posCart || [],
+        purchaseOrders: appState.purchaseOrders || [],
         inventory: appState.inventory || [],
         employees: appState.employees || [],
         clients: appState.clients || [],
@@ -1016,6 +1042,9 @@
         }
         if (Array.isArray(saved.posCart)) {
           appState.posCart = saved.posCart;
+        }
+        if (Array.isArray(saved.purchaseOrders)) {
+          appState.purchaseOrders = saved.purchaseOrders;
         }
         if (Array.isArray(saved.inventory)) {
           appState.inventory = saved.inventory;
@@ -1318,6 +1347,7 @@
         journalEntries: [],
         posTransactions: [],
         posCart: [],
+        purchaseOrders: [],
         inventory: [],
         employees: [],
         clients: [],
@@ -1377,6 +1407,7 @@
           }
         ],
         posCart: [],
+        purchaseOrders: [],
         inventory: [
           { sku: 'XM-001', name: 'Laptop Dell Latitude 5540', category: 'Qalab Xafiis', stock: 12, cost: 450, price: 650, vendorName: 'Al-Baraka Wholesale Electronics' },
           { sku: 'XM-002', name: 'Printer LaserJet Pro', category: 'Qalab Xafiis', stock: 4, cost: 210, price: 320, vendorName: 'Al-Baraka Wholesale Electronics' },
@@ -1657,6 +1688,7 @@
         journalEntries: appState.journalEntries.map(je => ({ ...je })),
         posTransactions: JSON.parse(JSON.stringify(appState.posTransactions || [])),
         posCart: JSON.parse(JSON.stringify(appState.posCart || [])),
+        purchaseOrders: JSON.parse(JSON.stringify(appState.purchaseOrders || [])),
         inventory: appState.inventory.map(inv => ({ ...inv })),
         employees: appState.employees.map(emp => ({ ...emp })),
         clients: appState.clients.map(c => ({ ...c })),
@@ -1703,6 +1735,7 @@
       appState.journalEntries = (data.journalEntries || []).map(je => ({ ...je }));
       appState.posTransactions = JSON.parse(JSON.stringify(data.posTransactions || []));
       appState.posCart = JSON.parse(JSON.stringify(data.posCart || []));
+      appState.purchaseOrders = JSON.parse(JSON.stringify(data.purchaseOrders || []));
       appState.inventory = (data.inventory || []).map(inv => ({ ...inv }));
       appState.employees = (data.employees || []).map(emp => ({ ...emp }));
       appState.clients = (data.clients || []).map(c => ({ ...c }));
@@ -4003,10 +4036,29 @@
                   <i class="fa-solid fa-circle-xmark"></i>
                 </button>
               </div>
+
+              <div id="pos-bulk-action-bar" class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex items-center gap-2 text-xs text-slate-600">
+                  <input type="checkbox" id="pos-select-all-checkbox" onchange="toggleSelectAllPosItems(this.checked)" ${!canEditProc ? 'disabled' : ''} class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                  <label for="pos-select-all-checkbox" class="font-semibold cursor-pointer">Dooro dhammaan</label>
+                  <span id="pos-bulk-selected-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">0 la doortay</span>
+                </div>
+                <button
+                  type="button"
+                  id="pos-bulk-add-btn"
+                  onclick="addSelectedItemsToPosCart()"
+                  ${!canEditProc ? 'disabled' : ''}
+                  class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
+                >
+                  <i class="fa-solid fa-cart-plus"></i>
+                  <span>U Dir Dambiisha Hal Mar</span>
+                </button>
+              </div>
             </div>
             <table class="w-full text-left text-sm">
               <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
                 <tr>
+                  <th class="pl-4 pr-1 py-3.5 w-8"></th>
                   <th class="px-4 py-3.5">Alaabta & Vendor</th>
                   <th class="px-4 py-3.5">Bakhaarka</th>
                   <th class="px-4 py-3.5">Qiimaha</th>
@@ -4016,6 +4068,17 @@
               <tbody id="pos-inventory-tbody" class="divide-y divide-slate-100">
                 ${appState.inventory.length > 0 ? appState.inventory.map(item => `
                   <tr class="hover:bg-slate-50 pos-inv-row" data-search="${(item.name + ' ' + item.sku + ' ' + (item.vendorName || '') + ' ' + (item.category || '')).toLowerCase()}">
+                    <td class="pl-4 pr-1 py-3.5 align-middle">
+                      <input
+                        type="checkbox"
+                        id="pos-check-${item.sku}"
+                        data-sku="${item.sku}"
+                        onchange="onPosItemCheckboxChange('${item.sku}', this.checked)"
+                        ${!canEditProc || item.stock <= 0 ? 'disabled' : ''}
+                        ${posBulkSelection[item.sku] ? 'checked' : ''}
+                        class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer pos-item-checkbox"
+                      />
+                    </td>
                     <td class="px-4 py-3.5">
                       <div class="font-bold text-slate-800">${item.name}</div>
                       <div class="font-mono text-[11px] text-slate-400">${item.sku}${item.vendorName ? ` • <span class="text-amber-700 font-sans font-semibold">${item.vendorName}</span>` : ''}</div>
@@ -4031,7 +4094,7 @@
                     </td>
                     <td class="px-4 py-3.5 text-right">
                       <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        <input type="number" id="qty-input-${item.sku}" min="1" max="${Math.max(1, item.stock)}" value="1" class="w-14 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-center" />
+                        <input type="number" id="qty-input-${item.sku}" min="1" max="${Math.max(1, item.stock)}" value="${posBulkSelection[item.sku] ? posBulkSelection[item.sku] : 1}" oninput="onPosItemQtyInput('${item.sku}', this.value)" class="w-14 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-center" />
                         <button type="button" onclick="addToPosCart('${item.sku}')" ${!canEditProc || item.stock <= 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canEditProc && item.stock > 0 ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-bold">
                           + Cart
                         </button>
@@ -4041,9 +4104,9 @@
                       </div>
                     </td>
                   </tr>
-                `).join('') : `<tr><td colspan="4" class="px-5 py-8 text-center text-xs text-slate-400">Bakhaarku waa madhan yahay.</td></tr>`}
+                `).join('') : `<tr><td colspan="5" class="px-5 py-8 text-center text-xs text-slate-400">Bakhaarku waa madhan yahay.</td></tr>`}
                 <tr id="pos-inventory-no-match" class="hidden">
-                  <td colspan="4" class="px-5 py-8 text-center text-xs text-slate-500">
+                  <td colspan="5" class="px-5 py-8 text-center text-xs text-slate-500">
                     Alaab u dhiganta raadintaada lama helin.
                   </td>
                 </tr>
@@ -4113,7 +4176,7 @@
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                       <button type="button" onclick="updatePosCartLineQty(${idx}, -1)" class="w-6 h-6 rounded-md bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">-</button>
-                      <span class="w-6 text-center text-xs font-extrabold">${line.qty}</span>
+                      <input type="number" min="0" value="${line.qty}" onchange="setPosCartLineQty(${idx}, this.value)" title="Wax ka beddel tirada dambiisha" class="w-12 h-6 px-1 text-center text-xs font-extrabold bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                       <button type="button" onclick="updatePosCartLineQty(${idx}, 1)" class="w-6 h-6 rounded-md bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">+</button>
                       <button type="button" onclick="removePosCartLine(${idx})" class="w-6 h-6 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs ml-1">
                         <i class="fa-solid fa-trash-can"></i>
@@ -4177,6 +4240,83 @@
               </div>
             `).join('') : `<p class="text-xs text-slate-400">Weli vendor laguma darin liiska.</p>`}
           </div>
+        </div>
+
+        <!-- Dalabyada Soo Iibsashada (Purchase Orders / Pending Restock) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto no-print">
+          <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display font-bold text-base text-slate-900">Dalabyada Soo Iibsashada (Purchase Orders — Hubin & Xareyn)</h2>
+              <p class="text-xs text-slate-500">Dalabku kuma darsoomo bakhaarka iibka ilaa laga hubiyo oo la gujiyo <strong>"Xareey Badeecadda"</strong>.</p>
+            </div>
+            <div class="flex items-center gap-2 self-start sm:self-center">
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${(appState.purchaseOrders || []).filter(p => p.status !== 'received').length > 0 ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600'}">
+                ${(appState.purchaseOrders || []).filter(p => p.status !== 'received').length} Sugaya Hubin
+              </span>
+              <button type="button" onclick="restockLowItems()" ${!canEditProc ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl ${canEditProc ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-bold">
+                + Dalab Cusub
+              </button>
+            </div>
+          </div>
+
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="px-4 py-3.5">Order ID</th>
+                <th class="px-4 py-3.5">Taariikh & Vendor</th>
+                <th class="px-4 py-3.5">Badeecada la Dalbay</th>
+                <th class="px-4 py-3.5 text-right">Wadarta ($)</th>
+                <th class="px-4 py-3.5">Xaaladda</th>
+                <th class="px-4 py-3.5 text-right">Ficil</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${(appState.purchaseOrders || []).length > 0 ? appState.purchaseOrders.map(po => {
+                const isReceived = po.status === 'received';
+                return `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3.5 font-mono text-xs font-extrabold text-amber-700">${po.id}</td>
+                    <td class="px-4 py-3.5">
+                      <div class="font-bold text-slate-800 text-xs sm:text-sm">${po.vendorLabel || 'Vendor Guud'}</div>
+                      <div class="text-[11px] text-slate-500">${po.date} • ${po.paymentMethod || 'Cash'}</div>
+                    </td>
+                    <td class="px-4 py-3.5">
+                      <div class="flex flex-wrap gap-1.5">
+                        ${po.items.map(it => `
+                          <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
+                            <strong>${isReceived && it.receivedQty !== undefined ? it.receivedQty : it.orderQty}x</strong> ${it.name} ($${it.unitCost})
+                          </span>
+                        `).join('')}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5 text-right font-display font-extrabold text-slate-900">
+                      ${formatMoney(po.totalCost)}
+                    </td>
+                    <td class="px-4 py-3.5">
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${isReceived ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                        ${isReceived ? 'La Xareeyay ✓' : 'Sugaya Hubin'}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5">
+                        ${!isReceived ? `
+                          <button type="button" onclick="openVerifyPurchaseOrderModal('${po.id}')" ${!canEditProc ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canEditProc ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-box-open"></i>
+                            <span>Hubi & Xareey</span>
+                          </button>
+                          <button type="button" onclick="deletePurchaseOrder('${po.id}')" ${!canDeleteProc ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canDeleteProc ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold">
+                            <i class="fa-solid fa-trash-can"></i>
+                          </button>
+                        ` : `
+                          <span class="text-[11px] text-slate-400 font-semibold">${po.receivedAt || ''}</span>
+                        `}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('') : `<tr><td colspan="6" class="px-5 py-6 text-center text-xs text-slate-400">Weli dalab soo iibsasho ah lama samayn. Guji <strong>"Restock Gabaabsiga"</strong> si aad u dalbato alaabta gabaabsiga ah.</td></tr>`}
+            </tbody>
+          </table>
         </div>
 
         <!-- POS Transactions History Table -->
@@ -4243,6 +4383,7 @@
           </table>
         </div>
       `;
+      updatePosBulkSelectionUI();
     }
 
     function addInventoryItem(e) {
@@ -4628,6 +4769,155 @@
       }
     });
 
+    const posBulkSelection = {};
+
+    function updatePosBulkSelectionUI() {
+      const badge = document.getElementById('pos-bulk-selected-badge');
+      const btn = document.getElementById('pos-bulk-add-btn');
+      const selectAll = document.getElementById('pos-select-all-checkbox');
+      const skus = Object.keys(posBulkSelection);
+      const count = skus.length;
+      const totalQty = skus.reduce((s, k) => s + (Number(posBulkSelection[k]) || 0), 0);
+
+      if (badge) {
+        badge.textContent = count > 0 ? `${count} la doortay (${totalQty} xabbo)` : '0 la doortay';
+        badge.className = count > 0
+          ? 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800'
+          : 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600';
+      }
+      if (btn) {
+        const canEditProc = canCurrentUserEdit('procurement');
+        btn.disabled = !canEditProc || count === 0;
+      }
+      if (selectAll) {
+        const enabledCheckboxes = Array.from(document.querySelectorAll('.pos-item-checkbox:not(:disabled)'));
+        const checkedCount = enabledCheckboxes.filter(cb => cb.checked).length;
+        selectAll.checked = enabledCheckboxes.length > 0 && checkedCount === enabledCheckboxes.length;
+        selectAll.indeterminate = checkedCount > 0 && checkedCount < enabledCheckboxes.length;
+      }
+    }
+
+    function onPosItemCheckboxChange(sku, isChecked) {
+      if (isChecked) {
+        posBulkSelection[sku] = getRequestedQuantityForSku(sku);
+      } else {
+        delete posBulkSelection[sku];
+      }
+      updatePosBulkSelectionUI();
+    }
+
+    function onPosItemQtyInput(sku, rawValue) {
+      const val = parseInt(rawValue, 10);
+      const cb = document.getElementById(`pos-check-${sku}`);
+      if (!isNaN(val) && val >= 1) {
+        if (cb && !cb.disabled) {
+          cb.checked = true;
+          posBulkSelection[sku] = val;
+        }
+      } else if (cb && cb.checked) {
+        posBulkSelection[sku] = 1;
+      }
+      updatePosBulkSelectionUI();
+    }
+
+    function toggleSelectAllPosItems(isChecked) {
+      const rows = document.querySelectorAll('#pos-inventory-tbody .pos-inv-row:not(.hidden)');
+      rows.forEach(row => {
+        const cb = row.querySelector('.pos-item-checkbox:not(:disabled)');
+        if (!cb) return;
+        const sku = cb.getAttribute('data-sku');
+        cb.checked = isChecked;
+        if (isChecked) {
+          posBulkSelection[sku] = getRequestedQuantityForSku(sku);
+        } else {
+          delete posBulkSelection[sku];
+        }
+      });
+      updatePosBulkSelectionUI();
+    }
+
+    function addSelectedItemsToPosCart() {
+      if (!enforceEditPermission('ku daro alaab dambiisha POS-ka')) return;
+      const selectedSkus = Object.keys(posBulkSelection);
+      if (selectedSkus.length === 0) {
+        showToast('Fadlan marka hore dooro ugu yaraan hal alaab.', 'warning');
+        return;
+      }
+
+      if (!appState.posCart) appState.posCart = [];
+      let addedTypes = 0;
+      let addedQty = 0;
+      const skipped = [];
+
+      selectedSkus.forEach(sku => {
+        const item = appState.inventory.find(i => i.sku === sku);
+        if (!item || item.stock <= 0) {
+          skipped.push(sku);
+          return;
+        }
+        const qtyInputVal = getRequestedQuantityForSku(sku);
+        const qtyToAdd = qtyInputVal || Number(posBulkSelection[sku]) || 1;
+        const existingLine = appState.posCart.find(l => l.sku === sku);
+        const alreadyInCart = existingLine ? existingLine.qty : 0;
+
+        if (alreadyInCart + qtyToAdd > item.stock) {
+          skipped.push(`${item.name} (ku haray: ${item.stock - alreadyInCart})`);
+          return;
+        }
+
+        if (existingLine) {
+          existingLine.qty += qtyToAdd;
+        } else {
+          appState.posCart.push({
+            sku: item.sku,
+            name: item.name,
+            qty: qtyToAdd,
+            unitCost: item.cost,
+            unitPrice: item.price
+          });
+        }
+        addedTypes++;
+        addedQty += qtyToAdd;
+        delete posBulkSelection[sku];
+      });
+
+      if (addedTypes > 0) {
+        scheduleAutoSave(true);
+        pushRealtimeDatabaseUpdate('add-bulk-to-cart');
+        showToast(`${addedTypes} nooc oo alaab ah (${addedQty} xabbo) ayaa hal mar lagu diray dambiisha!`, 'success');
+      }
+      if (skipped.length > 0) {
+        showToast(`Bakhaarka kuma filna: ${skipped.join(', ')}`, 'warning');
+      }
+      renderProcurementTab(document.getElementById('ws-content-area'));
+    }
+
+    function setPosCartLineQty(lineIndex, rawValue) {
+      if (!enforceEditPermission('wax ka beddelo tirada dambiisha POS-ka')) return;
+      const line = (appState.posCart || [])[lineIndex];
+      if (!line) return;
+      const item = appState.inventory.find(i => i.sku === line.sku);
+      const maxStock = item ? item.stock : line.qty;
+
+      const nextQty = parseInt(rawValue, 10);
+      if (isNaN(nextQty)) {
+        renderProcurementTab(document.getElementById('ws-content-area'));
+        return;
+      }
+      if (nextQty <= 0) {
+        appState.posCart.splice(lineIndex, 1);
+      } else if (nextQty > maxStock) {
+        showToast(`Bakhaarka ${line.name} waxaa ku haray ${maxStock} xabbo oo keliya!`, 'warning');
+        renderProcurementTab(document.getElementById('ws-content-area'));
+        return;
+      } else {
+        line.qty = nextQty;
+      }
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('set-cart-qty');
+      renderProcurementTab(document.getElementById('ws-content-area'));
+    }
+
     function getRequestedQuantityForSku(sku) {
       const el = document.getElementById(`qty-input-${sku}`);
       const val = el ? parseInt(el.value, 10) : 1;
@@ -4871,7 +5161,7 @@
 
         <div class="mt-6 pt-4 border-t border-slate-200 flex items-center justify-end gap-2.5 no-print">
           <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Xir</button>
-          <button type="button" onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shadow">
+          <button type="button" onclick="printPosReceiptNow()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shadow">
             <i class="fa-solid fa-print"></i>
             <span>Daabac Rasiidhka (Print / PDF)</span>
           </button>
@@ -5045,33 +5335,345 @@
       modal.classList.remove('flex');
     }
 
-    function restockLowItems() {
-      if (!enforceEditPermission('buuxiyo bakhaarka gabaabsiga ah')) return;
-      let restockCost = 0;
-      let count = 0;
-      appState.inventory.forEach(item => {
-        if (item.stock < 5) {
-          item.stock += 10;
-          restockCost += 10 * item.cost;
-          count++;
-        }
-      });
-      if (count === 0) {
-        showToast('Ma jirto alaab gabaabsi ah hadda.', 'info');
+    function printPosReceiptNow() {
+      const receiptEl = document.getElementById('printable-pos-receipt');
+      if (!receiptEl) {
+        showToast('Rasiidh la daabaco lama helin.', 'error');
         return;
       }
-      appState.journalEntries.unshift({
-        id: `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`,
-        date: new Date().toISOString().slice(0, 10),
-        desc: `Restock bakhaarka (${count} nooc oo gabaabsi ahaa)`,
-        debitCode: '1030',
-        creditCode: '1010',
-        amount: restockCost,
-        source: 'Iib & Soo iibsi'
+      document.body.classList.add('printing-pos-receipt');
+      const cleanup = () => {
+        document.body.classList.remove('printing-pos-receipt');
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      setTimeout(() => {
+        window.print();
+        setTimeout(cleanup, 1200);
+      }, 60);
+    }
+
+    function updateRestockModalTotals() {
+      let count = 0;
+      let totalQty = 0;
+      let totalCost = 0;
+      document.querySelectorAll('.restock-item-check').forEach(cb => {
+        const sku = cb.getAttribute('data-sku');
+        if (!cb.checked) return;
+        const qtyEl = document.getElementById(`restock-qty-${sku}`);
+        const costEl = document.getElementById(`restock-cost-${sku}`);
+        const qty = Math.max(0, parseInt(qtyEl ? qtyEl.value : '0', 10) || 0);
+        const unitCost = Math.max(0, parseFloat(costEl ? costEl.value : '0') || 0);
+        if (qty > 0) {
+          count++;
+          totalQty += qty;
+          totalCost += qty * unitCost;
+        }
       });
+      const sumEl = document.getElementById('restock-modal-summary');
+      const btnEl = document.getElementById('restock-submit-btn');
+      if (sumEl) {
+        sumEl.innerHTML = `<strong>${count}</strong> nooc • <strong>${totalQty}</strong> xabbo • Wadarta Qiyaasta: <strong class="text-emerald-700">${formatMoney(totalCost)}</strong>`;
+      }
+      if (btnEl) {
+        btnEl.disabled = count === 0;
+      }
+    }
+
+    function restockLowItems() {
+      if (!enforceEditPermission('u sameeyo dalab alaabta gabaabsiga ah')) return;
+      const lowItems = (appState.inventory || []).filter(i => i.stock < 5);
+
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+
+      if (lowItems.length === 0) {
+        content.innerHTML = `
+          <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Bakhaarka</span>
+              <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">Restock Gabaabsiga</h3>
+            </div>
+            <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+              <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+          </div>
+          <div class="py-8 text-center space-y-2">
+            <i class="fa-solid fa-circle-check text-emerald-500 text-3xl"></i>
+            <p class="text-sm font-bold text-slate-800">Ma jirto alaab dhammaatay ama gabaabsi ah hadda!</p>
+            <p class="text-xs text-slate-500">Dhammaan alaabta bakhaarku way ka badan yihiin 5 xabbo.</p>
+          </div>
+          <div class="flex justify-end pt-2">
+            <button type="button" onclick="closePosTxModal()" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Xir</button>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        return;
+      }
+
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Dalab Cusub (Purchase Order)</span>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">Alaabta Gabaabsiga / Dhammaatay (${lowItems.length})</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Dooro mid kasta oo ku qor tirada aad dalbanayso. Kuma darsoomayso bakhaarka ilaa la hubiyo.</p>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <form onsubmit="createPurchaseOrderFromModal(event)" class="space-y-4">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Vendor / Alaab-qeybiyaha</label>
+              <select id="restock-vendor-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900">
+                <option value="Vendor Guud">Vendor Guud</option>
+                ${(appState.vendors || []).map(v => `<option value="${v.company} (${v.phone})">${v.company} (${v.phone})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Habka Lacag Bixinta (Marka la xareeyo)</label>
+              <select id="restock-payment-channel" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-900">
+                <option value="cash">Cash (Lacag Caddaan ah)</option>
+                <option value="bank">Bank / Mobile Money</option>
+                <option value="credit">Dayn (Accounts Payable)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+            ${lowItems.map(item => `
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <input type="checkbox" id="restock-check-${item.sku}" data-sku="${item.sku}" checked onchange="updateRestockModalTotals()" class="mt-1 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer restock-item-check" />
+                  <div class="min-w-0">
+                    <label for="restock-check-${item.sku}" class="font-bold text-xs sm:text-sm text-slate-900 cursor-pointer block truncate">${item.name}</label>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px]">
+                      <span class="font-mono text-slate-400">${item.sku}</span>
+                      <span class="px-2 py-0.5 rounded-full font-bold ${item.stock <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}">
+                        ${item.stock <= 0 ? 'Dhammaaday (0)' : `Haray: ${item.stock} Xabbo`}
+                      </span>
+                      ${item.vendorName ? `<span class="text-slate-500">• ${item.vendorName}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-500 text-center">Tirada Dalabka</label>
+                    <input type="number" id="restock-qty-${item.sku}" min="1" value="10" oninput="updateRestockModalTotals()" class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-center" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-500 text-center">Qiimaha ($)</label>
+                    <input type="number" id="restock-cost-${item.sku}" min="0" step="0.01" value="${item.cost}" oninput="updateRestockModalTotals()" class="w-20 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-right" />
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2">
+            <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
+            <span>Dalabkan wuxuu gelayaa liiska <strong>Dalabyada Soo Iibsashada</strong> (Sugaya Hubin). Bakhaarka iibka kuma darsoomayo ilaa badeecaddu timaaddo oo la gujiyo <strong>"Hubi & Xareey"</strong>.</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200">
+            <div id="restock-modal-summary" class="text-xs text-slate-600"></div>
+            <div class="flex items-center justify-end gap-2">
+              <button type="button" onclick="closePosTxModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Ka Noqo</button>
+              <button type="submit" id="restock-submit-btn" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-slate-950 text-xs font-extrabold shadow flex items-center gap-1.5">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>Ii Sameey Dalab</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      updateRestockModalTotals();
+    }
+
+    function createPurchaseOrderFromModal(e) {
+      e.preventDefault();
+      if (!enforceEditPermission('sameeyo dalab soo iibsasho ah')) return;
+
+      const selectedItems = [];
+      document.querySelectorAll('.restock-item-check').forEach(cb => {
+        if (!cb.checked) return;
+        const sku = cb.getAttribute('data-sku');
+        const inv = (appState.inventory || []).find(i => i.sku === sku);
+        if (!inv) return;
+        const orderQty = parseInt(document.getElementById(`restock-qty-${sku}`)?.value || '0', 10);
+        const unitCost = parseFloat(document.getElementById(`restock-cost-${sku}`)?.value || inv.cost);
+        if (isNaN(orderQty) || orderQty < 1) return;
+        selectedItems.push({
+          sku: inv.sku,
+          name: inv.name,
+          currentStock: inv.stock,
+          orderQty,
+          unitCost: isNaN(unitCost) || unitCost < 0 ? inv.cost : unitCost
+        });
+      });
+
+      if (selectedItems.length === 0) {
+        showToast('Fadlan dooro ugu yaraan hal badeecad oo leh tiro sax ah.', 'warning');
+        return;
+      }
+
+      const vendorLabel = document.getElementById('restock-vendor-select')?.value || 'Vendor Guud';
+      const paymentChannel = document.getElementById('restock-payment-channel')?.value || 'cash';
+      const channelMeta = getPaymentChannelMeta(paymentChannel);
+
+      if (!appState.purchaseOrders) appState.purchaseOrders = [];
+      const poId = `PO-${1001 + appState.purchaseOrders.length}`;
+      const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      const totalCost = selectedItems.reduce((s, it) => s + (it.orderQty * it.unitCost), 0);
+
+      appState.purchaseOrders.unshift({
+        id: poId,
+        date: nowStr,
+        vendorLabel,
+        paymentChannel,
+        paymentMethod: channelMeta.label,
+        status: 'pending',
+        items: selectedItems,
+        totalCost,
+        receivedAt: null
+      });
+
+      closePosTxModal();
       scheduleAutoSave(true);
-      pushRealtimeDatabaseUpdate('restock-inventory');
-      showToast(`${count} nooc waa la buuxiyay (+10 midkiiba)!`, 'success');
+      pushRealtimeDatabaseUpdate('create-purchase-order');
+      showToast(`Dalabka ${poId} (${selectedItems.length} nooc) waa la sameeyay! Wuxuu sugayaa hubin & xareyn.`, 'success');
+      renderProcurementTab(document.getElementById('ws-content-area'));
+    }
+
+    function openVerifyPurchaseOrderModal(poId) {
+      if (!enforceEditPermission('hubiyo oo xareeyo badeecadda la dalbay')) return;
+      const po = (appState.purchaseOrders || []).find(p => p.id === poId);
+      if (!po || po.status === 'received') return;
+
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Hubin & Xareyn Bakhaar</span>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">Hubi Dalabka ${po.id}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Vendor: <strong>${po.vendorLabel}</strong> • ${po.paymentMethod}</p>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <form onsubmit="confirmReceivePurchaseOrder(event, '${po.id}')" class="space-y-4">
+          <p class="text-xs text-slate-600">Hubi tirada dhabta ah ee timid. Haddii ay sax tahay, guji <strong>"Xareey Badeecadda"</strong> si toos loogu daro bakhaarka iibka.</p>
+
+          <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+            ${po.items.map((it, idx) => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-12 gap-2 items-center">
+                <div class="col-span-6">
+                  <div class="font-bold text-xs text-slate-900">${it.name}</div>
+                  <div class="text-[11px] text-slate-500 font-mono">${it.sku} • La dalbay: <strong>${it.orderQty}</strong></div>
+                </div>
+                <div class="col-span-3">
+                  <label class="block text-[10px] font-bold text-slate-500">Timid (Qty)</label>
+                  <input type="number" id="verify-po-qty-${idx}" min="0" required value="${it.orderQty}" class="w-full px-2 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-bold text-center" />
+                </div>
+                <div class="col-span-3">
+                  <label class="block text-[10px] font-bold text-slate-500">Qiimaha ($)</label>
+                  <input type="number" id="verify-po-cost-${idx}" min="0" step="0.01" required value="${it.unitCost}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-right" />
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Ka Noqo</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-box-archive"></i>
+              <span>Xareey Badeecadda</span>
+            </button>
+          </div>
+        </form>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function confirmReceivePurchaseOrder(e, poId) {
+      e.preventDefault();
+      if (!enforceEditPermission('xareeyo badeecadda la dalbay')) return;
+      const po = (appState.purchaseOrders || []).find(p => p.id === poId);
+      if (!po || po.status === 'received') return;
+
+      let totalReceivedQty = 0;
+      let totalReceivedCost = 0;
+      const summaryParts = [];
+
+      po.items.forEach((it, idx) => {
+        const receivedQty = Math.max(0, parseInt(document.getElementById(`verify-po-qty-${idx}`)?.value || '0', 10) || 0);
+        const unitCost = Math.max(0, parseFloat(document.getElementById(`verify-po-cost-${idx}`)?.value || it.unitCost) || 0);
+        it.receivedQty = receivedQty;
+        it.unitCost = unitCost;
+
+        if (receivedQty > 0) {
+          const invItem = (appState.inventory || []).find(i => i.sku === it.sku);
+          if (invItem) {
+            invItem.stock += receivedQty;
+            invItem.cost = unitCost;
+          }
+          totalReceivedQty += receivedQty;
+          totalReceivedCost += receivedQty * unitCost;
+          summaryParts.push(`${receivedQty}x ${it.name}`);
+        }
+      });
+
+      const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      po.status = 'received';
+      po.totalCost = totalReceivedCost;
+      po.receivedAt = nowStr;
+
+      if (totalReceivedCost > 0) {
+        const channelMeta = getPaymentChannelMeta(po.paymentChannel || 'cash');
+        const creditAccountForPurchase = po.paymentChannel === 'credit' ? '2010' : '1010';
+        appState.journalEntries.unshift({
+          id: `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`,
+          date: nowStr.slice(0, 10),
+          desc: `Xareynta Dalabka #${po.id} — Vendor: ${po.vendorLabel} [${channelMeta.shortLabel}]: ${summaryParts.join(', ')}`,
+          debitCode: '1030',
+          creditCode: creditAccountForPurchase,
+          amount: totalReceivedCost,
+          source: 'Iib & Soo iibsi'
+        });
+      }
+
+      closePosTxModal();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('receive-purchase-order');
+      showToast(`Dalabka ${po.id} (${totalReceivedQty} xabbo) waa la hubiyay waana lagu daray bakhaarka!`, 'success');
+      renderProcurementTab(document.getElementById('ws-content-area'));
+    }
+
+    function deletePurchaseOrder(poId) {
+      const currentUser = getCurrentAccessUser();
+      const canDel = currentUser && (currentUser.role === 'Super Admin' || (currentUser.actions && currentUser.actions.delete));
+      if (!canDel) {
+        showToast('Delete Lock: Looma fasaxin inaad tirtirto dalabyada soo iibsashada.', 'warning');
+        return;
+      }
+      const idx = (appState.purchaseOrders || []).findIndex(p => p.id === poId);
+      if (idx === -1) return;
+      appState.purchaseOrders.splice(idx, 1);
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('delete-purchase-order');
+      showToast(`Dalabka ${poId} waa la tirtiray.`, 'warning');
       renderProcurementTab(document.getElementById('ws-content-area'));
     }
 
