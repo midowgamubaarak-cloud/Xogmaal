@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <!-- Chart.js for Statistics Dashboard -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS for Excel Export (.xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- Firebase Modular SDK v11.6.1 (Real-Time Database RTDB + Firestore Cloud Sync) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -508,11 +510,11 @@
                 Markaad isdiiwaan geliso ama wax ku qorto gudaha Xogmaal, xogtaadu si toos ah ayay ugu keydsamaysaa <strong>LocalStorage + IndexedDB</strong>, sidoo kalena waad ku xiri kartaa <strong>Firebase Cloud</strong> hal gujis.
               </p>
               <div class="grid grid-cols-2 gap-2.5 pt-1">
-                <button type="button" onclick="openWorkspaceDemo('procurement')" class="p-3 rounded-xl bg-slate-800 hover:bg-indigo-600/30 border border-slate-700 text-left transition-all">
+                <button type="button" onclick="requireLoginForWorkspaceTab('procurement')" class="p-3 rounded-xl bg-slate-800 hover:bg-indigo-600/30 border border-slate-700 text-left transition-all">
                   <div class="font-bold text-sm text-amber-400"><i class="fa-solid fa-cart-shopping mr-1.5"></i>POS & Bakhaar</div>
                   <div class="text-[11px] text-slate-400 mt-0.5">Iib hal-hal & dhoowr + Print</div>
                 </button>
-                <button type="button" onclick="openWorkspaceDemo('accounting')" class="p-3 rounded-xl bg-slate-800 hover:bg-indigo-600/30 border border-slate-700 text-left transition-all">
+                <button type="button" onclick="requireLoginForWorkspaceTab('accounting')" class="p-3 rounded-xl bg-slate-800 hover:bg-indigo-600/30 border border-slate-700 text-left transition-all">
                   <div class="font-bold text-sm text-emerald-400"><i class="fa-solid fa-scale-balanced mr-1.5"></i>Financials</div>
                   <div class="text-[11px] text-slate-400 mt-0.5">TB, P&L & Balance Sheet</div>
                 </button>
@@ -684,7 +686,6 @@
             <div>
               <div class="flex items-center gap-2">
                 <span id="ws-org-name" class="font-display font-bold text-sm sm:text-base text-white">Hilaac Trading & Tech Co.</span>
-                <span id="ws-plan-badge" class="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-amber-400 text-slate-950">SUPER ADVANCE</span>
                 <span id="ws-rtdb-status-badge" onclick="openPlatformAdminModal()" title="Auto-Saved in LocalStorage + IndexedDB + Firebase Cloud" class="cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap shrink-0">
                   <i class="fa-solid fa-circle-check text-emerald-400"></i>
                   <span id="ws-rtdb-status-text">Auto-Saved ✓</span>
@@ -716,6 +717,11 @@
             </span>
           </div>
 
+          <button type="button" onclick="openChangePlanModal()" id="ws-change-plan-btn" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all shrink-0">
+            <i class="fa-solid fa-repeat"></i>
+            <span>Bedel Xirmada</span>
+          </button>
+
           <div class="hidden md:flex items-center gap-1.5 bg-slate-800 p-1 rounded-xl border border-slate-700">
             <span class="text-[11px] text-slate-400 px-2">Xirmada:</span>
             <button type="button" onclick="switchWorkspacePlan('normal')" id="ws-tier-normal" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white">Normal</button>
@@ -723,7 +729,12 @@
             <button type="button" onclick="switchWorkspacePlan('super')" id="ws-tier-super" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white">Super Advance</button>
           </div>
 
-          <button type="button" onclick="backToLanding()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 flex items-center gap-1.5 transition-all">
+          <button type="button" onclick="openCloseCompanyConfirmModal()" id="ws-close-company-btn" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all shrink-0 whitespace-nowrap" title="Xir workspace-ka shirkadda">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Ka Bax Shirkadda</span>
+          </button>
+
+          <button type="button" onclick="backToLanding()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap">
             <i class="fa-solid fa-arrow-left"></i>
             <span>Bogga Hore</span>
           </button>
@@ -2199,13 +2210,48 @@
       if (!silent) scheduleAutoSave();
     }
 
+    const XOGMAAL_PLANS_KEY = 'xogmaal_custom_plans_v1';
+
+    function loadSavedPlanPricing() {
+      try {
+        const raw = localStorage.getItem(XOGMAAL_PLANS_KEY);
+        const saved = (appState && appState.customPlans) ? appState.customPlans : (raw ? JSON.parse(raw) : null);
+        if (!saved || typeof saved !== 'object') return;
+        ['normal', 'advance', 'super'].forEach(k => {
+          if (saved[k] && PLANS[k]) {
+            if (saved[k].monthlyPrice !== undefined) PLANS[k].monthlyPrice = Number(saved[k].monthlyPrice) || 0;
+            if (saved[k].yearlyPrice !== undefined) PLANS[k].yearlyPrice = Number(saved[k].yearlyPrice) || 0;
+            PLANS[k].discountPct = Math.max(0, Math.min(90, Number(saved[k].discountPct) || 0));
+            PLANS[k].discountLabel = String(saved[k].discountLabel || '').trim();
+          }
+        });
+      } catch (_) {}
+    }
+
+    function getEffectivePlanPrice(planKey, isYearly) {
+      const p = PLANS[planKey] || PLANS.super;
+      const base = Number(isYearly ? p.yearlyPrice : p.monthlyPrice) || 0;
+      const disc = Math.max(0, Math.min(90, Number(p.discountPct) || 0));
+      const finalPrice = disc > 0 ? Number((base * (1 - disc / 100)).toFixed(2)) : base;
+      return { base, disc, finalPrice, label: p.discountLabel || (disc > 0 ? `${disc}% OFF` : '') };
+    }
+
     function updatePricingUI() {
+      loadSavedPlanPricing();
       const isYearly = appState.billingCycle === 'yearly';
       ['normal', 'advance', 'super'].forEach(k => {
         const p = PLANS[k];
-        const price = isYearly ? p.yearlyPrice : p.monthlyPrice;
+        if (!p) return;
+        const eff = getEffectivePlanPrice(k, isYearly);
         const priceEl = document.getElementById(`price-${k}`);
-        if (priceEl) priceEl.textContent = `$${price}`;
+        if (priceEl) {
+          if (eff.disc > 0) {
+            const fmtFinal = Number.isInteger(eff.finalPrice) ? eff.finalPrice : eff.finalPrice.toFixed(2);
+            priceEl.innerHTML = `<span class="text-lg line-through text-slate-400 mr-1.5">$${eff.base}</span><span>$${fmtFinal}</span><span class="ml-2 inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200 align-middle">${escapeProdAttr(eff.label)}</span>`;
+          } else {
+            priceEl.textContent = `$${eff.base}`;
+          }
+        }
 
         const card = document.getElementById(`plan-card-${k}`);
         const check = document.getElementById(`check-${k}`);
@@ -2238,15 +2284,30 @@
       });
 
       const activePlan = PLANS[appState.selectedPlan] || PLANS.super;
-      const activePrice = isYearly ? activePlan.yearlyPrice : activePlan.monthlyPrice;
+      const activeEff = getEffectivePlanPrice(appState.selectedPlan || 'super', isYearly);
+      const activePrice = Number.isInteger(activeEff.finalPrice) ? activeEff.finalPrice : activeEff.finalPrice.toFixed(2);
       const sumName = document.getElementById('summary-plan-name');
       const sumPrice = document.getElementById('summary-plan-price');
       const sumTag = document.getElementById('summary-billing-tag');
       const sumDesc = document.getElementById('summary-plan-desc');
       if (sumName) sumName.textContent = activePlan.name;
-      if (sumPrice) sumPrice.textContent = `$${activePrice}/bil`;
+      if (sumPrice) sumPrice.textContent = activeEff.disc > 0 ? `$${activePrice}/bil (${activeEff.label})` : `$${activePrice}/bil`;
       if (sumTag) sumTag.textContent = isYearly ? 'Sanadle (-20%)' : 'Bille';
       if (sumDesc) sumDesc.textContent = activePlan.desc;
+
+      const planSelect = document.getElementById('signup-plan');
+      if (planSelect) {
+        const prevVal = planSelect.value || appState.selectedPlan || 'super';
+        const modLabel = { normal: 'Ilaa 2 Module', advance: 'Ilaa 5 Module', super: 'Unlimited' };
+        ['normal', 'advance', 'super'].forEach(k => {
+          const opt = planSelect.querySelector(`option[value="${k}"]`);
+          if (!opt) return;
+          const eff = getEffectivePlanPrice(k, isYearly);
+          const fPrice = Number.isInteger(eff.finalPrice) ? eff.finalPrice : eff.finalPrice.toFixed(2);
+          opt.textContent = `${PLANS[k].name} ($${fPrice}/bil${eff.disc > 0 ? ` — ${eff.label}` : ''} — ${modLabel[k]})`;
+        });
+        planSelect.value = prevVal;
+      }
     }
 
     function openSignUpWithPlan() {
@@ -2258,6 +2319,15 @@
     // -----------------------------------------------------------------------
     // 5. AUTHENTICATION MODAL (LOGIN & SIGN UP WITH SUBSCRIPTION ENFORCEMENT)
     // -----------------------------------------------------------------------
+    window._pendingWorkspaceTabAfterAuth = null;
+
+    function requireLoginForWorkspaceTab(targetTab) {
+      window._pendingWorkspaceTabAfterAuth = targetTab || 'overview';
+      openAuthModal('login');
+      const label = targetTab === 'procurement' ? 'POS & Bakhaar' : (targetTab === 'accounting' ? 'Financials' : 'Workspace');
+      showToast(`Fadlan geli akoonkaaga (Log In) si aad u gasho ${label}.`, 'info');
+    }
+
     function openAuthModal(mode = 'login') {
       const modal = document.getElementById('auth-modal');
       modal.classList.remove('hidden');
@@ -2483,7 +2553,9 @@
         '',
         companyObj ? companyObj.plan : appState.selectedPlan
       );
-      openWorkspaceDemo('overview');
+      const targetAfterLogin = window._pendingWorkspaceTabAfterAuth || 'overview';
+      window._pendingWorkspaceTabAfterAuth = null;
+      openWorkspaceDemo(targetAfterLogin);
       scheduleAutoSave(true);
 
       showToast(`Ku soo dhawoow ${matchedUser.fullName} (${userTier} • ${companyObj ? companyObj.name : ''})!`, 'success');
@@ -2547,7 +2619,9 @@
 
       closeAuthModal();
       loadUserWorkspaceData(newUserId, fullName, companyName, '', chosenPlan);
-      openWorkspaceDemo('overview');
+      const targetAfterSignup = window._pendingWorkspaceTabAfterAuth || 'overview';
+      window._pendingWorkspaceTabAfterAuth = null;
+      openWorkspaceDemo(targetAfterSignup);
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('signup-company');
       showToast(`Shirkadda "${companyName}" iyo akoonkaaga Admin (@${username}) waa la abuuray!`, 'success');
@@ -2556,6 +2630,20 @@
     // -----------------------------------------------------------------------
     // 6. WORKSPACE NAVIGATION & PLAN SWITCHING
     // -----------------------------------------------------------------------
+    const PLAN_TIER_RANK = { normal: 1, advance: 2, super: 3 };
+
+    function getCompanyAssignedPlan(compObj) {
+      if (compObj && compObj.plan && PLAN_TIER_RANK[compObj.plan]) {
+        return compObj.plan;
+      }
+      return (appState.selectedPlan && PLAN_TIER_RANK[appState.selectedPlan]) ? appState.selectedPlan : 'normal';
+    }
+
+    function isPlanAllowedForCompany(planKey, compObj) {
+      const assigned = getCompanyAssignedPlan(compObj);
+      return (PLAN_TIER_RANK[planKey] || 1) <= (PLAN_TIER_RANK[assigned] || 1);
+    }
+
     function openWorkspaceDemo(targetTab = 'overview', isInitialRestore = false) {
       const currentUser = getCurrentAccessUser();
       const compObj = getUserCompany(currentUser);
@@ -2564,6 +2652,16 @@
         backToLanding();
         showToast(`Shirkadda "${compObj.name}" waa ${st === 'suspended' ? 'la hakiyay' : 'la joojiyay'}. Lama geli karo workspace-ka.`, 'error');
         return;
+      }
+
+      // Xaqiiji in xirmada active-ka ah aanay ka sarreyn subscription-ka rasmiga ah ee shirkadda
+      const assignedPlan = getCompanyAssignedPlan(compObj);
+      if (!isPlanAllowedForCompany(appState.selectedPlan, compObj)) {
+        appState.selectedPlan = assignedPlan;
+        const limit = (PLANS[assignedPlan] || PLANS.normal).maxModules;
+        if (Array.isArray(appState.enabledModules) && appState.enabledModules.length > limit) {
+          appState.enabledModules = appState.enabledModules.slice(0, limit);
+        }
       }
 
       document.documentElement.classList.remove('xogmaal-boot-ws');
@@ -2599,12 +2697,18 @@
     }
 
     function switchWorkspacePlan(planKey) {
-      appState.selectedPlan = planKey;
       const activeUser = getCurrentAccessUser();
       const activeCompany = getUserCompany(activeUser);
-      if (activeCompany) {
-        activeCompany.plan = planKey;
+      const assignedPlan = getCompanyAssignedPlan(activeCompany);
+
+      if (!isPlanAllowedForCompany(planKey, activeCompany)) {
+        const targetName = (PLANS[planKey] || {}).name || planKey;
+        const assignedName = (PLANS[assignedPlan] || PLANS.normal).name;
+        showToast(`Xirmada ${targetName} waa Inactive. Shirkaddaadu waxay leedahay ${assignedName} oo keliya.`, 'warning');
+        return;
       }
+
+      appState.selectedPlan = planKey;
       selectPlan(planKey);
       const limit = PLANS[planKey].maxModules;
       if (appState.enabledModules.length > limit) {
@@ -2681,10 +2785,12 @@
       if (accessCounter) accessCounter.textContent = String(companyStaff.length);
 
       const badge = document.getElementById('ws-plan-badge');
-      badge.textContent = plan.name.toUpperCase();
-      badge.className = appState.selectedPlan === 'super'
-        ? 'px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-amber-400 text-slate-950'
-        : 'px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-indigo-600 text-white';
+      if (badge) {
+        badge.textContent = plan.name.toUpperCase();
+        badge.className = appState.selectedPlan === 'super'
+          ? 'px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-amber-400 text-slate-950'
+          : 'px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-indigo-600 text-white';
+      }
 
       document.getElementById('sidebar-plan-label').textContent = `Xirmada: ${plan.name}`;
       document.getElementById('sidebar-limit-label').textContent = plan.maxModules === 99 ? 'Unlimited' : `Max ${plan.maxModules} Modules`;
@@ -2692,12 +2798,26 @@
         ? `${appState.enabledModules.length}/∞`
         : `${appState.enabledModules.length}/${plan.maxModules}`;
 
+      const assignedPlanForUi = getCompanyAssignedPlan(activeCompany);
+      const tierLabels = { normal: 'Normal', advance: 'Advance', super: 'Super Advance' };
       ['normal', 'advance', 'super'].forEach(k => {
         const el = document.getElementById(`ws-tier-${k}`);
-        if (el) {
+        if (!el) return;
+        const isAllowed = isPlanAllowedForCompany(k, activeCompany);
+        if (!isAllowed) {
+          el.disabled = true;
+          el.setAttribute('aria-disabled', 'true');
+          el.title = `Inactive — Shirkaddaadu waxay leedahay ${PLANS[assignedPlanForUi].name}`;
+          el.innerHTML = `<i class="fa-solid fa-lock text-[10px] mr-1"></i>${tierLabels[k]}`;
+          el.className = 'px-2.5 py-1 rounded-lg text-xs font-bold text-slate-500 bg-slate-900/50 border border-slate-700/60 opacity-50 cursor-not-allowed select-none';
+        } else {
+          el.disabled = false;
+          el.removeAttribute('aria-disabled');
+          el.title = appState.selectedPlan === k ? `Active — ${tierLabels[k]}` : `U wareeg ${tierLabels[k]}`;
+          el.textContent = tierLabels[k];
           el.className = appState.selectedPlan === k
-            ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white'
-            : 'px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white';
+            ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm cursor-pointer transition-all'
+            : 'px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-700/60 cursor-pointer transition-all';
         }
       });
     }
@@ -9933,6 +10053,46 @@
             </button>
           </div>
         </form>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto max-w-3xl mt-6">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="font-display font-bold text-sm text-slate-900">Module-yada Cusub ee La Abuuray</h2>
+            <span class="text-xs font-semibold text-slate-500">${(appState.customModules || []).length} module</span>
+          </div>
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+              <tr>
+                <th class="px-5 py-3">Magaca Module-ka</th>
+                <th class="px-5 py-3">Nooca (Template)</th>
+                <th class="px-5 py-3 text-right no-print">Edit / Delete (Admin)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${(appState.customModules || []).length > 0 ? appState.customModules.map(cm => `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-5 py-3 font-bold text-slate-900">
+                    <button type="button" onclick="switchWorkspaceTab('${escapeProdAttr(cm.id)}')" class="hover:text-indigo-600 inline-flex items-center gap-2">
+                      <i class="fa-solid ${escapeProdAttr(cm.icon || 'fa-layer-group')} text-indigo-500"></i>
+                      <span>${escapeProdAttr(cm.name)}</span>
+                    </button>
+                  </td>
+                  <td class="px-5 py-3"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">${escapeProdAttr(cm.templateType || 'blank')}</span></td>
+                  <td class="px-5 py-3 text-right no-print whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5">
+                      <button type="button" onclick="openEditCustomModuleModal('${escapeProdAttr(cm.id)}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                        <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                        <span>Edit</span>
+                      </button>
+                      <button type="button" onclick="confirmDeleteCustomModule('${escapeProdAttr(cm.id)}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir Module">
+                        <i class="fa-solid fa-trash-can"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              `).join('') : `<tr><td colspan="3" class="px-5 py-6 text-center text-xs text-slate-400">Weli wax module cusub ah lama abuurin.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
       `;
     }
 
@@ -10206,6 +10366,123 @@
       if (infoBox) infoBox.classList.toggle('hidden', isBlank);
     }
 
+    function openEditCustomModuleModal(modId) {
+      if (!enforceAdminOnlyEdit('wax ka beddelo module-ka cusub')) return;
+      const mod = (appState.customModules || []).find(m => m && m.id === modId);
+      if (!mod) return;
+      const isBlank = !mod.templateType || mod.templateType === 'blank';
+      const modal = document.getElementById('pos-tx-modal');
+      const contentEl = document.getElementById('pos-tx-modal-content');
+      if (!modal || !contentEl) return;
+      contentEl.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase">Admin Edit</span>
+            <h3 class="font-display font-extrabold text-lg text-slate-900 mt-1">Wax ka beddel Module: ${escapeProdAttr(mod.name)}</h3>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <form onsubmit="saveEditedCustomModule(event, '${escapeProdAttr(mod.id)}')" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Module-ka *</label>
+            <input type="text" id="edit-cm-name" required value="${escapeProdAttr(mod.name)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          ${isBlank ? `
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Tiirarka Xogta (Fields — ku kala saar hakad ,) *</label>
+              <input type="text" id="edit-cm-fields" required value="${escapeProdAttr((mod.fields || []).join(', '))}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          ` : `<p class="text-xs text-slate-500">Module-kan wuxuu ku dhisan yahay template-ka <strong>${escapeProdAttr(mod.templateType)}</strong> — magaciisa keliya ayaa la beddeli karaa.</p>`}
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Ka Noqo</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow">Keydi Isbeddelka</button>
+          </div>
+        </form>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function saveEditedCustomModule(e, modId) {
+      e.preventDefault();
+      if (!enforceAdminOnlyEdit('keydiso isbeddelka module-ka')) return;
+      const mod = (appState.customModules || []).find(m => m && m.id === modId);
+      if (!mod) return;
+      const newName = (document.getElementById('edit-cm-name')?.value || '').trim();
+      if (!newName) return;
+      mod.name = newName;
+      const isBlank = !mod.templateType || mod.templateType === 'blank';
+      if (isBlank) {
+        const fieldsEl = document.getElementById('edit-cm-fields');
+        if (fieldsEl) {
+          const newFields = fieldsEl.value.split(',').map(s => s.trim()).filter(Boolean);
+          if (newFields.length > 0) mod.fields = newFields;
+        }
+      }
+      closePosTxModal();
+      renderWorkspaceSidebarModules();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('edit-custom-module');
+      showToast(`Module-ka "${newName}" waa la cusbooneysiiyay!`, 'success');
+      if (appState.activeWorkspaceTab === modId) {
+        renderCustomModuleInstanceTab(document.getElementById('ws-content-area'), modId);
+      } else {
+        renderCustomBuilderTab(document.getElementById('ws-content-area'));
+      }
+    }
+
+    function confirmDeleteCustomModule(modId) {
+      if (!enforceAdminOnlyEdit('tirtirto module-ka cusub')) return;
+      const mod = (appState.customModules || []).find(m => m && m.id === modId);
+      if (!mod) return;
+      openDeleteConfirmModal(
+        'Tirtir Module Cusub',
+        `Ma hubtaa inaad tirtirto module-ka <strong>${escapeProdAttr(mod.name)}</strong> iyo dhammaan xogta ku jirta?`,
+        `deleteCustomModule('${escapeProdAttr(mod.id)}')`
+      );
+    }
+
+    function deleteCustomModule(modId) {
+      if (!enforceAdminOnlyEdit('tirtirto module-ka cusub')) return;
+      const mod = (appState.customModules || []).find(m => m && m.id === modId);
+      if (!mod) return;
+      const name = mod.name;
+      if (typeof exitCustomCloneScope === 'function') exitCustomCloneScope();
+      appState.customModules = (appState.customModules || []).filter(m => m && m.id !== modId);
+      renderWorkspaceSidebarModules();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('delete-custom-module');
+      showToast(`Module-ka "${name}" waa la tirtiray!`, 'success');
+      if (appState.activeWorkspaceTab === modId) {
+        switchWorkspaceTab('custom_builder');
+      } else {
+        renderCustomBuilderTab(document.getElementById('ws-content-area'));
+      }
+    }
+
+    function confirmDeleteCustomRecord(modId, recIdx) {
+      if (!enforceAdminOnlyEdit('tirtirto xogta module-ka')) return;
+      const mod = (appState.customModules || []).find(m => m && m.id === modId);
+      if (!mod || !Array.isArray(mod.records) || !mod.records[recIdx]) return;
+      openDeleteConfirmModal(
+        'Tirtir Xogta',
+        `Ma hubtaa inaad tirtirto diiwaankan ku jira module-ka <strong>${escapeProdAttr(mod.name)}</strong>?`,
+        `deleteCustomRecord('${escapeProdAttr(mod.id)}', ${recIdx})`
+      );
+    }
+
+    function deleteCustomRecord(modId, recIdx) {
+      if (!enforceAdminOnlyEdit('tirtirto xogta module-ka')) return;
+      const mod = (appState.customModules || []).find(m => m && m.id === modId);
+      if (!mod || !Array.isArray(mod.records) || !mod.records[recIdx]) return;
+      mod.records.splice(recIdx, 1);
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('delete-custom-record');
+      showToast('Diiwaankii waa la tirtiray!', 'success');
+      renderCustomModuleInstanceTab(document.getElementById('ws-content-area'), modId);
+    }
+
     function renderCustomBuilderTab(container) {
       container.innerHTML = `
         <div>
@@ -10330,7 +10607,7 @@
               </thead>
               <tbody class="divide-y divide-slate-100">
                 ${mod.records.length > 0 ? mod.records.map((r, rIdx) => `
-                  <tr class="hover:bg-slate-50">${mod.fields.map(f => `<td class="px-5 py-3 font-medium text-slate-800">${r[f] || '—'}</td>`).join('')}<td class="px-5 py-3 text-right no-print"><button type="button" onclick="openEditCustomRecordModal('${mod.id}', ${rIdx})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1"><i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i><span>Edit</span></button></td></tr>
+                  <tr class="hover:bg-slate-50">${mod.fields.map(f => `<td class="px-5 py-3 font-medium text-slate-800">${r[f] || '—'}</td>`).join('')}<td class="px-5 py-3 text-right no-print whitespace-nowrap"><div class="inline-flex items-center gap-1.5"><button type="button" onclick="openEditCustomRecordModal('${mod.id}', ${rIdx})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1"><i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i><span>Edit</span></button><button type="button" onclick="confirmDeleteCustomRecord('${mod.id}', ${rIdx})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir"><i class="fa-solid fa-trash-can"></i></button></div></td></tr>
                 `).join('') : `<tr><td colspan="${mod.fields.length + 1}" class="px-5 py-6 text-center text-xs text-slate-400">Weli wax xog ah laguma darin.</td></tr>`}
               </tbody>
             </table>
@@ -11270,6 +11547,267 @@
       renderPlatformAdminModalContent();
     }
 
+
+    // -----------------------------------------------------------------------
+    // 18A. EXCEL EXPORT (.XLSX) & SUBSCRIPTION PRICING/DISCOUNT MANAGER
+    // -----------------------------------------------------------------------
+    const EXCEL_EXPORT_ITEMS = [
+      { key: 'accounts', label: 'Chart of Accounts' },
+      { key: 'journal', label: 'General Journal' },
+      { key: 'ledgers', label: 'Ledgers (Xisaabaadka)' },
+      { key: 'inventory', label: 'Inventory (Bakhaarka)' },
+      { key: 'sales', label: 'Iibka (POS Sales)' },
+      { key: 'purchases', label: 'Soo Iibsiga (Purchase Orders)' },
+      { key: 'clients', label: 'Macaamiisha (Customers)' },
+      { key: 'vendors', label: 'Vendors' },
+      { key: 'employees', label: 'Shaqaalaha (Employees)' },
+      { key: 'production', label: 'Warshad & Beeraha (Batches)' },
+      { key: 'trainings', label: 'Tababarka Shaqaalaha' },
+      { key: 'projects', label: 'Mashaariicda & Koorsooyinka' },
+      { key: 'custom', label: 'Custom Modules (Dhammaan)' }
+    ];
+
+    function openExcelExportModal() {
+      const modal = document.getElementById('pos-tx-modal');
+      const contentEl = document.getElementById('pos-tx-modal-content');
+      if (!modal || !contentEl) return;
+      modal.classList.add('z-[90]');
+      contentEl.innerHTML = `
+        <div class="flex items-start justify-between border-b border-slate-100 pb-4 mb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-file-excel text-xl"></i>
+            </div>
+            <div>
+              <h3 class="font-display font-extrabold text-lg text-slate-900">Export to Excel (.xlsx)</h3>
+              <p class="text-xs text-slate-500">Dooro qaybaha xogta ee aad rabto inaad u dhoofiso fayl Excel ah.</p>
+            </div>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between mb-3 text-xs">
+          <span class="font-bold text-slate-600">Qaybaha Xogta (Sheets)</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleAllExcelChecks(true)" class="text-teal-700 font-bold hover:underline">Dooro Dhammaan</button>
+            <span class="text-slate-300">|</span>
+            <button type="button" onclick="toggleAllExcelChecks(false)" class="text-slate-500 font-bold hover:underline">Ka Saar</button>
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
+          ${EXCEL_EXPORT_ITEMS.map(it => `
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-teal-50/50 cursor-pointer text-xs font-semibold text-slate-800">
+              <input type="checkbox" class="xl-export-chk rounded text-teal-600 focus:ring-teal-500" value="${it.key}" checked />
+              <span>${escapeProdAttr(it.label)}</span>
+            </label>
+          `).join('')}
+        </div>
+
+        <div class="flex justify-end gap-2 pt-5 mt-3 border-t border-slate-100">
+          <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Ka Noqo</button>
+          <button type="button" onclick="runSelectedExcelExport()" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow inline-flex items-center gap-2">
+            <i class="fa-solid fa-download"></i>
+            <span>Soo Dejiso Excel (.xlsx)</span>
+          </button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function toggleAllExcelChecks(state) {
+      document.querySelectorAll('.xl-export-chk').forEach(cb => { cb.checked = !!state; });
+    }
+
+    function buildExcelSheetRows(key) {
+      const inv = (appState._mainDataBackup && Array.isArray(appState._mainDataBackup.inventory)) ? appState._mainDataBackup.inventory : (appState.inventory || []);
+      if (key === 'accounts') {
+        return (appState.accounts || []).map(a => ({ Code: a.code, Magaca: a.name, Category: a.category, SubCategory: a.subCategory, NormalSide: a.normalSide }));
+      }
+      if (key === 'journal') {
+        return (appState.journalEntries || []).map(j => ({ ID: j.id, Taariikh: j.date, Faahfaahin: j.desc, DebitCode: j.debitCode, CreditCode: j.creditCode, Lacagta: j.amount, Source: j.source || '' }));
+      }
+      if (key === 'ledgers') {
+        const fs = computeFinancialStatements();
+        return (fs.trialBalanceRows || []).map(r => ({ Code: r.code, Account: r.name, Category: r.category, TotalDebit: r.totalDebit, TotalCredit: r.totalCredit, NetBalance: r.netBalance }));
+      }
+      if (key === 'inventory') {
+        return inv.map(i => ({ SKU: i.sku, Magaca: i.name, Qaybta: i.category || '', Tirada: i.stock, QiimahaCost: i.cost, QiimahaIibka: i.price, Vendor: i.vendorName || '' }));
+      }
+      if (key === 'sales') {
+        return (appState.posTransactions || []).map(t => ({ ID: t.id || '', Taariikh: t.date || '', Macmiil: t.customerName || t.customer || '', HabkaBixinta: t.paymentMethod || t.channel || '', Wadarta: t.total || 0, Items: (t.items || []).map(x => `${x.name} (${x.qty})`).join('; ') }));
+      }
+      if (key === 'purchases') {
+        return (appState.purchaseOrders || []).map(p => ({ ID: p.id || '', Taariikh: p.date || '', Vendor: p.vendorName || '', Status: p.status || '', Wadarta: p.total || 0 }));
+      }
+      if (key === 'clients') {
+        return (appState.clients || []).map(c => ({ ID: c.id || '', Magaca: c.name || '', Xiriiriye: c.contact || '', Telefoon: c.phone || '', Ciwaan: c.address || '', Heer: c.stage || '', Qiimaha: c.value || 0 }));
+      }
+      if (key === 'vendors') {
+        return (appState.vendors || []).map(v => ({ ID: v.id || '', Magaca: v.name || '', Xiriiriye: v.contact || '', Telefoon: v.phone || '', Ciwaan: v.address || '', Qaybta: v.category || '' }));
+      }
+      if (key === 'employees') {
+        return (appState.employees || []).map(e => ({ Magaca: e.name || '', Xilka: e.role || '', Xafiiska: e.dept || '', Mushaharka: e.salary || 0, Xaaladda: e.status || '' }));
+      }
+      if (key === 'production') {
+        return (appState.productionBatches || []).map(b => ({ Taariikh: b.date, Nooca: b.type, Magaca: b.title, Input: `${b.inputName} (${b.inputQty} ${b.inputUnit})`, InputCost: b.inputCost, ExtraCost: b.extraCost || 0, MainProduct: `${b.mainName} (${b.mainQty} ${b.mainUnit})`, MainValue: b.mainValue || 0, Byproduct: `${b.byName} (${b.byQty} ${b.byUnit})`, ByValue: b.byValue || 0, Journal: b.journalId || '' }));
+      }
+      if (key === 'trainings') {
+        return (appState.employeeTrainings || []).map(t => ({ Shaqaalaha: t.empName, Xilka: t.jobTitle || '', Xafiiska: t.department || '', Nooca: t.trainingType || '', Barnaamijka: t.programName, Shahaadada: t.certType, Mowduuca: t.topic || '', Bilow: t.startDate || '', Dhammaad: t.endDate || '', Xaaladda: t.status || '', Wadarta: t.totalCost || 0, Shirkadda: t.companyShare || 0, ShaqaalahaBixiyay: t.employeeShare || 0, Journal: t.journalId || '' }));
+      }
+      if (key === 'projects') {
+        return (appState.coursesAndProjects || []).map(c => ({ Magaca: c.title, Qaybta: c.category, Nooca: c.projectType || '', QaybHoosaad: c.subType || '', Bilow: c.startDate || '', Dhammaad: c.endDate || '', Xaaladda: c.status || '', Progress: `${c.progress || 0}%`, Saadaasha: c.estimatedBudget || 0 }));
+      }
+      return [];
+    }
+
+    function runSelectedExcelExport() {
+      const selected = Array.from(document.querySelectorAll('.xl-export-chk:checked')).map(cb => cb.value);
+      if (selected.length === 0) {
+        showToast('Fadlan dooro ugu yaraan hal qayb oo xog ah.', 'warning');
+        return;
+      }
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const sheetNameMap = {
+        accounts: 'Chart of Accounts', journal: 'General Journal', ledgers: 'Ledgers',
+        inventory: 'Inventory', sales: 'POS Sales', purchases: 'Purchase Orders',
+        clients: 'Customers', vendors: 'Vendors', employees: 'Employees',
+        production: 'Production', trainings: 'Trainings', projects: 'Projects_Courses'
+      };
+
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        let added = 0;
+        selected.forEach(key => {
+          if (key === 'custom') {
+            (appState.customModules || []).forEach(cm => {
+              const rows = Array.isArray(cm.records) && cm.records.length > 0 ? cm.records : [{ Faallo: 'Xog madhan' }];
+              const ws = XLSX.utils.json_to_sheet(rows);
+              XLSX.utils.book_append_sheet(wb, ws, String(cm.name || 'Custom').slice(0, 30));
+              added += 1;
+            });
+          } else {
+            const rows = buildExcelSheetRows(key);
+            const ws = XLSX.utils.json_to_sheet(rows.length > 0 ? rows : [{ Faallo: 'Wali wax xog ah kuma jiraan' }]);
+            XLSX.utils.book_append_sheet(wb, ws, (sheetNameMap[key] || key).slice(0, 30));
+            added += 1;
+          }
+        });
+        if (added === 0) {
+          showToast('Wax xog ah oo la soo dejiyo ma jiraan.', 'warning');
+          return;
+        }
+        XLSX.writeFile(wb, `Xogmaal_Export_${dateStamp}.xlsx`);
+        closePosTxModal();
+        showToast(`Faylka Excel (Xogmaal_Export_${dateStamp}.xlsx) oo leh ${added} sheet waa la soo dejiyay!`, 'success');
+      } else {
+        // Offline CSV fallback
+        const key = selected[0];
+        const rows = buildExcelSheetRows(key);
+        if (!rows.length) {
+          showToast('Qaybta la doortay wax xog ah kuma jiraan.', 'warning');
+          return;
+        }
+        const headers = Object.keys(rows[0]);
+        const csv = [headers.join(','), ...rows.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Xogmaal_${key}_${dateStamp}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        closePosTxModal();
+        showToast("SheetJS internet la'aan lama soo rari karin — CSV ayaa laguugu soo dejiyay.", "info");
+      }
+    }
+
+    function openSubscriptionPricingModal() {
+      loadSavedPlanPricing();
+      const modal = document.getElementById('pos-tx-modal');
+      const contentEl = document.getElementById('pos-tx-modal-content');
+      if (!modal || !contentEl) return;
+      modal.classList.add('z-[90]');
+      contentEl.innerHTML = `
+        <div class="flex items-start justify-between border-b border-slate-100 pb-4 mb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-tags text-lg"></i>
+            </div>
+            <div>
+              <h3 class="font-display font-extrabold text-lg text-slate-900">Cusbooneysii Qiimaha &amp; Discount-ga Subscription-ka</h3>
+              <p class="text-xs text-slate-500">Isbeddel kasta si toos ah ayuu uga muuqanayaa qaybta Xirmooyinka ee bogga hore.</p>
+            </div>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <form onsubmit="saveSubscriptionPricing(event)" class="space-y-4">
+          ${['normal', 'advance', 'super'].map(k => {
+            const p = PLANS[k];
+            return `
+              <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
+                <div class="font-display font-extrabold text-sm text-slate-900">${escapeProdAttr(p.name)}</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Bisha ($)</label>
+                    <input type="number" step="any" min="0" id="plan-m-${k}" value="${p.monthlyPrice}" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Sanadka ($/bil)</label>
+                    <input type="number" step="any" min="0" id="plan-y-${k}" value="${p.yearlyPrice}" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-emerald-700 mb-1">Discount (%)</label>
+                    <input type="number" step="any" min="0" max="90" id="plan-d-${k}" value="${p.discountPct || 0}" class="w-full px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs sm:text-sm font-mono font-bold text-emerald-800" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Qoraalka Discount</label>
+                    <input type="text" id="plan-l-${k}" value="${escapeProdAttr(p.discountLabel || '')}" placeholder="20% OFF" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm" />
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Ka Noqo</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow">Keydi Qiimaha &amp; Discount</button>
+          </div>
+        </form>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function saveSubscriptionPricing(e) {
+      e.preventDefault();
+      const payload = {};
+      ['normal', 'advance', 'super'].forEach(k => {
+        const m = Math.max(0, Number(document.getElementById(`plan-m-${k}`)?.value) || 0);
+        const y = Math.max(0, Number(document.getElementById(`plan-y-${k}`)?.value) || 0);
+        const d = Math.max(0, Math.min(90, Number(document.getElementById(`plan-d-${k}`)?.value) || 0));
+        const l = (document.getElementById(`plan-l-${k}`)?.value || '').trim();
+        PLANS[k].monthlyPrice = m;
+        PLANS[k].yearlyPrice = y;
+        PLANS[k].discountPct = d;
+        PLANS[k].discountLabel = l;
+        payload[k] = { monthlyPrice: m, yearlyPrice: y, discountPct: d, discountLabel: l };
+      });
+      appState.customPlans = payload;
+      try {
+        localStorage.setItem(XOGMAAL_PLANS_KEY, JSON.stringify(payload));
+      } catch (_) {}
+      updatePricingUI();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('update-plan-pricing');
+      closePosTxModal();
+      showToast('Qiimaha subscription-ka iyo discount-ga waa la cusbooneysiiyay — bogga hore way ka muuqdaan!', 'success');
+    }
+
     function closePlatformAdminModal() {
       const modal = document.getElementById('platform-admin-modal');
       modal.classList.add('hidden');
@@ -11361,6 +11899,11 @@
       }
 
       // Xisaabi tirakoobka guud ee shirkadaha & dakhliga
+      loadSavedPlanPricing();
+      const fmtSubPrice = (v) => {
+        const num = Number(v) || 0;
+        return Number.isInteger(num) ? String(num) : num.toFixed(2);
+      };
       const allComps = appState.companies || [];
       const totalCompanies = allComps.length;
       const activePaidCount = allComps.filter(c => getCompanyEffectiveStatus(c) === 'active' && c.billingStatus === 'paid').length;
@@ -11370,7 +11913,8 @@
       let totalMRR = 0;
       let pendingDues = 0;
       allComps.forEach(c => {
-        const planPrice = (PLANS[c.plan] || PLANS.normal).monthlyPrice;
+        const eff = getEffectivePlanPrice(c.plan, c.billingCycle === 'yearly');
+        const planPrice = (typeof c.subscriptionPrice === 'number' && isFinite(c.subscriptionPrice)) ? c.subscriptionPrice : eff.finalPrice;
         const st = getCompanyEffectiveStatus(c);
         if (st === 'active' && c.billingStatus === 'paid') {
           totalMRR += planPrice;
@@ -11403,6 +11947,10 @@
             <button type="button" onclick="openFirebaseConfigModal()" class="px-4 py-2.5 rounded-xl ${fbConnected ? 'bg-emerald-500 hover:bg-emerald-600 text-slate-950' : 'bg-amber-400 hover:bg-amber-500 text-slate-950'} font-extrabold text-xs sm:text-sm shadow-lg flex items-center gap-2 transition-all">
               <i class="fa-solid fa-fire"></i>
               <span>${fbConnected ? `Firebase Wuu Xiran Yahay (${firebaseLiveState.projectId})` : 'Ku Xir Firebase Cloud'}</span>
+            </button>
+            <button type="button" onclick="openSubscriptionPricingModal()" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow-lg flex items-center gap-2 transition-all">
+              <i class="fa-solid fa-tags"></i>
+              <span>Qiimaha &amp; Discount</span>
             </button>
             <button type="button" onclick="logoutPlatformSuperAdmin()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
               Ka Bax
@@ -11497,9 +12045,13 @@
             <div>
               <label class="block text-[11px] font-bold text-slate-700 mb-1">Xirmada (Plan) *</label>
               <select id="plat-co-plan" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
-                <option value="normal">Normal ($19/bil)</option>
-                <option value="advance">Advance ($49/bil)</option>
-                <option value="super" selected>Super Advance ($99/bil)</option>
+                ${['normal', 'advance', 'super'].map(k => {
+                  const e = getEffectivePlanPrice(k, false);
+                  const lbl = e.disc > 0
+                    ? `${PLANS[k].name} ($${fmtSubPrice(e.finalPrice)}/bil — -${e.disc}%)`
+                    : `${PLANS[k].name} ($${fmtSubPrice(e.finalPrice)}/bil)`;
+                  return `<option value="${k}" ${k === 'super' ? 'selected' : ''}>${lbl}</option>`;
+                }).join('')}
               </select>
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow">
@@ -11510,9 +12062,15 @@
 
         <!-- Companies Subscription Management Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-          <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="font-display font-bold text-base text-slate-900">Maamulka Shirkadaha & Subscription-ka (${allComps.length})</h3>
-            <span class="text-xs text-slate-500">Haki (Suspend) ama Jooji (Terminate) shirkaddii aan bixin lacagta</span>
+          <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-base text-slate-900">Maamulka Shirkadaha & Subscription-ka (${allComps.length})</h3>
+              <span class="text-xs text-slate-500">Haki (Suspend) ama Jooji (Terminate) shirkaddii aan bixin lacagta</span>
+            </div>
+            <button type="button" onclick="updateOldSubscriptions()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm flex items-center gap-2 shrink-0 transition-all" title="Cusboonaysii dhammaan subscription-nada hore qiimaha iyo discount-ka cusub">
+              <i class="fa-solid fa-arrows-rotate"></i>
+              <span>Update Old Subscriptions</span>
+            </button>
           </div>
           <table class="w-full text-left text-xs sm:text-sm">
             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
@@ -11528,7 +12086,14 @@
             <tbody class="divide-y divide-slate-100">
               ${allComps.map(c => {
                 const st = getCompanyEffectiveStatus(c);
-                const planObj = PLANS[c.plan] || PLANS.normal;
+                const isYearlyComp = c.billingCycle === 'yearly';
+                const eff = getEffectivePlanPrice(c.plan, isYearlyComp);
+                const hasStoredFee = typeof c.subscriptionPrice === 'number' && isFinite(c.subscriptionPrice);
+                const currentFee = hasStoredFee ? c.subscriptionPrice : eff.finalPrice;
+                const currentBase = (typeof c.basePrice === 'number' && isFinite(c.basePrice)) ? c.basePrice : eff.base;
+                const currentDisc = (typeof c.discountPct === 'number' && isFinite(c.discountPct)) ? c.discountPct : eff.disc;
+                const currentDiscLabel = c.discountLabel !== undefined ? c.discountLabel : eff.label;
+                const isOutdated = hasStoredFee && (Math.abs(currentFee - eff.finalPrice) > 0.001 || Math.abs(currentBase - eff.base) > 0.001 || currentDisc !== eff.disc);
                 return `
                   <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3.5">
@@ -11537,15 +12102,27 @@
                     </td>
                     <td class="px-4 py-3.5">
                       <select onchange="changePlatformCompanyPlan('${c.id}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
-                        <option value="normal" ${c.plan === 'normal' ? 'selected' : ''}>Normal ($19)</option>
-                        <option value="advance" ${c.plan === 'advance' ? 'selected' : ''}>Advance ($49)</option>
-                        <option value="super" ${c.plan === 'super' ? 'selected' : ''}>Super Advance ($99)</option>
+                        ${['normal', 'advance', 'super'].map(k => {
+                          const e = getEffectivePlanPrice(k, isYearlyComp);
+                          const lbl = e.disc > 0
+                            ? `${PLANS[k].name} ($${fmtSubPrice(e.finalPrice)} • -${e.disc}%)`
+                            : `${PLANS[k].name} ($${fmtSubPrice(e.finalPrice)})`;
+                          return `<option value="${k}" ${c.plan === k ? 'selected' : ''}>${lbl}</option>`;
+                        }).join('')}
                       </select>
                     </td>
                     <td class="px-4 py-3.5">
-                      <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${c.billingStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                        ${c.billingStatus === 'paid' ? 'PAID ✓' : 'OVERDUE ⚠'}
-                      </span>
+                      <div class="flex flex-col items-start gap-1">
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${c.billingStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                          ${c.billingStatus === 'paid' ? 'PAID ✓' : 'OVERDUE ⚠'}
+                        </span>
+                        <div class="text-[11px] font-bold text-slate-700 flex flex-wrap items-center gap-1">
+                          ${currentDisc > 0 ? `<span class="line-through text-slate-400 font-normal">$${fmtSubPrice(currentBase)}</span>` : ''}
+                          <span>$${fmtSubPrice(currentFee)}/${isYearlyComp ? 'sano' : 'bil'}</span>
+                          ${currentDisc > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">${escapeProdAttr(currentDiscLabel || `${currentDisc}% OFF`)}</span>` : ''}
+                        </div>
+                        ${isOutdated ? `<span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Cusub: $${fmtSubPrice(eff.finalPrice)}${eff.disc > 0 ? ` (-${eff.disc}%)` : ''}</span>` : ''}
+                      </div>
                     </td>
                     <td class="px-4 py-3.5 font-mono text-xs text-slate-600">${c.nextDueDate || '2027-01-15'}</td>
                     <td class="px-4 py-3.5">
@@ -11599,6 +12176,11 @@
               <button type="button" onclick="downloadFullDatabaseBackup()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shadow">
                 <i class="fa-solid fa-download"></i>
                 <span>Download Full Database Backup (.json)</span>
+              </button>
+
+              <button type="button" onclick="openExcelExportModal()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-2 shadow">
+                <i class="fa-solid fa-file-excel"></i>
+                <span>Export to Excel (.xlsx)</span>
               </button>
 
               <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow">
@@ -11676,6 +12258,12 @@
         ownerName,
         ownerUserId: userId,
         plan,
+        billingCycle: 'monthly',
+        basePrice: getEffectivePlanPrice(plan, false).base,
+        discountPct: getEffectivePlanPrice(plan, false).disc,
+        discountLabel: getEffectivePlanPrice(plan, false).label,
+        subscriptionPrice: getEffectivePlanPrice(plan, false).finalPrice,
+        subscriptionUpdatedAt: new Date().toISOString(),
         status: 'active',
         active: true,
         billingStatus: 'paid',
@@ -11710,13 +12298,63 @@
     function changePlatformCompanyPlan(companyId, newPlan) {
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
+      loadSavedPlanPricing();
+      const eff = getEffectivePlanPrice(newPlan, comp.billingCycle === 'yearly');
       comp.plan = newPlan;
+      comp.basePrice = eff.base;
+      comp.discountPct = eff.disc;
+      comp.discountLabel = eff.label;
+      comp.subscriptionPrice = eff.finalPrice;
+      comp.subscriptionUpdatedAt = new Date().toISOString();
       if (appState.userDataById[companyId]) {
         appState.userDataById[companyId].selectedPlan = newPlan;
       }
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('platform-change-plan');
-      showToast(`Xirmada ${comp.name} waxaa laga dhigay ${PLANS[newPlan].name}.`, 'info');
+      showToast(`Xirmada ${comp.name} waxaa laga dhigay ${PLANS[newPlan].name} ($${Number.isInteger(eff.finalPrice) ? eff.finalPrice : eff.finalPrice.toFixed(2)}).`, 'info');
+      renderPlatformAdminModalContent();
+    }
+
+    function updateOldSubscriptions() {
+      loadSavedPlanPricing();
+      const comps = appState.companies || [];
+      if (comps.length === 0) {
+        showToast('Ma jiraan shirkado la cusboonaysiiyo.', 'info');
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      let updatedCount = 0;
+      comps.forEach(c => {
+        const eff = getEffectivePlanPrice(c.plan, c.billingCycle === 'yearly');
+        const changed = (
+          c.subscriptionPrice !== eff.finalPrice ||
+          c.basePrice !== eff.base ||
+          c.discountPct !== eff.disc ||
+          (c.discountLabel || '') !== (eff.label || '')
+        );
+        c.basePrice = eff.base;
+        c.discountPct = eff.disc;
+        c.discountLabel = eff.label;
+        c.subscriptionPrice = eff.finalPrice;
+        c.subscriptionUpdatedAt = nowIso;
+        if (appState.userDataById && appState.userDataById[c.id]) {
+          appState.userDataById[c.id].subscriptionPrice = eff.finalPrice;
+          appState.userDataById[c.id].basePrice = eff.base;
+          appState.userDataById[c.id].discountPct = eff.disc;
+          appState.userDataById[c.id].discountLabel = eff.label;
+          appState.userDataById[c.id].subscriptionUpdatedAt = nowIso;
+        }
+        if (changed) updatedCount++;
+      });
+
+      if (typeof updatePricingUI === 'function') updatePricingUI();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('platform-update-old-subscriptions');
+      if (updatedCount > 0) {
+        showToast(`${updatedCount} shirkadood subscription-koodii hore waa la cusboonaysiiyay qiimaha iyo discount-ka cusub ✓`, 'success');
+      } else {
+        showToast(`Dhammaan ${comps.length} shirkadood hore ayay u haysteen qiimaha iyo discount-ka cusub ✓`, 'info');
+      }
       renderPlatformAdminModalContent();
     }
 
@@ -12482,6 +13120,270 @@
         document.documentElement.classList.remove('xogmaal-boot-ws');
       }
     });
+
+    // -----------------------------------------------------------------------
+    // CHANGE PLAN (BEDEL XIRMADA) MODAL FOR WORKSPACE COMPANIES
+    // -----------------------------------------------------------------------
+    let changePlanBillingCycle = 'monthly';
+
+    function openChangePlanConfirmModal() {
+      let cModal = document.getElementById('change-plan-confirm-modal');
+      if (!cModal) {
+        cModal = document.createElement('div');
+        cModal.id = 'change-plan-confirm-modal';
+        cModal.className = 'fixed inset-0 z-[60] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4';
+        cModal.innerHTML = `
+          <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-center space-y-4" onclick="event.stopPropagation()">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-2xl shadow-sm">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+              <h3 class="font-display font-extrabold text-lg text-slate-900">Digniin — Bedel Xirmada</h3>
+              <p class="text-sm text-slate-600 mt-1.5">Ma waxaad doonaysaa inaad beddesho xirmada?</p>
+            </div>
+            <div class="flex items-center justify-center gap-3 pt-2">
+              <button type="button" onclick="closeChangePlanConfirmModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition-all">
+                Maya
+              </button>
+              <button type="button" onclick="confirmOpenChangePlanModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow transition-all">
+                Haa
+              </button>
+            </div>
+          </div>
+        `;
+        cModal.addEventListener('click', closeChangePlanConfirmModal);
+        document.body.appendChild(cModal);
+      }
+      cModal.classList.remove('hidden');
+    }
+
+    function closeChangePlanConfirmModal() {
+      const cModal = document.getElementById('change-plan-confirm-modal');
+      if (cModal) cModal.classList.add('hidden');
+    }
+
+    function confirmOpenChangePlanModal() {
+      closeChangePlanConfirmModal();
+      openChangePlanModal(true);
+    }
+
+    function openChangePlanModal(skipConfirm = false) {
+      if (!skipConfirm) {
+        openChangePlanConfirmModal();
+        return;
+      }
+      loadSavedPlanPricing();
+      const activeUser = getCurrentAccessUser();
+      const activeCompany = getUserCompany(activeUser);
+      changePlanBillingCycle = (activeCompany && activeCompany.billingCycle === 'yearly') ? 'yearly' : 'monthly';
+
+      let modal = document.getElementById('change-plan-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'change-plan-modal';
+        modal.className = 'fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto';
+        modal.innerHTML = `
+          <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-4xl w-full p-5 sm:p-6 my-auto" onclick="event.stopPropagation()">
+            <div id="change-plan-modal-content"></div>
+          </div>
+        `;
+        modal.addEventListener('click', closeChangePlanModal);
+        document.body.appendChild(modal);
+      }
+
+      renderChangePlanModalContent();
+      modal.classList.remove('hidden');
+    }
+
+    function closeChangePlanModal() {
+      const modal = document.getElementById('change-plan-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function toggleChangePlanBilling(cycle) {
+      changePlanBillingCycle = cycle === 'yearly' ? 'yearly' : 'monthly';
+      renderChangePlanModalContent();
+    }
+
+    function renderChangePlanModalContent() {
+      const box = document.getElementById('change-plan-modal-content');
+      if (!box) return;
+      loadSavedPlanPricing();
+      const activeUser = getCurrentAccessUser();
+      const activeCompany = getUserCompany(activeUser);
+      const assignedPlan = getCompanyAssignedPlan(activeCompany);
+      const isYearly = changePlanBillingCycle === 'yearly';
+      const fmtVal = (v) => {
+        const n = Number(v) || 0;
+        return Number.isInteger(n) ? String(n) : n.toFixed(2);
+      };
+
+      const planMeta = {
+        normal: {
+          badge: 'bg-slate-100 text-slate-700',
+          desc: 'Ku habboon ganacsiyada yaryar ee raba qaybaha aasaasiga ah.',
+          perks: ['Ilaa 2 Module oo active ah', 'Xirmada Normal keliya ayaa furan', 'Advance & Super Advance waa Inactive']
+        },
+        advance: {
+          badge: 'bg-indigo-100 text-indigo-700',
+          desc: 'Ku habboon shirkadaha koraya ee u baahan awood dheeraad ah.',
+          perks: ['Ilaa 5 Module oo active ah', 'Normal & Advance way furan yihiin', 'Super Advance waa Inactive']
+        },
+        super: {
+          badge: 'bg-amber-100 text-amber-800',
+          desc: 'Awoodda buuxda ee nidaamka Xogmaal oo aan xad lahayn.',
+          perks: ['Unlimited Modules + Custom Builder', 'Normal, Advance & Super Advance dhammaan way furan yihiin', 'Access & Roles + Maamul Buuxa']
+        }
+      };
+
+      box.innerHTML = `
+        <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <h3 class="font-display font-extrabold text-xl text-slate-900">Bedel Xirmada (Subscription Plan)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Shirkadda: <strong class="text-slate-800">${activeCompany ? activeCompany.name : appState.user.org}</strong> —
+              Xirmada hadda: <strong class="text-indigo-600">${(PLANS[assignedPlan] || PLANS.normal).name}</strong>
+            </p>
+          </div>
+          <button type="button" onclick="closeChangePlanModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-center gap-2 my-5">
+          <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+            <button type="button" onclick="toggleChangePlanBilling('monthly')" class="px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${!isYearly ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:text-slate-900'}">
+              Bille (Monthly)
+            </button>
+            <button type="button" onclick="toggleChangePlanBilling('yearly')" class="px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${isYearly ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:text-slate-900'}">
+              Sannadle (Yearly)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-4">
+          ${['normal', 'advance', 'super'].map(k => {
+            const p = PLANS[k];
+            const eff = getEffectivePlanPrice(k, isYearly);
+            const isCurrent = assignedPlan === k && (activeCompany ? (activeCompany.billingCycle || 'monthly') : 'monthly') === changePlanBillingCycle;
+            const meta = planMeta[k];
+            return `
+              <div class="rounded-2xl border-2 p-5 flex flex-col justify-between transition-all ${isCurrent ? 'border-indigo-600 bg-indigo-50/40 shadow-md' : 'border-slate-200 bg-white hover:border-indigo-300'}">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${meta.badge}">${p.name}</span>
+                    ${isCurrent ? `<span class="text-[11px] font-extrabold text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i>Hadda</span>` : ''}
+                  </div>
+                  <div class="mt-2 flex items-baseline gap-1.5 flex-wrap">
+                    ${eff.disc > 0 ? `<span class="text-sm line-through text-slate-400">$${fmtVal(eff.base)}</span>` : ''}
+                    <span class="font-display font-extrabold text-3xl text-slate-900">$${fmtVal(eff.finalPrice)}</span>
+                    <span class="text-xs text-slate-500">/${isYearly ? 'sano' : 'bil'}</span>
+                    ${eff.disc > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">${escapeProdAttr(eff.label || `${eff.disc}% OFF`)}</span>` : ''}
+                  </div>
+                  <p class="text-xs text-slate-600 mt-2">${meta.desc}</p>
+                  <ul class="mt-4 space-y-2 text-xs text-slate-700">
+                    ${meta.perks.map(item => `<li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span>${item}</span></li>`).join('')}
+                  </ul>
+                </div>
+                <button type="button" onclick="applyCompanyPlanChange('${k}')" ${isCurrent ? 'disabled' : ''} class="mt-5 w-full py-2.5 rounded-xl text-xs font-extrabold transition-all ${isCurrent ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : (k === 'super' ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow' : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow')}">
+                  ${isCurrent ? 'Waa Xirmadaada Hadda' : `Dooro & Bedel → ${p.name}`}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function applyCompanyPlanChange(planKey) {
+      loadSavedPlanPricing();
+      const targetPlan = PLANS[planKey];
+      if (!targetPlan) return;
+      const isYearly = changePlanBillingCycle === 'yearly';
+      const eff = getEffectivePlanPrice(planKey, isYearly);
+      const nowIso = new Date().toISOString();
+
+      const activeUser = getCurrentAccessUser();
+      const activeCompany = getUserCompany(activeUser);
+      if (activeCompany) {
+        activeCompany.plan = planKey;
+        activeCompany.billingCycle = changePlanBillingCycle;
+        activeCompany.basePrice = eff.base;
+        activeCompany.discountPct = eff.disc;
+        activeCompany.discountLabel = eff.label;
+        activeCompany.subscriptionPrice = eff.finalPrice;
+        activeCompany.subscriptionUpdatedAt = nowIso;
+      }
+
+      appState.selectedPlan = planKey;
+      appState.billingCycle = changePlanBillingCycle;
+      selectPlan(planKey);
+
+      const limit = targetPlan.maxModules;
+      if (Array.isArray(appState.enabledModules) && appState.enabledModules.length > limit) {
+        appState.enabledModules = appState.enabledModules.slice(0, limit);
+      }
+      if (planKey === 'super' && Array.isArray(appState.enabledModules) && !appState.enabledModules.includes('access_roles')) {
+        appState.enabledModules.push('access_roles');
+      }
+
+      snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+      syncWorkspaceHeader();
+      renderWorkspaceSidebarModules();
+      switchWorkspaceTab(appState.activeWorkspaceTab);
+      if (typeof updatePricingUI === 'function') updatePricingUI();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('company-change-plan');
+      closeChangePlanModal();
+
+      const fmtFinal = Number.isInteger(eff.finalPrice) ? eff.finalPrice : eff.finalPrice.toFixed(2);
+      showToast(`Xirmadaada waxaa si guul leh loogu beddelay ${targetPlan.name} ($${fmtFinal}/${isYearly ? 'sano' : 'bil'}) ✓`, 'success');
+    }
+
+    // -----------------------------------------------------------------------
+    // CLOSE / EXIT COMPANY WORKSPACE CONFIRMATION MODAL
+    // -----------------------------------------------------------------------
+    function openCloseCompanyConfirmModal() {
+      let modal = document.getElementById('close-company-confirm-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'close-company-confirm-modal';
+        modal.className = 'fixed inset-0 z-[60] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4';
+        modal.innerHTML = `
+          <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-center space-y-4" onclick="event.stopPropagation()">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl shadow-sm">
+              <i class="fa-solid fa-right-from-bracket"></i>
+            </div>
+            <div>
+              <h3 class="font-display font-extrabold text-lg text-slate-900">Xir Shirkadda</h3>
+              <p class="text-sm text-slate-600 mt-1.5">Ma hubtaa inaad xirto workspace-ka shirkadda?</p>
+            </div>
+            <div class="flex items-center justify-center gap-3 pt-2">
+              <button type="button" onclick="closeCloseCompanyConfirmModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition-all">
+                Maya
+              </button>
+              <button type="button" onclick="confirmCloseCompanyWorkspace()" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow transition-all">
+                Haa
+              </button>
+            </div>
+          </div>
+        `;
+        modal.addEventListener('click', closeCloseCompanyConfirmModal);
+        document.body.appendChild(modal);
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeCloseCompanyConfirmModal() {
+      const modal = document.getElementById('close-company-confirm-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmCloseCompanyWorkspace() {
+      closeCloseCompanyConfirmModal();
+      backToLanding();
+      showToast('Workspace-ka shirkadda waa la xiray.', 'info');
+    }
 
     window.addEventListener('beforeunload', () => {
       persistAllDataImmediately();
