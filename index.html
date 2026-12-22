@@ -154,6 +154,40 @@
       body:not(.printing-pos-receipt) #pos-tx-modal { display: none !important; }
       .no-print { display: none !important; }
     }
+    .doc-editor-paper {
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+      font-size: 11pt;
+      line-height: 1.65;
+      min-height: 520px;
+      outline: none;
+    }
+    .doc-editor-paper h1 { font-size: 20pt; font-weight: 800; color: #0f172a; margin: 14px 0 8px; }
+    .doc-editor-paper h2 { font-size: 15pt; font-weight: 700; color: #1e293b; margin: 12px 0 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .doc-editor-paper h3 { font-size: 12.5pt; font-weight: 700; color: #334155; margin: 10px 0 4px; }
+    .doc-editor-paper p { margin: 0 0 8px; }
+    .doc-editor-paper ul { list-style: disc; padding-left: 24px; margin: 6px 0 10px; }
+    .doc-editor-paper ol { list-style: decimal; padding-left: 24px; margin: 6px 0 10px; }
+    .doc-editor-paper table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    .doc-editor-paper th, .doc-editor-paper td { border: 1px solid #94a3b8; padding: 6px 10px; text-align: left; }
+    .doc-editor-paper th { background: #f1f5f9; font-weight: 700; }
+    .doc-editor-paper blockquote { border-left: 4px solid #6366f1; padding: 6px 12px; color: #475569; margin: 8px 0; background: #f8fafc; }
+    .doc-toolbar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      min-width: 30px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #334155;
+      background: transparent;
+      border: 1px solid transparent;
+      transition: all 0.12s ease;
+    }
+    .doc-toolbar-btn:hover { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-600 selection:text-white">
@@ -1088,7 +1122,8 @@
         clients: appState.clients || [],
         vendors: appState.vendors || [],
         coursesAndProjects: appState.coursesAndProjects || [],
-        productionBatches: appState.productionBatches || []
+        productionBatches: appState.productionBatches || [],
+        documents: appState.documents || []
       };
       });
     }
@@ -1191,6 +1226,9 @@
           if ((appState.selectedPlan === 'super' || appState.enabledModules.includes('procurement')) && !appState.enabledModules.includes('vendors')) {
             appState.enabledModules.push('vendors');
           }
+          if (appState.selectedPlan === 'super' && !appState.enabledModules.includes('documentation')) {
+            appState.enabledModules.push('documentation');
+          }
         }
         if (Array.isArray(saved.customModules)) {
           appState.customModules = saved.customModules;
@@ -1227,6 +1265,9 @@
         }
         if (Array.isArray(saved.productionBatches)) {
           appState.productionBatches = saved.productionBatches;
+        }
+        if (Array.isArray(saved.documents)) {
+          appState.documents = saved.documents;
         }
         return true;
       } finally {
@@ -1370,6 +1411,21 @@
         ]
       },
       {
+        id: 'documentation',
+        name: 'Dukumiintiyada (Docs & Word)',
+        subtitle: 'Qoraallo, Heshiisyo, Mashaariic & .DOC',
+        icon: 'fa-file-word',
+        color: 'sky',
+        minTier: 'normal',
+        tierLabel: 'Normal+',
+        shortDesc: 'Qor dukumiintiyo sida Microsoft Word oo kale, ku kaydi nidaamka, upload ku samee heshiisyo iyo mashaariic, una soo dejiso faylal .doc ah.',
+        features: [
+          'Word-like rich text editor (miis, ciwaanno, midabyo & liisas)',
+          'Kaydinta iyo soo dejinta dukumiintiyada qaabka .doc (Word)',
+          'Upload-gareynta heshiisyada, mashaariicda, iyo faylasha (.doc/.docx/.txt/.pdf)'
+        ]
+      },
+      {
         id: 'production',
         name: 'Waxsoosaar & Mashaariic',
         subtitle: 'Warshadayn, Mashaariic & Hawl-qabad',
@@ -1403,6 +1459,7 @@
           hr: true,
           education: true,
           production: true,
+          documentation: true,
           access_roles: true
         },
         actions: { view: true, create: true, edit: true, delete: true, approve: true }
@@ -1419,6 +1476,7 @@
           hr: true,
           education: true,
           production: true,
+          documentation: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1435,6 +1493,7 @@
           hr: false,
           education: false,
           production: false,
+          documentation: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1451,6 +1510,7 @@
           hr: true,
           education: true,
           production: false,
+          documentation: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1467,6 +1527,7 @@
           hr: false,
           education: false,
           production: false,
+          documentation: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: false }
@@ -1483,6 +1544,7 @@
           hr: false,
           education: true,
           production: false,
+          documentation: true,
           access_roles: false
         },
         actions: { view: true, create: false, edit: false, delete: false, approve: false }
@@ -1512,7 +1574,7 @@
         yearlyPrice: 79,
         maxModules: 99,
         desc: 'Dhammaan Modules-ka + Full Financial Statements (Balance Sheet) + Custom Builder.',
-        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production']
+        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation']
       }
     };
 
@@ -1541,7 +1603,8 @@
         employees: [],
         clients: [],
         vendors: [],
-        coursesAndProjects: []
+        coursesAndProjects: [],
+        documents: []
       };
     }
 
@@ -1556,7 +1619,7 @@
         selectedPlan: 'super',
         activeWorkspaceTab: 'overview',
         activeAccountingSubTab: 'journal',
-        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production'],
+        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation'],
         customModules: [
           {
             id: 'custom_fleet',
@@ -1622,6 +1685,75 @@
           { title: 'Koorso: Maamulka Maaliyadda Casriga ah', category: 'Waxbarasho', progress: 80, status: 'Socda' },
           { title: 'Mashruuca: Dhismaha Warshadda Caanaha', category: 'Waxsoosaar', progress: 55, status: 'Socda' },
           { title: 'Tababarka Shaqaalaha Cusub ee POS', category: 'Waxbarasho', progress: 100, status: 'Dhammaaday' }
+        ],
+        documents: [
+          {
+            id: 'doc_seed_1',
+            refCode: 'DOC-2026-001',
+            title: 'Heshiiska Adeegga iyo Iskaashiga Ganacsi',
+            category: 'Heshiis',
+            status: 'La Ansixiyay',
+            party: 'Hilaac Trading & Shirkadda Adeegga',
+            notes: 'Tusaale heshiis rasmi ah oo wax laga beddeli karo lana soo dejisan karo .doc.',
+            sourceType: 'editor',
+            fileName: '',
+            fileMime: 'application/msword',
+            fileSize: 0,
+            fileDataUrl: '',
+            contentHtml: `<h1>HESHIISKA ADEEGGA IYO ISKAASHIGA</h1>
+<p><strong>Taariikh:</strong> 22/12/2026 &nbsp;|&nbsp; <strong>Tixraac:</strong> DOC-2026-001</p>
+<p>Heshiiskan waxaa si wada jir ah u gaaray labada dhinac ee hoos ku xusan:</p>
+<ul>
+  <li><strong>Dhinaca Koowaad:</strong> Hilaac Trading &amp; Tech Co. (Soo-saare / Bixiyaha Adeegga)</li>
+  <li><strong>Dhinaca Labaad:</strong> Macaamiil / Shuraako Ganacsi</li>
+</ul>
+<h2>1. Ujeedada Heshiiska</h2>
+<p>Dhinaca koowaad wuxuu ballan qaadayaa inuu u bixiyo adeegyada iyo alaabaha lagu heshiiyay si waafaqsan tayada, waqtiga, iyo shuruudaha heshiiskan.</p>
+<h2>2. Qiimaha iyo Qaabka Lacag-bixinta</h2>
+<table>
+  <tr><th>Sharaxaadda</th><th>Xaddiga</th><th>Muddada Lacag-bixinta</th></tr>
+  <tr><td>Adeegga Aasaasiga ah</td><td>50% Hordhac</td><td>Marka la saxiixo heshiiska</td></tr>
+  <tr><td>Dhammaystirka &amp; Gudbinta</td><td>50% Hadhaaga</td><td>Marka shaqada la wareejiyo</td></tr>
+</table>
+<h2>3. Saxiixa Labada Dhinac</h2>
+<p><strong>Dhinaca 1aad:</strong> ______________________ &nbsp;&nbsp;&nbsp; <strong>Dhinaca 2aad:</strong> ______________________</p>`,
+            createdAt: '2026-12-20',
+            updatedAt: '2026-12-22',
+            createdBy: 'Axmed Maxamed'
+          },
+          {
+            id: 'doc_seed_2',
+            refCode: 'DOC-2026-002',
+            title: 'Qorshaha Mashruuca Cusub ee Qalabka IT-ga',
+            category: 'Mashruuc',
+            status: 'Qabyo',
+            party: 'Waaxda Mashaariicda',
+            notes: 'Soo jeedin mashruuc iyo jadwalka fulinta ee 2027.',
+            sourceType: 'editor',
+            fileName: '',
+            fileMime: 'application/msword',
+            fileSize: 0,
+            fileDataUrl: '',
+            contentHtml: `<h1>SOO JEEDINTA MASHRUUCA: HORUMARINTA NIDAAMKA IT</h1>
+<p><strong>Tixraac:</strong> DOC-2026-002 &nbsp;|&nbsp; <strong>Heerka:</strong> Qabyo (Draft)</p>
+<h2>1. Dulmar Guud</h2>
+<p>Mashruucan wuxuu ujeedadiisu tahay casriyeynta qalabka xafiiska, shabakadda gudaha, iyo kaydinta xogta shirkadda.</p>
+<h2>2. Jadwalka Fulinta</h2>
+<ol>
+  <li>Qiimeynta baahida iyo naqshadaynta (Toddobaadka 1-2)</li>
+  <li>Soo iibinta qalabka iyo rakibidda (Toddobaadka 3-5)</li>
+  <li>Tijaabinta iyo tababarka shaqaalaha (Toddobaadka 6)</li>
+</ol>
+<h2>3. Miisaaniyadda Qiyaasta ah</h2>
+<table>
+  <tr><th>Qaybta</th><th>Faahfaahin</th><th>Xaaladda</th></tr>
+  <tr><td>Qalabka Network</td><td>Router, Switch &amp; Cables</td><td>Sugaya ansixin</td></tr>
+  <tr><td>Tababarka</td><td>Workshop shaqaalaha ah</td><td>Qorsheysan</td></tr>
+</table>`,
+            createdAt: '2026-12-21',
+            updatedAt: '2026-12-22',
+            createdBy: 'Axmed Maxamed'
+          }
         ]
       };
     }
@@ -1834,7 +1966,10 @@
       employees: [...DEMO_SEED_DATA.employees],
       clients: [...DEMO_SEED_DATA.clients],
       vendors: [...DEMO_SEED_DATA.vendors],
-      coursesAndProjects: [...DEMO_SEED_DATA.coursesAndProjects]
+      coursesAndProjects: [...DEMO_SEED_DATA.coursesAndProjects],
+      documents: JSON.parse(JSON.stringify(DEMO_SEED_DATA.documents || [])),
+      activeDocSubTab: 'list',
+      activeDocumentId: null
     };
 
     // -----------------------------------------------------------------------
@@ -1894,7 +2029,8 @@
         clients: appState.clients.map(c => ({ ...c })),
         vendors: (appState.vendors || []).map(v => ({ ...v })),
         coursesAndProjects: appState.coursesAndProjects.map(cp => ({ ...cp })),
-        productionBatches: (appState.productionBatches || []).map(pb => ({ ...pb }))
+        productionBatches: (appState.productionBatches || []).map(pb => ({ ...pb })),
+        documents: (appState.documents || []).map(d => ({ ...d }))
       };
       });
     }
@@ -1946,6 +2082,7 @@
       appState.vendors = (data.vendors || []).map(v => ({ ...v }));
       appState.coursesAndProjects = (data.coursesAndProjects || []).map(cp => ({ ...cp }));
       appState.productionBatches = (data.productionBatches || []).map(pb => ({ ...pb }));
+      appState.documents = (data.documents || []).map(d => ({ ...d }));
       scheduleAutoSave();
     }
 
@@ -2890,6 +3027,7 @@
       else if (tabId === 'education' || tabId === 'production') renderEducationProductionTab(container, tabId);
       else if (tabId === 'business') renderBusinessCRMTab(container);
       else if (tabId === 'vendors') renderVendorsTab(container);
+      else if (tabId === 'documentation') renderDocumentationTab(container);
       else if (tabId === 'custom_builder') renderCustomBuilderTab(container);
       else if (tabId.startsWith('custom_')) renderCustomModuleInstanceTab(container, tabId);
 
@@ -13383,6 +13521,841 @@
       closeCloseCompanyConfirmModal();
       backToLanding();
       showToast('Workspace-ka shirkadda waa la xiray.', 'info');
+    }
+
+
+    // -----------------------------------------------------------------------
+    // 13. DOCUMENTATION & WORD MODULE (.DOC EDITOR, SAVE, UPLOAD & EXPORT)
+    // -----------------------------------------------------------------------
+    const DOC_CATEGORIES = ['Heshiis', 'Mashruuc', 'Warbixin', 'Warqad', 'Siyaasad / HR', 'Kale'];
+
+    let docFilterState = {
+      search: '',
+      category: 'ALL',
+      status: 'ALL'
+    };
+
+    function docEscapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function docFormatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 B';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function docCountWordsFromHtml(htmlContent) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = htmlContent || '';
+      const txt = (tmp.innerText || tmp.textContent || '').trim();
+      if (!txt) return { words: 0, chars: 0 };
+      const words = txt.split(/\s+/).filter(Boolean).length;
+      return { words, chars: txt.length };
+    }
+
+    function docGenerateNextRefCode() {
+      const docs = Array.isArray(appState.documents) ? appState.documents : [];
+      const year = new Date().getFullYear();
+      const num = String(docs.length + 1).padStart(3, '0');
+      return `DOC-${year}-${num}`;
+    }
+
+    function getDocById(docId) {
+      return (appState.documents || []).find(d => d.id === docId) || null;
+    }
+
+    function getDocTemplateHtml(templateKey) {
+      const today = new Date().toISOString().slice(0, 10);
+      const orgName = (appState.user && appState.user.org) ? docEscapeHtml(appState.user.org) : 'Shirkadda';
+      if (templateKey === 'heshiis') {
+        return `<h1>HESHIISKA ADEEGGA IYO ISKAASHIGA</h1>
+<p><strong>Taariikh:</strong> ${today} &nbsp;|&nbsp; <strong>Shirkadda:</strong> ${orgName}</p>
+<p>Heshiiskan waxaa si wada jir ah u saxiixay:</p>
+<ul>
+  <li><strong>Dhinaca Koowaad:</strong> ${orgName}</li>
+  <li><strong>Dhinaca Labaad:</strong> [Magaca Dhinaca Labaad]</li>
+</ul>
+<h2>1. Ujeedada Heshiiska</h2>
+<p>Sharaxaad kooban oo ku saabsan adeegga ama alaabta lagu heshiiyay.</p>
+<h2>2. Waajibaadka &amp; Lacag-bixinta</h2>
+<table>
+  <tr><th>Qaybta</th><th>Faahfaahin</th><th>Qiimaha / Waqtiga</th></tr>
+  <tr><td>Wajiga 1aad</td><td>Bilaabista shaqada</td><td>50% Hordhac</td></tr>
+  <tr><td>Wajiga 2aad</td><td>Dhammaystirka</td><td>50% Markii la wareejiyo</td></tr>
+</table>
+<h2>3. Saxiixyada</h2>
+<p><strong>Dhinaca 1aad:</strong> ______________________ &nbsp;&nbsp;&nbsp; <strong>Dhinaca 2aad:</strong> ______________________</p>`;
+      }
+      if (templateKey === 'mashruuc') {
+        return `<h1>QORSHAHA MASHRUUCA (PROJECT PROPOSAL)</h1>
+<p><strong>Taariikh:</strong> ${today} &nbsp;|&nbsp; <strong>Hay'adda / Shirkadda:</strong> ${orgName}</p>
+<h2>1. Dulmarka Mashruuca</h2>
+<p>Sharax ujeedada guud ee mashruuca iyo natiijada la filayo.</p>
+<h2>2. Qorshaha &amp; Jadwalka</h2>
+<ol>
+  <li><strong>Diyaarinta:</strong> Ururinta xogta iyo qorshaynta</li>
+  <li><strong>Fulinta:</strong> Bilaabista hawlaha mashruuca</li>
+  <li><strong>Qiimeynta:</strong> Hubinta tayada iyo warbixinta u dambeysa</li>
+</ol>
+<h2>3. Miisaaniyadda &amp; Kheyraadka</h2>
+<table>
+  <tr><th>Shayga</th><th>Tiro</th><th>Qiyaasta Qiimaha</th></tr>
+  <tr><td>Alaab / Qalab</td><td>1</td><td>$0.00</td></tr>
+  <tr><td>Adeegyo / Shaqaale</td><td>1</td><td>$0.00</td></tr>
+</table>`;
+      }
+      return `<p>Halkan ku qor dukumiintigaaga...</p>`;
+    }
+
+    function rerenderDocListKeepFocus() {
+      const container = document.getElementById('ws-content-area');
+      if (!container) return;
+      renderDocumentationTab(container);
+      const inp = document.getElementById('doc-search-input');
+      if (inp) {
+        inp.focus();
+        const len = inp.value.length;
+        try { inp.setSelectionRange(len, len); } catch (e) {}
+      }
+    }
+
+    function setDocumentationSubTab(subTab, docId = null) {
+      appState.activeDocSubTab = subTab;
+      if (docId !== undefined && docId !== null) {
+        appState.activeDocumentId = docId;
+      } else if (subTab === 'editor' && docId === null) {
+        // Explicit new doc when called with no id
+      }
+      const container = document.getElementById('ws-content-area');
+      if (container) renderDocumentationTab(container);
+    }
+
+    function startNewDocument(templateKey = '') {
+      if (!enforceEditPermission('abuurto dukumiinti cusub')) return;
+      appState.activeDocumentId = null;
+      appState.activeDocSubTab = 'editor';
+      window._pendingDocTemplate = templateKey || '';
+      const container = document.getElementById('ws-content-area');
+      if (container) renderDocumentationTab(container);
+    }
+
+    function openDocumentInEditor(docId) {
+      const doc = getDocById(docId);
+      if (!doc) return;
+      appState.activeDocumentId = doc.id;
+      appState.activeDocSubTab = 'editor';
+      window._pendingDocTemplate = '';
+      const container = document.getElementById('ws-content-area');
+      if (container) renderDocumentationTab(container);
+    }
+
+    function renderDocumentationTab(container) {
+      if (!Array.isArray(appState.documents)) appState.documents = [];
+      const activeSubTab = appState.activeDocSubTab || 'list';
+      const canEdit = canCurrentUserEdit('documentation');
+      const docs = appState.documents;
+
+      let bodyHtml = '';
+      if (activeSubTab === 'editor') {
+        bodyHtml = buildDocEditorViewHtml(canEdit);
+      } else if (activeSubTab === 'upload') {
+        bodyHtml = buildDocUploadViewHtml(canEdit);
+      } else {
+        bodyHtml = buildDocListViewHtml(canEdit);
+      }
+
+      const menuItems = [
+        { key: 'list', label: 'Dhammaan Dukumiintiyada', icon: 'fa-folder-open', badge: docs.length, onClick: "setDocumentationSubTab('list')" },
+        { key: 'editor', label: 'Qor Dukumiinti (Word)', icon: 'fa-pen-nib', onClick: "setDocumentationSubTab('editor')" },
+        { key: 'upload', label: 'Upload Fayl (Heshiis/Mashruuc)', icon: 'fa-cloud-arrow-up', onClick: "setDocumentationSubTab('upload')" }
+      ];
+
+      const headerActionsHtml = canEdit
+        ? `<button type="button" onclick="startNewDocument()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-500 transition shadow-sm"><i class="fa-solid fa-plus mr-1.5"></i> Dukumiinti Cusub</button>
+           <button type="button" onclick="setDocumentationSubTab('upload')" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition shadow-sm"><i class="fa-solid fa-upload mr-1.5"></i> Upload Fayl</button>`
+        : '';
+
+      container.innerHTML = renderModuleShell({
+        icon: 'fa-file-word',
+        iconBgClass: 'sky',
+        title: 'Dukumiintiyada (Docs & Word)',
+        subtitle: 'Qor, kaydi, upload ku samee heshiisyada iyo mashaariicda, una soo dejiso qaabka .doc.',
+        badgeText: `${docs.length} Dukumiinti`,
+        headerActionsHtml,
+        menuItems,
+        activeKey: activeSubTab,
+        bodyHtml: renderEditLockBanner('documentation') + bodyHtml
+      });
+
+      if (activeSubTab === 'editor') {
+        updateDocEditorCounts();
+      }
+    }
+
+    function buildDocListViewHtml(canEdit) {
+      const docs = appState.documents || [];
+      const q = (docFilterState.search || '').trim().toLowerCase();
+      const cat = docFilterState.category || 'ALL';
+      const st = docFilterState.status || 'ALL';
+
+      const filtered = docs.filter(d => {
+        if (cat !== 'ALL' && d.category !== cat) return false;
+        if (st !== 'ALL' && d.status !== st) return false;
+        if (q) {
+          const hay = `${d.title || ''} ${d.refCode || ''} ${d.category || ''} ${d.party || ''} ${d.notes || ''} ${d.fileName || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const totalHeshiis = docs.filter(d => d.category === 'Heshiis').length;
+      const totalMashruuc = docs.filter(d => d.category === 'Mashruuc').length;
+      const totalUploaded = docs.filter(d => d.sourceType === 'upload').length;
+      const isAdmin = isCurrentUserSuperOrAdmin();
+
+      const rowsHtml = filtered.length === 0
+        ? `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+             <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto mb-3 text-xl"><i class="fa-solid fa-file-word"></i></div>
+             <p class="text-sm font-bold text-slate-800">Dukumiinti lama helin</p>
+             <p class="text-xs text-slate-500 mt-1">Qor dukumiinti cusub oo Word ah ama upload ku samee heshiis/mashruuc.</p>
+             ${canEdit ? `<div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+               <button onclick="startNewDocument('heshiis')" class="px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-500"><i class="fa-solid fa-file-contract mr-1.5"></i> Tusaale Heshiis</button>
+               <button onclick="startNewDocument('mashruuc')" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500"><i class="fa-solid fa-diagram-project mr-1.5"></i> Tusaale Mashruuc</button>
+               <button onclick="setDocumentationSubTab('upload')" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"><i class="fa-solid fa-upload mr-1.5"></i> Upload Fayl</button>
+             </div>` : ''}
+           </div>`
+        : `<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${filtered.map(d => {
+              const isUpload = d.sourceType === 'upload';
+              const isEditableUpload = !isUpload || !!d.contentHtml;
+              const stats = docCountWordsFromHtml(d.contentHtml || '');
+              const statusCls = d.status === 'La Ansixiyay'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-amber-50 text-amber-700 border-amber-200';
+              const catCls = d.category === 'Heshiis'
+                ? 'bg-indigo-50 text-indigo-700'
+                : d.category === 'Mashruuc'
+                  ? 'bg-violet-50 text-violet-700'
+                  : 'bg-sky-50 text-sky-700';
+              return `
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${catCls}">${docEscapeHtml(d.category || 'Kale')}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusCls}">${docEscapeHtml(d.status || 'Qabyo')}</span>
+                    </div>
+                    <h4 class="font-bold text-slate-900 text-sm leading-snug mb-1">${docEscapeHtml(d.title || 'Bilaa Cinwaan')}</h4>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 mb-2">
+                      <span><i class="fa-solid fa-hashtag mr-1 text-slate-400"></i>${docEscapeHtml(d.refCode || '—')}</span>
+                      <span><i class="fa-regular fa-calendar mr-1 text-slate-400"></i>${docEscapeHtml(d.updatedAt || d.createdAt || '')}</span>
+                    </div>
+                    ${d.party ? `<p class="text-xs text-slate-600 mb-1"><i class="fa-solid fa-building mr-1 text-slate-400"></i>${docEscapeHtml(d.party)}</p>` : ''}
+                    ${d.notes ? `<p class="text-xs text-slate-500 line-clamp-2 mb-2">${docEscapeHtml(d.notes)}</p>` : ''}
+                    <div class="text-[11px] text-slate-400 flex items-center gap-2 pt-2 border-t border-slate-100">
+                      ${isUpload
+                        ? `<span><i class="fa-solid fa-paperclip mr-1"></i>${docEscapeHtml(d.fileName || 'Fayl la soo galiyay')} (${docFormatBytes(d.fileSize || 0)})</span>`
+                        : `<span><i class="fa-solid fa-file-word mr-1 text-sky-500"></i>${stats.words} erey</span>`
+                      }
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-slate-100">
+                    ${isEditableUpload
+                      ? `<button onclick="openDocumentInEditor('${docEscapeHtml(d.id)}')" class="flex-1 px-2.5 py-1.5 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-bold transition"><i class="fa-solid fa-pen-to-square mr-1"></i>Fur</button>`
+                      : ''
+                    }
+                    <button onclick="downloadDocumentAsDoc('${docEscapeHtml(d.id)}')" class="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition"><i class="fa-solid fa-download mr-1"></i>${isUpload && d.fileDataUrl && !d.contentHtml ? 'Soo Dejiso' : '.doc'}</button>
+                    <button onclick="printSavedDocument('${docEscapeHtml(d.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold transition" title="Print / PDF"><i class="fa-solid fa-print"></i></button>
+                    ${isAdmin ? `<button onclick="confirmDeleteDocument('${docEscapeHtml(d.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold transition" title="Tirtir"><i class="fa-solid fa-trash"></i></button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>`;
+
+      return `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold text-slate-500 uppercase">Wadarta</p>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1">${docs.length}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold text-indigo-600 uppercase">Heshiisyo</p>
+            <p class="text-2xl font-extrabold text-indigo-700 mt-1">${totalHeshiis}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold text-violet-600 uppercase">Mashaariic</p>
+            <p class="text-2xl font-extrabold text-violet-700 mt-1">${totalMashruuc}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <p class="text-[11px] font-bold text-emerald-600 uppercase">Upload la Sameeyay</p>
+            <p class="text-2xl font-extrabold text-emerald-700 mt-1">${totalUploaded}</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="doc-search-input" type="text" value="${docEscapeHtml(docFilterState.search)}" oninput="docFilterState.search = this.value; rerenderDocListKeepFocus()" placeholder="Raadi cinwaan, tixraac, heshiis, ama mashruuc..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" />
+          </div>
+          <select onchange="docFilterState.category = this.value; renderDocumentationTab(document.getElementById('ws-content-area'))" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="ALL" ${docFilterState.category === 'ALL' ? 'selected' : ''}>Dhammaan Noocyada</option>
+            ${DOC_CATEGORIES.map(c => `<option value="${docEscapeHtml(c)}" ${docFilterState.category === c ? 'selected' : ''}>${docEscapeHtml(c)}</option>`).join('')}
+          </select>
+          <select onchange="docFilterState.status = this.value; renderDocumentationTab(document.getElementById('ws-content-area'))" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="ALL" ${docFilterState.status === 'ALL' ? 'selected' : ''}>Dhammaan Xaaladaha</option>
+            <option value="Qabyo" ${docFilterState.status === 'Qabyo' ? 'selected' : ''}>Qabyo (Draft)</option>
+            <option value="La Ansixiyay" ${docFilterState.status === 'La Ansixiyay' ? 'selected' : ''}>La Ansixiyay (Final)</option>
+          </select>
+        </div>
+
+        ${rowsHtml}
+      `;
+    }
+
+    function buildDocEditorViewHtml(canEdit) {
+      const existing = appState.activeDocumentId ? getDocById(appState.activeDocumentId) : null;
+      const refCode = existing ? existing.refCode : docGenerateNextRefCode();
+      const title = existing ? existing.title : '';
+      const category = existing ? existing.category : (window._pendingDocTemplate === 'mashruuc' ? 'Mashruuc' : 'Heshiis');
+      const status = existing ? existing.status : 'Qabyo';
+      const party = existing ? (existing.party || '') : '';
+      const notes = existing ? (existing.notes || '') : '';
+      const contentHtml = existing
+        ? (existing.contentHtml || '<p></p>')
+        : getDocTemplateHtml(window._pendingDocTemplate || '');
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="grid md:grid-cols-4 gap-3 mb-3">
+              <div class="md:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Cinwaanka Dukumiintiga *</label>
+                <input id="doc-editor-title" type="text" value="${docEscapeHtml(title)}" ${canEdit ? '' : 'disabled'} placeholder="Tusaale: Heshiiska Kirada Xafiiska 2027" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-sky-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nooca (Category)</label>
+                <select id="doc-editor-category" ${canEdit ? '' : 'disabled'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                  ${DOC_CATEGORIES.map(c => `<option value="${docEscapeHtml(c)}" ${category === c ? 'selected' : ''}>${docEscapeHtml(c)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Xaaladda</label>
+                <select id="doc-editor-status" ${canEdit ? '' : 'disabled'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                  <option value="Qabyo" ${status === 'Qabyo' ? 'selected' : ''}>Qabyo (Draft)</option>
+                  <option value="La Ansixiyay" ${status === 'La Ansixiyay' ? 'selected' : ''}>La Ansixiyay (Final)</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid md:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Lambarka Tixraaca (Ref)</label>
+                <input id="doc-editor-ref" type="text" value="${docEscapeHtml(refCode)}" ${canEdit ? '' : 'disabled'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-slate-50 font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Dhinaca / Macaamiilka / Waaxda</label>
+                <input id="doc-editor-party" type="text" value="${docEscapeHtml(party)}" ${canEdit ? '' : 'disabled'} placeholder="Ikhtiyaari" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Faallo Kooban (Notes)</label>
+                <input id="doc-editor-notes" type="text" value="${docEscapeHtml(notes)}" ${canEdit ? '' : 'disabled'} placeholder="Sharaxaad kooban..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 p-2 flex flex-wrap items-center gap-1">
+              <button type="button" onclick="execDocCmd('undo')" class="doc-toolbar-btn" title="Undo"><i class="fa-solid fa-rotate-left"></i></button>
+              <button type="button" onclick="execDocCmd('redo')" class="doc-toolbar-btn" title="Redo"><i class="fa-solid fa-rotate-right"></i></button>
+              <span class="w-px h-5 bg-slate-300 mx-1"></span>
+              <select onchange="execDocCmd('formatBlock', this.value)" class="h-[30px] px-2 rounded-md border border-slate-300 text-xs bg-white text-slate-700">
+                <option value="P">Normal</option>
+                <option value="H1">Heading 1</option>
+                <option value="H2">Heading 2</option>
+                <option value="H3">Heading 3</option>
+                <option value="BLOCKQUOTE">Quote</option>
+              </select>
+              <select onchange="execDocCmd('fontName', this.value)" class="h-[30px] px-2 rounded-md border border-slate-300 text-xs bg-white text-slate-700">
+                <option value="Calibri">Calibri</option>
+                <option value="Arial">Arial</option>
+                <option value="Times New Roman">Times New Roman</option>
+                <option value="Georgia">Georgia</option>
+                <option value="Verdana">Verdana</option>
+              </select>
+              <select onchange="execDocCmd('fontSize', this.value)" class="h-[30px] px-2 rounded-md border border-slate-300 text-xs bg-white text-slate-700">
+                <option value="3">11pt</option>
+                <option value="2">10pt</option>
+                <option value="4">14pt</option>
+                <option value="5">18pt</option>
+                <option value="6">24pt</option>
+              </select>
+              <span class="w-px h-5 bg-slate-300 mx-1"></span>
+              <button type="button" onclick="execDocCmd('bold')" class="doc-toolbar-btn font-extrabold" title="Bold"><i class="fa-solid fa-bold"></i></button>
+              <button type="button" onclick="execDocCmd('italic')" class="doc-toolbar-btn" title="Italic"><i class="fa-solid fa-italic"></i></button>
+              <button type="button" onclick="execDocCmd('underline')" class="doc-toolbar-btn" title="Underline"><i class="fa-solid fa-underline"></i></button>
+              <button type="button" onclick="execDocCmd('strikeThrough')" class="doc-toolbar-btn" title="Strikethrough"><i class="fa-solid fa-strikethrough"></i></button>
+              <label class="doc-toolbar-btn cursor-pointer" title="Midabka Qoraalka">
+                <i class="fa-solid fa-font mr-1"></i><input type="color" onchange="execDocCmd('foreColor', this.value)" class="w-4 h-4 border-0 bg-transparent cursor-pointer" />
+              </label>
+              <label class="doc-toolbar-btn cursor-pointer" title="Highlight">
+                <i class="fa-solid fa-highlighter mr-1"></i><input type="color" value="#fef08a" onchange="execDocCmd('hiliteColor', this.value)" class="w-4 h-4 border-0 bg-transparent cursor-pointer" />
+              </label>
+              <span class="w-px h-5 bg-slate-300 mx-1"></span>
+              <button type="button" onclick="execDocCmd('justifyLeft')" class="doc-toolbar-btn" title="Bidix"><i class="fa-solid fa-align-left"></i></button>
+              <button type="button" onclick="execDocCmd('justifyCenter')" class="doc-toolbar-btn" title="Dhexdhexaad"><i class="fa-solid fa-align-center"></i></button>
+              <button type="button" onclick="execDocCmd('justifyRight')" class="doc-toolbar-btn" title="Midig"><i class="fa-solid fa-align-right"></i></button>
+              <button type="button" onclick="execDocCmd('justifyFull')" class="doc-toolbar-btn" title="Justify"><i class="fa-solid fa-align-justify"></i></button>
+              <span class="w-px h-5 bg-slate-300 mx-1"></span>
+              <button type="button" onclick="execDocCmd('insertUnorderedList')" class="doc-toolbar-btn" title="Liis dhibco"><i class="fa-solid fa-list-ul"></i></button>
+              <button type="button" onclick="execDocCmd('insertOrderedList')" class="doc-toolbar-btn" title="Liis lambar"><i class="fa-solid fa-list-ol"></i></button>
+              <button type="button" onclick="insertDocTable()" class="doc-toolbar-btn" title="Geli Miis 3x3"><i class="fa-solid fa-table mr-1"></i>Miis</button>
+              <button type="button" onclick="execDocCmd('insertHorizontalRule')" class="doc-toolbar-btn" title="Xariiq"><i class="fa-solid fa-minus"></i></button>
+              <button type="button" onclick="execDocCmd('removeFormat')" class="doc-toolbar-btn" title="Nadiifi Format"><i class="fa-solid fa-eraser"></i></button>
+              <span class="w-px h-5 bg-slate-300 mx-1"></span>
+              <button type="button" onclick="applyDocQuickTemplate('heshiis')" class="doc-toolbar-btn text-indigo-700 font-bold" title="Qaab Heshiis"><i class="fa-solid fa-file-contract mr-1"></i>Heshiis</button>
+              <button type="button" onclick="applyDocQuickTemplate('mashruuc')" class="doc-toolbar-btn text-violet-700 font-bold" title="Qaab Mashruuc"><i class="fa-solid fa-diagram-project mr-1"></i>Mashruuc</button>
+            </div>
+
+            <div class="bg-slate-200/70 p-4 sm:p-8 overflow-auto">
+              <div id="doc-editor-body"
+                   contenteditable="${canEdit ? 'true' : 'false'}"
+                   oninput="updateDocEditorCounts()"
+                   class="doc-editor-paper max-w-[820px] mx-auto bg-white shadow-md rounded-sm border border-slate-300 px-8 py-10 sm:px-14 sm:py-12">${contentHtml}</div>
+            </div>
+
+            <div class="bg-slate-50 border-t border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div id="doc-editor-counts" class="text-xs font-semibold text-slate-600">0 erey • 0 xaraf</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="setDocumentationSubTab('list')" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100">Ku Noqo Liiska</button>
+                <button type="button" onclick="printCurrentEditorDocument()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-700"><i class="fa-solid fa-print mr-1.5"></i>Print / PDF</button>
+                <button type="button" onclick="exportCurrentEditorAsDoc()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 shadow-sm"><i class="fa-solid fa-file-word mr-1.5"></i>Soo Dejiso .doc</button>
+                ${canEdit ? `<button type="button" onclick="saveCurrentEditorDocument()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-500 shadow-sm"><i class="fa-solid fa-floppy-disk mr-1.5"></i>Kaydi (Save)</button>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildDocUploadViewHtml(canEdit) {
+      return `
+        <div class="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center text-lg"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-base">Upload Dukumiinti (Heshiis, Mashruuc, Warbixin...)</h3>
+              <p class="text-xs text-slate-500">Taageera: .doc, .docx, .txt, .html, .rtf, iyo .pdf (faylasha qoraalka/.html/.doc fudud waxaad si toos ah ugu furi kartaa Word editor-ka).</p>
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-3 mb-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Cinwaanka Dukumiintiga *</label>
+              <input id="doc-upload-title" type="text" ${canEdit ? '' : 'disabled'} placeholder="Tusaale: Heshiiska Qandaraaska Dhismaha" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Nooca (Category)</label>
+              <select id="doc-upload-category" ${canEdit ? '' : 'disabled'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                ${DOC_CATEGORIES.map(c => `<option value="${docEscapeHtml(c)}">${docEscapeHtml(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Xaaladda</label>
+              <select id="doc-upload-status" ${canEdit ? '' : 'disabled'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="La Ansixiyay">La Ansixiyay (Final)</option>
+                <option value="Qabyo">Qabyo (Draft)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Tixraac (Ref Code)</label>
+              <input id="doc-upload-ref" type="text" ${canEdit ? '' : 'disabled'} value="${docEscapeHtml(docGenerateNextRefCode())}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-slate-50 font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Dhinaca / Hay'adda</label>
+              <input id="doc-upload-party" type="text" ${canEdit ? '' : 'disabled'} placeholder="Ikhtiyaari" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Faallo / Sharaxaad Kooban</label>
+              <input id="doc-upload-notes" type="text" ${canEdit ? '' : 'disabled'} placeholder="Tusaale: Heshiis la saxiixay bisha Disembar" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+
+          <label for="doc-upload-file-input" class="block border-2 border-dashed border-sky-300 bg-sky-50/60 hover:bg-sky-50 rounded-2xl p-8 text-center cursor-pointer transition mb-4">
+            <i class="fa-solid fa-file-arrow-up text-3xl text-sky-600 mb-2"></i>
+            <p class="text-sm font-bold text-slate-800">Guji halkan si aad u doorato faylkaaga</p>
+            <p id="doc-upload-file-label" class="text-xs text-slate-500 mt-1">.doc, .docx, .txt, .html, .rtf, .pdf (ilaa ~4 MB)</p>
+            <input id="doc-upload-file-input" type="file" ${canEdit ? '' : 'disabled'} accept=".doc,.docx,.txt,.html,.htm,.rtf,.pdf" onchange="onDocUploadFilePicked(this)" class="hidden" />
+          </label>
+
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onclick="setDocumentationSubTab('list')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Jooji</button>
+            ${canEdit ? `<button type="button" onclick="handleDocUploadSubmit()" class="px-5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-500 shadow-sm"><i class="fa-solid fa-floppy-disk mr-1.5"></i>Kaydi Faylka la Upload-gareeyay</button>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function execDocCmd(cmd, value = null) {
+      const editor = document.getElementById('doc-editor-body');
+      if (!editor || editor.getAttribute('contenteditable') !== 'true') return;
+      editor.focus();
+      try {
+        document.execCommand(cmd, false, value);
+      } catch (e) {}
+      updateDocEditorCounts();
+    }
+
+    function insertDocTable() {
+      const tableHtml = `<table>
+        <tr><th>Tiirka 1</th><th>Tiirka 2</th><th>Tiirka 3</th></tr>
+        <tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+        <tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+      </table><p></p>`;
+      execDocCmd('insertHTML', tableHtml);
+    }
+
+    function applyDocQuickTemplate(templateKey) {
+      const editor = document.getElementById('doc-editor-body');
+      if (!editor || !enforceEditPermission('wax ka beddelo dukumiintiga')) return;
+      const existingText = (editor.innerText || '').trim();
+      if (existingText.length > 40 && !window.confirm('Ma hubtaa inaad ku beddesho qoraalka hadda yaalla qaabka cusub?')) return;
+      editor.innerHTML = getDocTemplateHtml(templateKey);
+      const titleEl = document.getElementById('doc-editor-title');
+      const catEl = document.getElementById('doc-editor-category');
+      if (templateKey === 'heshiis') {
+        if (titleEl && !titleEl.value.trim()) titleEl.value = 'Heshiiska Cusub';
+        if (catEl) catEl.value = 'Heshiis';
+      } else if (templateKey === 'mashruuc') {
+        if (titleEl && !titleEl.value.trim()) titleEl.value = 'Qorshaha Mashruuca Cusub';
+        if (catEl) catEl.value = 'Mashruuc';
+      }
+      updateDocEditorCounts();
+    }
+
+    function updateDocEditorCounts() {
+      const editor = document.getElementById('doc-editor-body');
+      const out = document.getElementById('doc-editor-counts');
+      if (!editor || !out) return;
+      const stats = docCountWordsFromHtml(editor.innerHTML);
+      out.textContent = `${stats.words} erey • ${stats.chars} xaraf`;
+    }
+
+    function saveCurrentEditorDocument() {
+      if (!enforceEditPermission('kaydiso dukumiintiga')) return;
+      const title = (document.getElementById('doc-editor-title')?.value || '').trim();
+      if (!title) {
+        showToast('Fadlan qor cinwaanka dukumiintiga.', 'warning');
+        return;
+      }
+      const category = document.getElementById('doc-editor-category')?.value || 'Heshiis';
+      const status = document.getElementById('doc-editor-status')?.value || 'Qabyo';
+      const refCode = (document.getElementById('doc-editor-ref')?.value || '').trim() || docGenerateNextRefCode();
+      const party = (document.getElementById('doc-editor-party')?.value || '').trim();
+      const notes = (document.getElementById('doc-editor-notes')?.value || '').trim();
+      const contentHtml = document.getElementById('doc-editor-body')?.innerHTML || '';
+      const today = new Date().toISOString().slice(0, 10);
+      const u = typeof getCurrentAccessUser === 'function' ? getCurrentAccessUser() : null;
+
+      if (!Array.isArray(appState.documents)) appState.documents = [];
+      let existing = appState.activeDocumentId ? getDocById(appState.activeDocumentId) : null;
+      if (existing) {
+        existing.title = title;
+        existing.category = category;
+        existing.status = status;
+        existing.refCode = refCode;
+        existing.party = party;
+        existing.notes = notes;
+        existing.contentHtml = contentHtml;
+        existing.updatedAt = today;
+      } else {
+        existing = {
+          id: 'doc_' + Date.now(),
+          refCode,
+          title,
+          category,
+          status,
+          party,
+          notes,
+          sourceType: 'editor',
+          fileName: '',
+          fileMime: 'application/msword',
+          fileSize: 0,
+          fileDataUrl: '',
+          contentHtml,
+          createdAt: today,
+          updatedAt: today,
+          createdBy: (u && u.fullName) ? u.fullName : (appState.user?.name || 'Admin')
+        };
+        appState.documents.unshift(existing);
+        appState.activeDocumentId = existing.id;
+      }
+
+      window._pendingDocTemplate = '';
+      scheduleAutoSave(true);
+      if (typeof pushRealtimeDatabaseUpdate === 'function') pushRealtimeDatabaseUpdate('save_document');
+      showToast('Dukumiintiga si guul ah ayaa loo kaydiyay!', 'success');
+    }
+
+    function buildWordDocBlobHtml(meta, bodyHtml) {
+      const safeTitle = docEscapeHtml(meta.title || 'Dukumiinti');
+      const safeRef = docEscapeHtml(meta.refCode || '');
+      const safeCat = docEscapeHtml(meta.category || '');
+      const safeParty = docEscapeHtml(meta.party || '');
+      const safeDate = docEscapeHtml(meta.updatedAt || meta.createdAt || new Date().toISOString().slice(0, 10));
+      const orgName = docEscapeHtml((appState.user && appState.user.org) ? appState.user.org : 'Xogmaal');
+
+      return `<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:w="urn:schemas-microsoft-com:office:word"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8" />
+<title>${safeTitle}</title>
+<style>
+  @page { size: A4; margin: 2cm; }
+  body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #0f172a; }
+  .doc-meta-header { border-bottom: 2px solid #0284c7; padding-bottom: 8px; margin-bottom: 18px; font-size: 9.5pt; color: #475569; }
+  h1 { font-size: 18pt; color: #0f172a; margin-top: 10pt; margin-bottom: 6pt; }
+  h2 { font-size: 13.5pt; color: #1e293b; margin-top: 12pt; margin-bottom: 4pt; }
+  h3 { font-size: 11.5pt; color: #334155; margin-top: 8pt; margin-bottom: 3pt; }
+  table { border-collapse: collapse; width: 100%; margin: 10pt 0; }
+  th, td { border: 1px solid #64748b; padding: 6pt 8pt; text-align: left; }
+  th { background-color: #f1f5f9; font-weight: bold; }
+</style>
+</head>
+<body>
+  <div class="doc-meta-header">
+    <strong>${orgName}</strong>
+    ${safeRef ? ` &nbsp;|&nbsp; Tixraac: ${safeRef}` : ''}
+    ${safeCat ? ` &nbsp;|&nbsp; Nooca: ${safeCat}` : ''}
+    ${safeParty ? ` &nbsp;|&nbsp; Dhinac: ${safeParty}` : ''}
+    &nbsp;|&nbsp; Taariikh: ${safeDate}
+  </div>
+  ${bodyHtml || ''}
+</body>
+</html>`;
+    }
+
+    function triggerDocFileDownload(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function sanitizeDocFileName(name, ext = '.doc') {
+      const base = String(name || 'dukumiinti')
+        .trim()
+        .replace(/[^a-zA-Z0-9_\-\u00C0-\u024F\s]/g, '')
+        .replace(/\s+/g, '_')
+        .slice(0, 60) || 'dukumiinti';
+      return base.toLowerCase().endsWith(ext) ? base : base + ext;
+    }
+
+    function exportCurrentEditorAsDoc() {
+      const meta = {
+        title: (document.getElementById('doc-editor-title')?.value || 'Dukumiinti').trim(),
+        refCode: (document.getElementById('doc-editor-ref')?.value || '').trim(),
+        category: document.getElementById('doc-editor-category')?.value || '',
+        party: (document.getElementById('doc-editor-party')?.value || '').trim(),
+        updatedAt: new Date().toISOString().slice(0, 10)
+      };
+      const bodyHtml = document.getElementById('doc-editor-body')?.innerHTML || '';
+      const wordHtml = buildWordDocBlobHtml(meta, bodyHtml);
+      const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' });
+      triggerDocFileDownload(blob, sanitizeDocFileName(meta.title, '.doc'));
+      showToast('Faylka .doc waa la soo dejiyay!', 'success');
+    }
+
+    function downloadDocumentAsDoc(docId) {
+      const doc = getDocById(docId);
+      if (!doc) return;
+      if (doc.sourceType === 'upload' && doc.fileDataUrl && !doc.contentHtml) {
+        const a = document.createElement('a');
+        a.href = doc.fileDataUrl;
+        a.download = doc.fileName || sanitizeDocFileName(doc.title, '.doc');
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('Faylkii asalka ahaa waa la soo dejiyay.', 'success');
+        return;
+      }
+      const wordHtml = buildWordDocBlobHtml(doc, doc.contentHtml || '');
+      const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' });
+      triggerDocFileDownload(blob, sanitizeDocFileName(doc.title, '.doc'));
+      showToast('Faylka .doc waa la soo dejiyay!', 'success');
+    }
+
+    function openPrintWindowWithDoc(meta, bodyHtml) {
+      const win = window.open('', '_blank', 'width=860,height=700');
+      if (!win) {
+        showToast('Fadlan u ogolow browser-ka pop-ups si aad u daabacdo.', 'warning');
+        return;
+      }
+      win.document.open();
+      win.document.write(buildWordDocBlobHtml(meta, bodyHtml));
+      win.document.close();
+      win.focus();
+      setTimeout(() => { win.print(); }, 300);
+    }
+
+    function printCurrentEditorDocument() {
+      const meta = {
+        title: (document.getElementById('doc-editor-title')?.value || 'Dukumiinti').trim(),
+        refCode: (document.getElementById('doc-editor-ref')?.value || '').trim(),
+        category: document.getElementById('doc-editor-category')?.value || '',
+        party: (document.getElementById('doc-editor-party')?.value || '').trim(),
+        updatedAt: new Date().toISOString().slice(0, 10)
+      };
+      const bodyHtml = document.getElementById('doc-editor-body')?.innerHTML || '';
+      openPrintWindowWithDoc(meta, bodyHtml);
+    }
+
+    function printSavedDocument(docId) {
+      const doc = getDocById(docId);
+      if (!doc) return;
+      if (doc.sourceType === 'upload' && doc.fileDataUrl && !doc.contentHtml) {
+        window.open(doc.fileDataUrl, '_blank');
+        return;
+      }
+      openPrintWindowWithDoc(doc, doc.contentHtml || '');
+    }
+
+    function onDocUploadFilePicked(input) {
+      const label = document.getElementById('doc-upload-file-label');
+      const titleInput = document.getElementById('doc-upload-title');
+      const file = input && input.files ? input.files[0] : null;
+      if (!file) return;
+      if (label) label.textContent = `${file.name} (${docFormatBytes(file.size)})`;
+      if (titleInput && !titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+      }
+    }
+
+    function handleDocUploadSubmit() {
+      if (!enforceEditPermission('upload ku sameyso dukumiinti')) return;
+      const fileInput = document.getElementById('doc-upload-file-input');
+      const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+      if (!file) {
+        showToast('Fadlan dooro fayl aad upload-gareynayso.', 'warning');
+        return;
+      }
+      if (file.size > 4.5 * 1024 * 1024) {
+        showToast('Faylku aad buu u weyn yahay (xadka browser-ku waa ~4.5 MB).', 'warning');
+        return;
+      }
+
+      const title = (document.getElementById('doc-upload-title')?.value || '').trim() || file.name.replace(/\.[^/.]+$/, '');
+      const category = document.getElementById('doc-upload-category')?.value || 'Heshiis';
+      const status = document.getElementById('doc-upload-status')?.value || 'La Ansixiyay';
+      const refCode = (document.getElementById('doc-upload-ref')?.value || '').trim() || docGenerateNextRefCode();
+      const party = (document.getElementById('doc-upload-party')?.value || '').trim();
+      const notes = (document.getElementById('doc-upload-notes')?.value || '').trim();
+      const today = new Date().toISOString().slice(0, 10);
+      const u = typeof getCurrentAccessUser === 'function' ? getCurrentAccessUser() : null;
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+
+      const saveUploadedDoc = (contentHtml, fileDataUrl) => {
+        if (!Array.isArray(appState.documents)) appState.documents = [];
+        const newDoc = {
+          id: 'doc_' + Date.now(),
+          refCode,
+          title,
+          category,
+          status,
+          party,
+          notes,
+          sourceType: 'upload',
+          fileName: file.name,
+          fileMime: file.type || 'application/octet-stream',
+          fileSize: file.size,
+          fileDataUrl: fileDataUrl || '',
+          contentHtml: contentHtml || '',
+          createdAt: today,
+          updatedAt: today,
+          createdBy: (u && u.fullName) ? u.fullName : (appState.user?.name || 'Admin')
+        };
+        appState.documents.unshift(newDoc);
+        appState.activeDocSubTab = 'list';
+        scheduleAutoSave(true);
+        if (typeof pushRealtimeDatabaseUpdate === 'function') pushRealtimeDatabaseUpdate('upload_document');
+        showToast('Faylka si guul ah ayaa loo upload-gareeyay!', 'success');
+        const container = document.getElementById('ws-content-area');
+        if (container) renderDocumentationTab(container);
+      };
+
+      const isTextLike = ext === 'txt' || ext === 'html' || ext === 'htm';
+      if (isTextLike) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const text = String(ev.target?.result || '');
+          let contentHtml = '';
+          if (ext === 'html' || ext === 'htm') {
+            const match = text.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+            contentHtml = match ? match[1] : text;
+          } else {
+            contentHtml = text.split(/\r?\n/).map(line => line.trim() ? `<p>${docEscapeHtml(line)}</p>` : '<p><br></p>').join('');
+          }
+          saveUploadedDoc(contentHtml, '');
+        };
+        reader.readAsText(file, 'utf-8');
+      } else if (ext === 'doc') {
+        // Check if it is an HTML-based .doc (like Word HTML exports or Xogmaal exports)
+        const textReader = new FileReader();
+        textReader.onload = function(ev) {
+          const snippet = String(ev.target?.result || '');
+          if (/<html|<body|xmlns:w=/i.test(snippet.slice(0, 1200))) {
+            const match = snippet.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+            saveUploadedDoc(match ? match[1] : snippet, '');
+          } else {
+            const dataReader = new FileReader();
+            dataReader.onload = function(ev2) {
+              saveUploadedDoc('', String(ev2.target?.result || ''));
+            };
+            dataReader.readAsDataURL(file);
+          }
+        };
+        textReader.readAsText(file, 'utf-8');
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          saveUploadedDoc('', String(ev.target?.result || ''));
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function confirmDeleteDocument(docId) {
+      const doc = getDocById(docId);
+      if (!doc) return;
+      openDeleteConfirmModal(
+        'Tirtir Dukumiinti',
+        `Ma hubtaa inaad tirtirto "${docEscapeHtml(doc.title)}"?`,
+        `executeDeleteDocument('${docEscapeHtml(docId)}')`
+      );
+    }
+
+    function executeDeleteDocument(docId) {
+      if (!isCurrentUserSuperOrAdmin()) return;
+      appState.documents = (appState.documents || []).filter(d => d.id !== docId);
+      if (appState.activeDocumentId === docId) {
+        appState.activeDocumentId = null;
+        appState.activeDocSubTab = 'list';
+      }
+      scheduleAutoSave(true);
+      if (typeof pushRealtimeDatabaseUpdate === 'function') pushRealtimeDatabaseUpdate('delete_document');
+      showToast('Dukumiintiga waa la tirtiray.', 'info');
+      const container = document.getElementById('ws-content-area');
+      if (container) renderDocumentationTab(container);
     }
 
     window.addEventListener('beforeunload', () => {
