@@ -1813,7 +1813,8 @@
         { code: '5110', name: 'Salaries & Wages Expense (Mushaharka Shaqaalaha)', category: 'Expense', subCategory: 'Operating Expenses', normalSide: 'debit' },
         { code: '5120', name: 'Office Rent Expense (Kirada Xafiiska & Bakhaarka)', category: 'Expense', subCategory: 'Operating Expenses', normalSide: 'debit' },
         { code: '5130', name: 'Utilities & Internet Expense (Korontada & Internet-ka)', category: 'Expense', subCategory: 'Operating Expenses', normalSide: 'debit' },
-        { code: '5140', name: 'Marketing & Promotion (Suuqgeynta)', category: 'Expense', subCategory: 'Operating Expenses', normalSide: 'debit' }
+        { code: '5140', name: 'Marketing & Promotion (Suuqgeynta)', category: 'Expense', subCategory: 'Operating Expenses', normalSide: 'debit' },
+        { code: '5150', name: 'Training & Education Expense (Waxbarashada & Tababarka Shaqaalaha)', category: 'Expense', subCategory: 'Operating Expenses', normalSide: 'debit' }
       ],
       journalEntries: [...DEMO_SEED_DATA.journalEntries],
       posTransactions: JSON.parse(JSON.stringify(DEMO_SEED_DATA.posTransactions)),
@@ -3635,6 +3636,261 @@
     // -----------------------------------------------------------------------
     // 9. ACCOUNTING & FINANCIAL STATEMENTS TAB
     // -----------------------------------------------------------------------
+    // -----------------------------------------------------------------------
+    // 9A. CHART OF ACCOUNTS (SHAXDA XISAABAADKA & DHISKA ACCOUNT CUSUB)
+    // -----------------------------------------------------------------------
+    const COA_MAIN_GROUPS = [
+      { key: 'current_assets', label: 'Asset — Current Assets (Hantida Wareegta)', category: 'Asset', subCategory: 'Current Assets', normalSide: 'debit', startCode: 1010, step: 10, color: 'emerald' },
+      { key: 'fixed_assets', label: "Fixed Assets (Hantida Go'an)", category: 'Asset', subCategory: 'Fixed Assets', normalSide: 'debit', startCode: 1510, step: 10, color: 'teal' },
+      { key: 'current_liabilities', label: 'Liability — Current Liabilities (Deymaha Gaaban)', category: 'Liability', subCategory: 'Current Liabilities', normalSide: 'credit', startCode: 2010, step: 10, color: 'rose' },
+      { key: 'long_term_liabilities', label: 'Liability — Long-Term Liabilities (Deymaha Dhaadheer)', category: 'Liability', subCategory: 'Long-Term Liabilities', normalSide: 'credit', startCode: 2510, step: 10, color: 'orange' },
+      { key: 'equity', label: 'Equity (Raasumaalka & Milkiilaha)', category: 'Equity', subCategory: 'Equity', normalSide: 'credit', startCode: 3010, step: 10, color: 'indigo' },
+      { key: 'revenue', label: 'Revenue (Dakhliga)', category: 'Revenue', subCategory: 'Operating Revenue', normalSide: 'credit', startCode: 4010, step: 10, color: 'sky' },
+      { key: 'cogs', label: 'Expense — COGS (Qiimaha Alaabta la Iibiyay)', category: 'Expense', subCategory: 'COGS', normalSide: 'debit', startCode: 5010, step: 10, color: 'amber' },
+      { key: 'opex', label: 'Expense — Operating Expenses (Kharashyada Hawlgalka)', category: 'Expense', subCategory: 'Operating Expenses', normalSide: 'debit', startCode: 5110, step: 10, color: 'slate' }
+    ];
+
+    function suggestNextAccountCode(groupKey) {
+      const grp = COA_MAIN_GROUPS.find(g => g.key === groupKey) || COA_MAIN_GROUPS[0];
+      const existingCodes = new Set((appState.accounts || []).map(a => String(a.code)));
+      let code = grp.startCode;
+      while (existingCodes.has(String(code))) {
+        code += grp.step;
+      }
+      return String(code);
+    }
+
+    function onCoaMainGroupChange(groupKey) {
+      const grp = COA_MAIN_GROUPS.find(g => g.key === groupKey) || COA_MAIN_GROUPS[0];
+      const codeEl = document.getElementById('coa-code');
+      const sideEl = document.getElementById('coa-normal-side');
+      if (codeEl && !codeEl.dataset.editingCode) {
+        codeEl.value = suggestNextAccountCode(groupKey);
+      }
+      if (sideEl) {
+        sideEl.textContent = `Normal Side: ${grp.normalSide.toUpperCase()} (${grp.category} → ${grp.subCategory})`;
+      }
+    }
+
+    function addChartOfAccount(e) {
+      e.preventDefault();
+      if (!enforceEditPermission('abuurto account cusub Chart of Accounts-ka')) return;
+      const groupKey = document.getElementById('coa-main-group')?.value || 'current_assets';
+      const grp = COA_MAIN_GROUPS.find(g => g.key === groupKey) || COA_MAIN_GROUPS[0];
+      const code = (document.getElementById('coa-code')?.value || '').trim();
+      const name = (document.getElementById('coa-name')?.value || '').trim();
+      if (!code || !name) return;
+
+      if (!Array.isArray(appState.accounts)) appState.accounts = [];
+      if (appState.accounts.some(a => a && String(a.code) === code)) {
+        showToast(`Account code-ka "${code}" horay ayuu u jiraa! Fadlan dooro lambar kale.`, 'error');
+        return;
+      }
+
+      appState.accounts.push({
+        code,
+        name,
+        category: grp.category,
+        subCategory: grp.subCategory,
+        normalSide: grp.normalSide
+      });
+      appState.accounts.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('add-coa-account');
+      showToast(`Account cusub "${code} — ${name}" waxaa lagu daray ${grp.subCategory}!`, 'success');
+      renderAccountingTab(document.getElementById('ws-content-area'));
+    }
+
+    function openEditCoaModal(code) {
+      if (!enforceAdminOnlyEdit('wax ka beddelo account Chart of Accounts')) return;
+      const acc = (appState.accounts || []).find(a => a && String(a.code) === String(code));
+      if (!acc) return;
+      const currentGroup = COA_MAIN_GROUPS.find(g => g.category === acc.category && g.subCategory === acc.subCategory) || COA_MAIN_GROUPS[0];
+      const modal = document.getElementById('pos-tx-modal');
+      const contentEl = document.getElementById('pos-tx-modal-content');
+      if (!modal || !contentEl) return;
+      contentEl.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase">Admin Edit</span>
+            <h3 class="font-display font-extrabold text-lg text-slate-900 mt-1">Wax ka beddel Account: ${escapeProdAttr(acc.code)}</h3>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <form onsubmit="saveEditedCoaAccount(event, '${escapeProdAttr(acc.code)}')" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Main Account Group</label>
+            <select id="edit-coa-group" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+              ${COA_MAIN_GROUPS.map(g => `<option value="${g.key}" ${g.key === currentGroup.key ? 'selected' : ''}>${escapeProdAttr(g.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Account-ka *</label>
+            <input type="text" id="edit-coa-name" required value="${escapeProdAttr(acc.name)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Ka Noqo</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow">Keydi Isbeddelka</button>
+          </div>
+        </form>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function saveEditedCoaAccount(e, code) {
+      e.preventDefault();
+      if (!enforceAdminOnlyEdit('keydiso isbeddelka account')) return;
+      const acc = (appState.accounts || []).find(a => a && String(a.code) === String(code));
+      if (!acc) return;
+      const groupKey = document.getElementById('edit-coa-group')?.value || 'current_assets';
+      const grp = COA_MAIN_GROUPS.find(g => g.key === groupKey) || COA_MAIN_GROUPS[0];
+      const name = (document.getElementById('edit-coa-name')?.value || '').trim();
+      if (!name) return;
+      acc.name = name;
+      acc.category = grp.category;
+      acc.subCategory = grp.subCategory;
+      acc.normalSide = grp.normalSide;
+      closePosTxModal();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('edit-coa-account');
+      showToast(`Account "${code}" waa la cusbooneysiiyay!`, 'success');
+      renderAccountingTab(document.getElementById('ws-content-area'));
+    }
+
+    function confirmDeleteCoaAccount(code) {
+      if (!enforceAdminOnlyEdit('tirtirto account Chart of Accounts')) return;
+      const acc = (appState.accounts || []).find(a => a && String(a.code) === String(code));
+      if (!acc) return;
+      const usedCount = (appState.journalEntries || []).filter(j => j && (String(j.debitCode) === String(code) || String(j.creditCode) === String(code))).length;
+      if (usedCount > 0) {
+        showToast(`Account "${code}" lama tirtiri karo — waxaa ku jira ${usedCount} qoraal General Journal ah.`, 'error');
+        return;
+      }
+      openDeleteConfirmModal(
+        `Tirtir Account: ${acc.code}`,
+        `Ma hubtaa inaad tirtirto <strong>${escapeProdAttr(acc.code)} — ${escapeProdAttr(acc.name)}</strong> (${escapeProdAttr(acc.subCategory)})?`,
+        `deleteCoaAccount('${escapeProdAttr(acc.code)}')`
+      );
+    }
+
+    function deleteCoaAccount(code) {
+      if (!enforceAdminOnlyEdit('tirtirto account Chart of Accounts')) return;
+      const usedCount = (appState.journalEntries || []).filter(j => j && (String(j.debitCode) === String(code) || String(j.creditCode) === String(code))).length;
+      if (usedCount > 0) {
+        showToast(`Account "${code}" lama tirtiri karo — waxaa ku jira ${usedCount} dhaqdhaqaaq.`, 'error');
+        return;
+      }
+      appState.accounts = (appState.accounts || []).filter(a => a && String(a.code) !== String(code));
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('delete-coa-account');
+      showToast(`Account "${code}" waa la tirtiray!`, 'success');
+      renderAccountingTab(document.getElementById('ws-content-area'));
+    }
+
+    function renderChartOfAccountsView(fs, canEditAcc) {
+      const balMap = {};
+      (fs.trialBalanceRows || []).forEach(r => { balMap[String(r.code)] = Number(r.netBalance) || 0; });
+      const suggested = suggestNextAccountCode('current_assets');
+
+      return `
+        <div class="space-y-5">
+          <!-- Add New Account Form -->
+          <form onsubmit="addChartOfAccount(event)" class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 no-print">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="font-display font-extrabold text-base text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-sitemap text-emerald-600"></i>
+                  <span>Ku Dar Account Cusub (Main Account hoostiisa)</span>
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">Account kasta oo aad halkan ku abuurto wuxuu si toos ah u galayaa General Journal, Ledgers, Trial Balance, Income Statement, iyo Balance Sheet.</p>
+              </div>
+              <span id="coa-normal-side" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">Normal Side: DEBIT (Asset → Current Assets)</span>
+            </div>
+            <div class="grid sm:grid-cols-12 gap-3 items-end">
+              <div class="sm:col-span-4">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Main Account (Qaybta Weyn) *</label>
+                <select id="coa-main-group" onchange="onCoaMainGroupChange(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold">
+                  ${COA_MAIN_GROUPS.map(g => `<option value="${g.key}">${escapeProdAttr(g.label)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Account Code *</label>
+                <input type="text" id="coa-code" required value="${suggested}" placeholder="1040" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-sm font-bold" />
+              </div>
+              <div class="sm:col-span-4">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Account-ka Cusub *</label>
+                <input type="text" id="coa-name" required placeholder="Tusaale: Petty Cash, Gaadiidka Shirkadda..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="sm:col-span-2">
+                <button type="submit" ${!canEditAcc ? 'disabled' : ''} class="w-full px-4 py-2.5 rounded-xl ${canEditAcc ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} font-bold text-sm">
+                  ${canEditAcc ? '+ Ku Dar' : '<i class="fa-solid fa-lock mr-1"></i>Locked'}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Grouped Chart of Accounts -->
+          <div class="space-y-4">
+            ${COA_MAIN_GROUPS.map(grp => {
+              const items = (appState.accounts || [])
+                .filter(a => a && a.category === grp.category && a.subCategory === grp.subCategory)
+                .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+              if (!items.length) return '';
+              const groupTotal = items.reduce((s, a) => s + (balMap[String(a.code)] || 0), 0);
+              return `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+                  <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-white border border-slate-200 text-slate-700">${escapeProdAttr(grp.category)}</span>
+                      <h3 class="font-display font-bold text-sm text-slate-900">${escapeProdAttr(grp.label)}</h3>
+                      <span class="text-xs text-slate-500">(${items.length})</span>
+                    </div>
+                    <div class="font-mono font-extrabold text-xs sm:text-sm text-slate-900">Wadarta: ${formatMoney(groupTotal)}</div>
+                  </div>
+                  <table class="w-full text-left text-xs sm:text-sm">
+                    <thead class="border-b border-slate-100 text-[10px] uppercase text-slate-400">
+                      <tr>
+                        <th class="px-5 py-2.5 w-24">Code</th>
+                        <th class="px-5 py-2.5">Magaca Account-ka</th>
+                        <th class="px-5 py-2.5 w-28">Normal Side</th>
+                        <th class="px-5 py-2.5 text-right w-36">Haraaga ($)</th>
+                        <th class="px-5 py-2.5 text-right w-28 no-print">Edit (Admin)</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${items.map(acc => {
+                        const bal = balMap[String(acc.code)] || 0;
+                        return `
+                          <tr class="hover:bg-slate-50">
+                            <td class="px-5 py-2.5 font-mono font-extrabold text-indigo-700">${escapeProdAttr(acc.code)}</td>
+                            <td class="px-5 py-2.5 font-semibold text-slate-800">${escapeProdAttr(acc.name)}</td>
+                            <td class="px-5 py-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${acc.normalSide === 'debit' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}">${escapeProdAttr(acc.normalSide)}</span></td>
+                            <td class="px-5 py-2.5 text-right font-mono font-bold text-slate-900">${formatMoney(bal)}</td>
+                            <td class="px-5 py-2.5 text-right no-print whitespace-nowrap">
+                              <div class="inline-flex items-center gap-1">
+                                <button type="button" onclick="openEditCoaModal('${escapeProdAttr(acc.code)}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold" title="Edit">
+                                  <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                                </button>
+                                <button type="button" onclick="confirmDeleteCoaAccount('${escapeProdAttr(acc.code)}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold" title="Tirtir">
+                                  <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderAccountingTab(container) {
       const fs = computeFinancialStatements();
       const sub = appState.activeAccountingSubTab;
@@ -3770,6 +4026,7 @@
           ${sub === 'trial_balance' ? renderTrialBalanceView(fs) : ''}
           ${sub === 'income_statement' ? renderIncomeStatementView(fs) : ''}
           ${sub === 'balance_sheet' ? renderBalanceSheetView(fs) : ''}
+          ${sub === 'chart_of_accounts' ? renderChartOfAccountsView(fs, canEditAcc) : ''}
         </div>
       `;
 
@@ -3826,6 +4083,13 @@
                 onClick: "setAccountingSubTab('balance_sheet')"
               }
             ]
+          },
+          {
+            key: 'chart_of_accounts',
+            label: 'Chart of Accounts',
+            icon: 'fa-sitemap',
+            badge: (appState.accounts || []).length,
+            onClick: "setAccountingSubTab('chart_of_accounts')"
           }
         ],
         bodyHtml: accBodyHtml
@@ -7864,11 +8128,16 @@
                       </td>
                       <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">$${totalCost.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
                       <td class="px-4 py-3 font-mono text-xs font-bold text-indigo-600">${b.journalId || '—'}${b.extraJournalId ? `<div class="text-[10px] text-slate-500">${b.extraJournalId}</div>` : ''}</td>
-                      <td class="px-4 py-3 text-right no-print">
-                        <button type="button" onclick="openEditProductionBatchModal('${b.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
-                          <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
-                          <span>${rowBeingEdited ? 'Furan' : 'Edit'}</span>
-                        </button>
+                      <td class="px-4 py-3 text-right no-print whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1.5">
+                          <button type="button" onclick="openEditProductionBatchModal('${b.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                            <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                            <span>${rowBeingEdited ? 'Furan' : 'Edit'}</span>
+                          </button>
+                          <button type="button" onclick="confirmDeleteProductionBatch('${b.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir">
+                            <i class="fa-solid fa-trash-can"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   `;
@@ -8449,11 +8718,1355 @@
       showToast(`Waxaad hadda saxaysaa "${b.title}" — dhammaan xogtii hore waa lagu soo celiyay foomka.`, 'info');
     }
 
+    // -----------------------------------------------------------------------
+    // 13A. EMPLOYEE EDUCATION & TRAINING (WAXBARASHO & TABABAR SHAQAALAHA)
+    // -----------------------------------------------------------------------
+    function getEmployeesForTraining() {
+      const mainEmps = (appState._mainDataBackup && Array.isArray(appState._mainDataBackup.employees))
+        ? appState._mainDataBackup.employees
+        : [];
+      const curEmps = Array.isArray(appState.employees) ? appState.employees : [];
+      const list = curEmps.length > 0 ? curEmps : mainEmps;
+      return list.filter(e => e && (e.name || '').trim());
+    }
+
+    function ensureTrainingExpenseAccount() {
+      if (!Array.isArray(appState.accounts)) appState.accounts = [];
+      if (!appState.accounts.some(a => a && a.code === '5150')) {
+        appState.accounts.push({
+          code: '5150',
+          name: 'Training & Education Expense (Waxbarashada & Tababarka Shaqaalaha)',
+          category: 'Expense',
+          subCategory: 'Operating Expenses',
+          normalSide: 'debit'
+        });
+      }
+    }
+
+    function getActiveEditingTraining() {
+      const id = appState._editingTrainingId;
+      if (!id || !Array.isArray(appState.employeeTrainings)) return null;
+      return appState.employeeTrainings.find(t => t && t.id === id) || null;
+    }
+
+    function onTrainingEmployeeSelect(idxStr) {
+      const nameEl = document.getElementById('tr-emp-name');
+      const roleEl = document.getElementById('tr-emp-role');
+      const deptEl = document.getElementById('tr-emp-dept');
+      if (!nameEl || !roleEl || !deptEl) return;
+      if (idxStr === '' || idxStr === null || idxStr === undefined) {
+        nameEl.readOnly = false;
+        roleEl.readOnly = false;
+        deptEl.readOnly = false;
+        nameEl.classList.remove('bg-slate-100');
+        roleEl.classList.remove('bg-slate-100');
+        deptEl.classList.remove('bg-slate-100');
+        return;
+      }
+      const emps = getEmployeesForTraining();
+      const emp = emps[Number(idxStr)];
+      if (!emp) return;
+      nameEl.value = emp.name || '';
+      roleEl.value = emp.role || emp.title || '';
+      deptEl.value = emp.dept || emp.department || '';
+      nameEl.readOnly = true;
+      roleEl.readOnly = true;
+      deptEl.readOnly = true;
+      nameEl.classList.add('bg-slate-100');
+      roleEl.classList.add('bg-slate-100');
+      deptEl.classList.add('bg-slate-100');
+    }
+
+    function recalcTrainingCostShares(changedField = 'mode') {
+      const totalEl = document.getElementById('tr-total-cost');
+      const modeEl = document.getElementById('tr-funding-mode');
+      const compEl = document.getElementById('tr-company-share');
+      const empEl = document.getElementById('tr-employee-share');
+      const chWrap = document.getElementById('tr-channel-wrap');
+      const hintEl = document.getElementById('tr-journal-preview');
+      if (!totalEl || !modeEl || !compEl || !empEl) return;
+
+      const total = Math.max(0, Number(totalEl.value) || 0);
+      const mode = modeEl.value || 'company';
+      let comp = Number(compEl.value) || 0;
+      let emp = Number(empEl.value) || 0;
+
+      if (mode === 'company') {
+        comp = total;
+        emp = 0;
+        compEl.readOnly = true;
+        empEl.readOnly = true;
+        compEl.classList.add('bg-slate-100');
+        empEl.classList.add('bg-slate-100');
+      } else if (mode === 'employee') {
+        comp = 0;
+        emp = total;
+        compEl.readOnly = true;
+        empEl.readOnly = true;
+        compEl.classList.add('bg-slate-100');
+        empEl.classList.add('bg-slate-100');
+      } else {
+        compEl.readOnly = false;
+        empEl.readOnly = false;
+        compEl.classList.remove('bg-slate-100');
+        empEl.classList.remove('bg-slate-100');
+        if (changedField === 'employee') {
+          emp = Math.min(Math.max(0, emp), total);
+          comp = Math.max(0, Number((total - emp).toFixed(2)));
+        } else if (changedField === 'company') {
+          comp = Math.min(Math.max(0, comp), total);
+          emp = Math.max(0, Number((total - comp).toFixed(2)));
+        } else {
+          if (comp <= 0 && emp <= 0 && total > 0) {
+            comp = Number((total / 2).toFixed(2));
+            emp = Number((total - comp).toFixed(2));
+          } else {
+            comp = Math.min(Math.max(0, comp), total);
+            emp = Math.max(0, Number((total - comp).toFixed(2)));
+          }
+        }
+      }
+
+      compEl.value = comp > 0 ? comp.toFixed(2) : (total === 0 ? '0' : '0.00');
+      empEl.value = emp > 0 ? emp.toFixed(2) : (total === 0 ? '0' : '0.00');
+
+      if (chWrap) chWrap.classList.toggle('opacity-50', comp <= 0);
+      if (hintEl) {
+        if (comp > 0) {
+          hintEl.innerHTML = `<i class="fa-solid fa-building-columns mr-1 text-indigo-600"></i>Shirkadda waxaa ka go'aya: <strong class="font-mono text-indigo-700">${formatMoney(comp)}</strong> (Auto-Journal: Dr 5150 / Cr 1010-2010)${emp > 0 ? ` • Shaqaalaha: <strong class="font-mono text-amber-700">${formatMoney(emp)}</strong>` : ''}`;
+        } else {
+          hintEl.innerHTML = `<i class="fa-solid fa-circle-info mr-1 text-slate-500"></i>Shirkadda wax lacag ah kama go'ayaan — kharashka (${formatMoney(emp)}) waxaa bixinaya shaqaalaha.`;
+        }
+      }
+    }
+
+    function cancelEditTraining() {
+      appState._editingTrainingId = null;
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'education');
+    }
+
+    function openEditTraining(trainingId) {
+      if (!enforceAdminOnlyEdit('wax ka beddelo diiwaanka tababarka')) return;
+      appState._editingTrainingId = trainingId;
+      appState.activeEduSubTab = 'training';
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'education');
+      setTimeout(() => {
+        const f = document.getElementById('tr-form');
+        if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 40);
+    }
+
+    function computeCourseProgressByDates(startDate, endDate, status = 'Socda', forceDateCalc = false) {
+      if (!forceDateCalc) {
+        if (status === 'Qorsheysan') return 0;
+        if (status === 'La dhammeeyay') return 100;
+      }
+      if (!startDate || !endDate) {
+        if (status === 'Qorsheysan') return 0;
+        if (status === 'La dhammeeyay') return 100;
+        return 0;
+      }
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+        return status === 'La dhammeeyay' ? 100 : 0;
+      }
+      const now = new Date();
+      // Compare at local date midnight granularity for clean day-based percentage
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const sMs = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+      const eMs = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+      if (today <= sMs) return 0;
+      if (today >= eMs) return 100;
+      return Math.max(0, Math.min(100, Math.round(((today - sMs) / (eMs - sMs)) * 100)));
+    }
+
+    function syncTrainingCourseToCoursesList(trainingRec) {
+      if (!trainingRec || !trainingRec.programName) return;
+      if (!Array.isArray(appState.coursesAndProjects)) appState.coursesAndProjects = [];
+      const progress = computeCourseProgressByDates(trainingRec.startDate, trainingRec.endDate, trainingRec.status, false);
+      const existing = appState.coursesAndProjects.find(c => c && c.trainingId === trainingRec.id);
+      if (existing) {
+        existing.title = trainingRec.programName;
+        existing.category = 'Waxbarasho';
+        existing.progress = progress;
+        existing.status = trainingRec.status || 'Socda';
+        existing.startDate = trainingRec.startDate || '';
+        existing.endDate = trainingRec.endDate || '';
+        existing.empName = trainingRec.empName || '';
+      } else {
+        appState.coursesAndProjects.unshift({
+          title: trainingRec.programName,
+          category: 'Waxbarasho',
+          progress,
+          status: trainingRec.status || 'Socda',
+          startDate: trainingRec.startDate || '',
+          endDate: trainingRec.endDate || '',
+          empName: trainingRec.empName || '',
+          trainingId: trainingRec.id
+        });
+      }
+    }
+
+    function saveEmployeeTraining(e) {
+      e.preventDefault();
+      const editing = getActiveEditingTraining();
+      if (editing) {
+        if (!enforceAdminOnlyEdit('keydiso isbeddelka tababarka')) return;
+      } else {
+        if (!enforceEditPermission('diiwaan geliso tababar shaqaale')) return;
+      }
+
+      const empName = (document.getElementById('tr-emp-name')?.value || '').trim();
+      const jobTitle = (document.getElementById('tr-emp-role')?.value || '').trim();
+      const department = (document.getElementById('tr-emp-dept')?.value || '').trim();
+      const trainingType = document.getElementById('tr-type')?.value || 'Tababar / Workshop';
+      const programName = (document.getElementById('tr-program')?.value || '').trim();
+      const certType = document.getElementById('tr-cert-type')?.value || 'Certificate';
+      const topic = (document.getElementById('tr-topic')?.value || '').trim();
+      const provider = (document.getElementById('tr-provider')?.value || '').trim();
+      const startDate = document.getElementById('tr-start-date')?.value || new Date().toISOString().slice(0, 10);
+      const endDate = document.getElementById('tr-end-date')?.value || '';
+      const status = document.getElementById('tr-status')?.value || 'Socda';
+      const totalCost = Math.max(0, Number(document.getElementById('tr-total-cost')?.value) || 0);
+      const fundingMode = document.getElementById('tr-funding-mode')?.value || 'company';
+      let companyShare = Math.max(0, Number(document.getElementById('tr-company-share')?.value) || 0);
+      let employeeShare = Math.max(0, Number(document.getElementById('tr-employee-share')?.value) || 0);
+      const paymentChannel = document.getElementById('tr-channel')?.value || 'cash';
+
+      if (!empName || !programName) return;
+
+      if (fundingMode === 'company') {
+        companyShare = totalCost;
+        employeeShare = 0;
+      } else if (fundingMode === 'employee') {
+        companyShare = 0;
+        employeeShare = totalCost;
+      } else {
+        if (companyShare > totalCost) companyShare = totalCost;
+        employeeShare = Math.max(0, Number((totalCost - companyShare).toFixed(2)));
+      }
+
+      ensureTrainingExpenseAccount();
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+      if (!Array.isArray(appState.employeeTrainings)) appState.employeeTrainings = [];
+
+      const jeDesc = `Tababar Shaqaale: ${empName} (${jobTitle || 'Shaqaale'} - ${department || 'Xafiis'}) • ${programName} [${certType}]${topic ? ' — ' + topic : ''}`;
+      const creditCode = paymentChannel === 'credit' ? '2010' : '1010';
+
+      if (editing) {
+        let journalId = editing.journalId || '';
+        if (journalId) {
+          appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== journalId);
+        }
+        if (companyShare > 0) {
+          journalId = journalId || `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+          appState.journalEntries.unshift({
+            id: journalId,
+            date: startDate,
+            desc: jeDesc,
+            debitCode: '5150',
+            creditCode,
+            amount: companyShare,
+            source: 'Waxbarasho & Tababar'
+          });
+        } else {
+          journalId = '';
+        }
+
+        Object.assign(editing, {
+          empName, jobTitle, department,
+          trainingType, programName, certType, topic, provider,
+          startDate, endDate, status,
+          totalCost, fundingMode, companyShare, employeeShare, paymentChannel,
+          journalId
+        });
+        syncTrainingCourseToCoursesList(editing);
+        appState._editingTrainingId = null;
+        showToast(`Diiwaanka tababarka "${empName}" waa la cusbooneysiiyay — koorsada "${programName}" waa la saxay${companyShare > 0 ? ` • ${journalId}` : ''}!`, 'success');
+      } else {
+        let journalId = '';
+        if (companyShare > 0) {
+          journalId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+          appState.journalEntries.unshift({
+            id: journalId,
+            date: startDate,
+            desc: jeDesc,
+            debitCode: '5150',
+            creditCode,
+            amount: companyShare,
+            source: 'Waxbarasho & Tababar'
+          });
+        }
+        const newTrainingRec = {
+          id: `TRN-${Date.now()}`,
+          empName, jobTitle, department,
+          trainingType, programName, certType, topic, provider,
+          startDate, endDate, status,
+          totalCost, fundingMode, companyShare, employeeShare, paymentChannel,
+          journalId
+        };
+        appState.employeeTrainings.unshift(newTrainingRec);
+        syncTrainingCourseToCoursesList(newTrainingRec);
+        showToast(`Tababarka "${empName}" waa la diiwaangeliyay — koorsada "${programName}" si toos ah ayaa loogu daray Koorsooyinka (${computeCourseProgressByDates(startDate, endDate, status)}%)${companyShare > 0 ? ` • ${journalId}` : ''}!`, 'success');
+      }
+
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('save-employee-training');
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'education');
+    }
+
+    function openDeleteConfirmModal(title, message, onConfirmJs) {
+      if (!enforceAdminOnlyEdit('tirtirto diiwaankan')) return;
+      const modal = document.getElementById('pos-tx-modal');
+      const contentEl = document.getElementById('pos-tx-modal-content');
+      if (!modal || !contentEl) return;
+      contentEl.innerHTML = `
+        <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-trash-can text-lg"></i>
+            </div>
+            <div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 uppercase">Admin Delete</span>
+              <h3 class="font-display font-extrabold text-lg text-slate-900 mt-0.5">${escapeProdAttr(title)}</h3>
+            </div>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <p class="text-sm text-slate-600 leading-relaxed mb-5">${message}</p>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">Ka Noqo</button>
+          <button type="button" onclick="closePosTxModal(); ${onConfirmJs}" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Haa, Tirtir</span>
+          </button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function confirmDeleteEmployeeTraining(trainingId) {
+      if (!enforceAdminOnlyEdit('tirtirto diiwaanka tababarka')) return;
+      const list = Array.isArray(appState.employeeTrainings) ? appState.employeeTrainings : [];
+      const rec = list.find(r => r && r.id === trainingId);
+      if (!rec) return;
+      openDeleteConfirmModal(
+        'Tirtir Tababarka Shaqaalaha',
+        `Ma hubtaa inaad tirtirto tababarka <strong>${escapeProdAttr(rec.empName)}</strong> — <strong>${escapeProdAttr(rec.programName)}</strong>? Tani waxay sidoo kale ka saaraysaa koorsadiisa liiska <strong>Koorsooyinka</strong>${rec.journalId ? ` iyo qoraalka xisaabaadka (<strong>${escapeProdAttr(rec.journalId)}</strong>)` : ''}.`,
+        `deleteEmployeeTraining('${trainingId}')`
+      );
+    }
+
+    function deleteEmployeeTraining(trainingId) {
+      if (!enforceAdminOnlyEdit('tirtirto diiwaanka tababarka')) return;
+      const list = Array.isArray(appState.employeeTrainings) ? appState.employeeTrainings : [];
+      const rec = list.find(r => r && r.id === trainingId);
+      if (!rec) return;
+      if (rec.journalId && Array.isArray(appState.journalEntries)) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== rec.journalId);
+      }
+      if (Array.isArray(appState.coursesAndProjects)) {
+        appState.coursesAndProjects = appState.coursesAndProjects.filter(c => c && c.trainingId !== trainingId);
+      }
+      appState.employeeTrainings = list.filter(r => r && r.id !== trainingId);
+      if (appState._editingTrainingId === trainingId) appState._editingTrainingId = null;
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('delete-employee-training');
+      showToast(`Tababarka "${rec.empName} — ${rec.programName}" waa la tirtiray!`, 'success');
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'education');
+    }
+
+    function confirmDeleteCourseOrProject(origIndex, tabId) {
+      if (!enforceAdminOnlyEdit('tirtirto koorsada ama mashruuca')) return;
+      const item = (appState.coursesAndProjects || [])[origIndex];
+      if (!item) return;
+      const extraNote = item.trainingId
+        ? ' Tani waxay ku xiran tahay <strong>Tababarka Shaqaalaha</strong> — waa la tirtirayaa tababarkaas iyo qoraalkiisa xisaabaadka.'
+        : '';
+      openDeleteConfirmModal(
+        tabId === 'education' ? 'Tirtir Koorsada' : 'Tirtir Mashruuca',
+        `Ma hubtaa inaad tirtirto <strong>${escapeProdAttr(item.title)}</strong>?${extraNote}`,
+        `deleteCourseOrProject(${origIndex}, '${tabId}')`
+      );
+    }
+
+    function deleteCourseOrProject(origIndex, tabId) {
+      if (!enforceAdminOnlyEdit('tirtirto koorsada ama mashruuca')) return;
+      const list = Array.isArray(appState.coursesAndProjects) ? appState.coursesAndProjects : [];
+      const item = list[origIndex];
+      if (!item) return;
+      const title = item.title;
+      if (item.trainingId) {
+        const tr = (appState.employeeTrainings || []).find(r => r && r.id === item.trainingId);
+        if (tr) {
+          if (tr.journalId && Array.isArray(appState.journalEntries)) {
+            appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== tr.journalId);
+          }
+          appState.employeeTrainings = (appState.employeeTrainings || []).filter(r => r && r.id !== item.trainingId);
+          if (appState._editingTrainingId === item.trainingId) appState._editingTrainingId = null;
+        }
+      }
+      list.splice(origIndex, 1);
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('delete-course-project');
+      showToast(`"${title}" waa la tirtiray!`, 'success');
+      renderEducationProductionTab(document.getElementById('ws-content-area'), tabId);
+    }
+
+    function confirmDeleteProductionBatch(batchId) {
+      if (!enforceAdminOnlyEdit('tirtirto diiwaanka waxsoosaarka')) return;
+      const b = (appState.productionBatches || []).find(x => x && x.id === batchId);
+      if (!b) return;
+      openDeleteConfirmModal(
+        b.type === 'factory' ? 'Tirtir Warshadeynta' : 'Tirtir Dalagga Beereed',
+        `Ma hubtaa inaad tirtirto <strong>${escapeProdAttr(b.title)}</strong>? Tirada bakhaarka (Inventory) iyo qoraallada xisaabaadka ee ku xiran dib ayaa looga laabanayaa.`,
+        `deleteProductionBatch('${batchId}')`
+      );
+    }
+
+    function deleteProductionBatch(batchId) {
+      if (!enforceAdminOnlyEdit('tirtirto diiwaanka waxsoosaarka')) return;
+      const list = Array.isArray(appState.productionBatches) ? appState.productionBatches : [];
+      const b = list.find(x => x && x.id === batchId);
+      if (!b) return;
+      const invTarget = (appState._mainDataBackup && Array.isArray(appState._mainDataBackup.inventory))
+        ? appState._mainDataBackup.inventory
+        : (appState.inventory || []);
+
+      // Reverse raw material deduction
+      if (b.usedFromInventory && b.inputSku) {
+        const oldRaw = invTarget.find(it => it && it.sku === b.inputSku);
+        if (oldRaw) oldRaw.stock = Number(((Number(oldRaw.stock) || 0) + (Number(b.inputQty) || 0)).toFixed(4));
+      }
+      // Reverse produced Main, primary Byproduct & extra Byproducts
+      const oldMain = findProducedInventoryItem(invTarget, b.mainSku, b.mainName);
+      if (oldMain && (Number(b.mainQty) || 0) > 0) {
+        oldMain.stock = Math.max(0, Number(((Number(oldMain.stock) || 0) - (Number(b.mainQty) || 0)).toFixed(4)));
+      }
+      const oldBy = findProducedInventoryItem(invTarget, b.bySku, b.byName);
+      if (oldBy && (Number(b.byQty) || 0) > 0) {
+        oldBy.stock = Math.max(0, Number(((Number(oldBy.stock) || 0) - (Number(b.byQty) || 0)).toFixed(4)));
+      }
+      getExtraByproductsFromBatch(b).forEach(eb => {
+        const oldEb = findProducedInventoryItem(invTarget, eb.sku, eb.name);
+        if (oldEb && (Number(eb.qty) || 0) > 0) {
+          oldEb.stock = Math.max(0, Number(((Number(oldEb.stock) || 0) - (Number(eb.qty) || 0)).toFixed(4)));
+        }
+      });
+      // Remove linked journal entries
+      if (Array.isArray(appState.journalEntries)) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== b.journalId && j.id !== b.extraJournalId);
+      }
+      appState.productionBatches = list.filter(x => x && x.id !== batchId);
+      if (appState._editingProductionBatchId === batchId) appState._editingProductionBatchId = null;
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('delete-production-batch');
+      showToast(`Diiwaanka "${b.title}" waa la tirtiray, bakhaarkana dib ayaa loo saxay!`, 'success');
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
+    }
+
+    function renderEmployeeTrainingSection(canEditItem) {
+      const emps = getEmployeesForTraining();
+      const records = Array.isArray(appState.employeeTrainings) ? appState.employeeTrainings : [];
+      const editing = getActiveEditingTraining();
+      const isEditing = !!editing;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const totalSpend = records.reduce((s, r) => s + (Number(r.totalCost) || 0), 0);
+      const totalCompany = records.reduce((s, r) => s + (Number(r.companyShare) || 0), 0);
+      const totalEmployee = records.reduce((s, r) => s + (Number(r.employeeShare) || 0), 0);
+
+      const v = (k, def = '') => isEditing ? escapeProdAttr(editing[k] ?? def) : def;
+      const selectedEmpIdx = isEditing ? emps.findIndex(e => (e.name || '').trim().toLowerCase() === (editing.empName || '').trim().toLowerCase()) : -1;
+
+      if (isEditing) {
+        setTimeout(() => recalcTrainingCostShares('init'), 0);
+      } else {
+        setTimeout(() => recalcTrainingCostShares('mode'), 0);
+      }
+
+      const fundingBadge = (r) => {
+        if (r.fundingMode === 'company' || (r.companyShare > 0 && r.employeeShare === 0)) {
+          return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Shirkadda</span>';
+        }
+        if (r.fundingMode === 'employee' || (r.companyShare === 0 && r.employeeShare > 0)) {
+          return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">Shaqaalaha</span>';
+        }
+        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">Qaybsi (Labadaba)</span>';
+      };
+
+      const statusBadge = (st) => {
+        if (st === 'La dhammeeyay') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (st === 'Qorsheysan') return 'bg-amber-50 text-amber-700 border-amber-200';
+        return 'bg-sky-50 text-sky-700 border-sky-200';
+      };
+
+      return `
+        <div class="space-y-5">
+          <!-- KPI Summary -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Shaqaalaha La Tababaray</div>
+              <div class="font-display font-extrabold text-2xl text-slate-900 mt-1">${records.length}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-sky-200 shadow-sm">
+              <div class="text-[11px] font-bold text-sky-700 uppercase">Wadarta Kharashka</div>
+              <div class="font-display font-extrabold text-2xl text-sky-700 mt-1">${formatMoney(totalSpend)}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-indigo-200 shadow-sm">
+              <div class="text-[11px] font-bold text-indigo-700 uppercase">Qaybta Shirkadda</div>
+              <div class="font-display font-extrabold text-2xl text-indigo-700 mt-1">${formatMoney(totalCompany)}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm">
+              <div class="text-[11px] font-bold text-amber-700 uppercase">Qaybta Shaqaalaha</div>
+              <div class="font-display font-extrabold text-2xl text-amber-700 mt-1">${formatMoney(totalEmployee)}</div>
+            </div>
+          </div>
+
+          <!-- Registration / Edit Form -->
+          <form id="tr-form" onsubmit="saveEmployeeTraining(event)" class="bg-white p-5 sm:p-6 rounded-2xl border-2 ${isEditing ? 'border-indigo-400 ring-4 ring-indigo-50' : 'border-slate-200'} shadow-sm space-y-4 no-print">
+            ${isEditing ? `
+              <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-2 text-xs font-bold text-indigo-900">
+                <span><i class="fa-solid fa-pen-to-square mr-1.5 text-indigo-600"></i>Waxaad saxaysaa tababarka: <strong>${v('empName')}</strong> — ${v('programName')}</span>
+                <button type="button" onclick="cancelEditTraining()" class="px-3 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-rose-50 hover:text-rose-700">Ka Noqo</button>
+              </div>
+            ` : ''}
+
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="font-display font-extrabold text-base text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-user-graduate text-sky-600"></i>
+                  <span>${isEditing ? 'Cusbooneysii Waxbarashada / Tababarka Shaqaalaha' : 'Diiwaan Geli Waxbarasho ama Tababar Shaqaale'}</span>
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">Ka dooro shaqaalaha liiska HR-ka si magaciisa, xilkiisa, iyo xafiiskiisu si toos ah u soo buuxsamaan.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">Auto-Journal (Dr 5150 / Cr 1010-2010)</span>
+            </div>
+
+            <!-- 1. Employee Selection -->
+            <div class="p-4 rounded-xl border border-sky-200 bg-sky-50/40 space-y-3">
+              <div class="text-xs font-extrabold text-sky-900 uppercase tracking-wide">1. Xogta Shaqaalaha</div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1"><i class="fa-solid fa-users mr-1 text-sky-600"></i>Ka dooro Shaqaalaha (${emps.length} shaqaale)</label>
+                <select id="tr-emp-select" onchange="onTrainingEmployeeSelect(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-200 bg-white text-xs sm:text-sm font-semibold text-slate-900">
+                  <option value="">-- Dooro shaqaale ama geli gacanta (Manual) --</option>
+                  ${emps.map((emp, idx) => `<option value="${idx}" ${idx === selectedEmpIdx ? 'selected' : ''}>${escapeProdAttr(emp.name)} — ${escapeProdAttr(emp.role || emp.title || 'Shaqaale')} (${escapeProdAttr(emp.dept || emp.department || 'Xafiis')})</option>`).join('')}
+                </select>
+              </div>
+              <div class="grid sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Magaca Shaqaalaha *</label>
+                  <input type="text" id="tr-emp-name" required value="${v('empName')}" placeholder="Magaca buuxa..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Title-ka Shaqada (Xilka)</label>
+                  <input type="text" id="tr-emp-role" value="${v('jobTitle')}" placeholder="Tusaale: Madaxa Xisaabaadka" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Xafiiska / Qaybta</label>
+                  <input type="text" id="tr-emp-dept" value="${v('department')}" placeholder="Tusaale: Xisaabaad / HR" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Education / Training Details -->
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3">
+              <div class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">2. Faahfaahinta Waxbarashada & Shahaadada</div>
+              <div class="grid sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Nooca Waxbarashada *</label>
+                  <select id="tr-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold">
+                    ${['Waxbarasho Rasmi ah', 'Tababar / Workshop', 'Siminaar', 'Koorso Online ah'].map(t => `<option value="${t}" ${v('trainingType', 'Tababar / Workshop') === t ? 'selected' : ''}>${t}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Nooca Shahaadada *</label>
+                  <select id="tr-cert-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold">
+                    ${['Diploma', 'Certificate', 'Bachelor', 'Master', 'PhD', 'Tababar / Workshop', 'Siminaar'].map(c => `<option value="${c}" ${v('certType', 'Certificate') === c ? 'selected' : ''}>${c}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Xaaladda</label>
+                  <select id="tr-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold">
+                    ${['Socda', 'La dhammeeyay', 'Qorsheysan'].map(st => `<option value="${st}" ${v('status', 'Socda') === st ? 'selected' : ''}>${st}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Magaca Waxbarashada / Tababarka *</label>
+                  <input type="text" id="tr-program" required value="${v('programName')}" placeholder="Tusaale: MBA, Accounting Workshop..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Machadka / Goobta Lagu Qabtay</label>
+                  <input type="text" id="tr-provider" value="${v('provider')}" placeholder="Tusaale: Jaamacadda SIMAD, Xarunta Tababarka..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                </div>
+              </div>
+              <div class="grid sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-1">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Taariikhda Bilowga</label>
+                  <input type="date" id="tr-start-date" value="${v('startDate', todayStr)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                </div>
+                <div class="sm:col-span-1">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Taariikhda Dhammaadka</label>
+                  <input type="date" id="tr-end-date" value="${v('endDate', '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                </div>
+                <div class="sm:col-span-1">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Maadada / Mowduuca Diirada Lagu Saaray</label>
+                  <input type="text" id="tr-topic" value="${v('topic')}" placeholder="Tusaale: Maamulka Maaliyadda, Hoggaaminta..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Costs & Funding Split -->
+            <div class="p-4 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-3">
+              <div class="text-xs font-extrabold text-indigo-900 uppercase tracking-wide">3. Kharashka & Cidda Bixinaysa</div>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Wadarta Kharashka ($) *</label>
+                  <input type="number" id="tr-total-cost" step="any" min="0" required value="${v('totalCost', '0')}" oninput="recalcTrainingCostShares('total')" class="w-full px-3 py-2 rounded-xl border border-indigo-300 bg-white text-xs sm:text-sm font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Habka Bixinta</label>
+                  <select id="tr-funding-mode" onchange="recalcTrainingCostShares('mode')" class="w-full px-3 py-2 rounded-xl border border-indigo-300 bg-white text-xs sm:text-sm font-semibold">
+                    <option value="company" ${v('fundingMode', 'company') === 'company' ? 'selected' : ''}>Shirkadda oo dhan</option>
+                    <option value="split" ${v('fundingMode', 'company') === 'split' ? 'selected' : ''}>Qaybsi (Shirkad + Shaqaale)</option>
+                    <option value="employee" ${v('fundingMode', 'company') === 'employee' ? 'selected' : ''}>Shaqaalaha oo dhan</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-indigo-800 mb-1">Qaybta Shirkadda ($)</label>
+                  <input type="number" id="tr-company-share" step="any" min="0" value="${v('companyShare', '0')}" oninput="recalcTrainingCostShares('company')" class="w-full px-3 py-2 rounded-xl border border-indigo-300 bg-white text-xs sm:text-sm font-bold text-indigo-800" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-amber-800 mb-1">Qaybta Shaqaalaha ($)</label>
+                  <input type="number" id="tr-employee-share" step="any" min="0" value="${v('employeeShare', '0')}" oninput="recalcTrainingCostShares('employee')" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm font-bold text-amber-800" />
+                </div>
+                <div id="tr-channel-wrap">
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Lacagta Shirkadda</label>
+                  <select id="tr-channel" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold">
+                    <option value="cash" ${v('paymentChannel', 'cash') === 'cash' ? 'selected' : ''}>Cash / Bank (1010)</option>
+                    <option value="credit" ${v('paymentChannel', 'cash') === 'credit' ? 'selected' : ''}>Deyn / AP (2010)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="tr-journal-preview" class="text-xs font-semibold text-slate-700 bg-white/80 rounded-lg px-3 py-2 border border-indigo-100"></div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" ${(!isEditing && !canEditItem) ? 'disabled' : ''} class="px-6 py-2.5 rounded-xl ${(isEditing || canEditItem) ? (isEditing ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-sky-600 hover:bg-sky-700') + ' text-white shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} font-bold text-sm">
+                ${isEditing ? '<i class="fa-solid fa-floppy-disk mr-1.5"></i>Cusbooneysii Tababarka' : (canEditItem ? '+ Keydi Tababarka' : '<i class="fa-solid fa-lock mr-1"></i>Edit Locked')}
+              </button>
+            </div>
+          </form>
+
+          <!-- Records Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="font-display font-bold text-sm text-slate-900">Diiwaanka Waxbarashada & Tababarada Shaqaalaha</h3>
+              <span class="text-xs font-semibold text-slate-500">${records.length} diiwaan</span>
+            </div>
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">Shaqaalaha</th>
+                  <th class="px-4 py-3">Waxbarashada & Shahaadada</th>
+                  <th class="px-4 py-3">Mowduuca</th>
+                  <th class="px-4 py-3 text-right">Wadarta ($)</th>
+                  <th class="px-4 py-3 text-right">Shirkad / Shaqaale</th>
+                  <th class="px-4 py-3">Xaaladda</th>
+                  <th class="px-4 py-3">Journal</th>
+                  <th class="px-4 py-3 text-right no-print">Edit (Admin)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${records.length > 0 ? records.map(r => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3">
+                      <div class="font-bold text-slate-900">${escapeProdAttr(r.empName)}</div>
+                      <div class="text-[11px] text-slate-500">${escapeProdAttr(r.jobTitle || '—')} • ${escapeProdAttr(r.department || '—')}</div>
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="font-bold text-slate-800">${escapeProdAttr(r.programName)}</div>
+                      <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">${escapeProdAttr(r.certType)}</span>
+                        <span class="text-[11px] text-slate-500">${escapeProdAttr(r.trainingType || '')}</span>
+                      </div>
+                    </td>
+                    <td class="px-4 py-3 text-slate-700 text-xs">${escapeProdAttr(r.topic || '—')}${r.provider ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeProdAttr(r.provider)}</div>` : ''}</td>
+                    <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">${formatMoney(r.totalCost)}</td>
+                    <td class="px-4 py-3 text-right">
+                      <div class="font-mono text-xs font-bold text-indigo-700">${formatMoney(r.companyShare)} <span class="text-slate-400 font-normal">/</span> <span class="text-amber-700">${formatMoney(r.employeeShare)}</span></div>
+                      <div class="mt-0.5">${fundingBadge(r)}</div>
+                    </td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge(r.status)}">${escapeProdAttr(r.status || 'Socda')}</span><div class="text-[10px] font-mono text-slate-400 mt-0.5">${escapeProdAttr(r.startDate || '')}</div></td>
+                    <td class="px-4 py-3 font-mono text-xs font-bold text-indigo-600">${r.journalId || '—'}</td>
+                    <td class="px-4 py-3 text-right no-print whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button type="button" onclick="openEditTraining('${r.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                          <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                          <span>Edit</span>
+                        </button>
+                        <button type="button" onclick="confirmDeleteEmployeeTraining('${r.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir">
+                          <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('') : `<tr><td colspan="8" class="px-5 py-8 text-center text-xs text-slate-400">Weli wax tababar shaqaale ah lama diiwaangelin.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // 13B. DETAILED PROJECTS MODULE (KU DAR MASHRUUC & BUDGET/PHASE TRACKER)
+    // -----------------------------------------------------------------------
+    const PROJECT_SUBTYPE_OPTIONS = {
+      'Dhisme': ['Bakhaaro', 'Wado', 'Dhisme Kanaal', 'Guri / Xafiis', 'Dayactir & Balaarin'],
+      'Beer': ['Geedqaad & Nadiifin', 'Falis & Beerid', 'Waraab & Kanaal', 'Goosasho & Keydin', 'Beer Cusub'],
+      'Warshad': ['Warshad Sisin / Saliid', 'Warshad Cunto / Daqiiq', 'Warshad Caanaha', 'Warshad Qalab / Dhisme', 'Nooc Kale'],
+      'Dhul': ['Goob Ganacsi', 'Dhul Beereed', 'Dhul Warshadeed', 'Deegaan', 'Cabir & Qorsheyn'],
+      'Kale': ['Mashruuc Guud', 'Adeeg & Teknoolojiyad']
+    };
+
+    function getActiveEditingProjectIndex() {
+      const idx = appState._editingProjectIndex;
+      if (idx === undefined || idx === null || idx < 0) return -1;
+      const item = (appState.coursesAndProjects || [])[idx];
+      if (!item || (item.category || '').toLowerCase() !== 'waxsoosaar') return -1;
+      return idx;
+    }
+
+    function onProjectTypeChange(typeVal, selectedSub = '') {
+      const subSel = document.getElementById('pj-subtype-select');
+      const subInput = document.getElementById('pj-subtype-custom');
+      if (!subSel) return;
+      const opts = PROJECT_SUBTYPE_OPTIONS[typeVal] || PROJECT_SUBTYPE_OPTIONS['Kale'];
+      subSel.innerHTML = opts.map(o => `<option value="${escapeProdAttr(o)}" ${o === selectedSub ? 'selected' : ''}>${escapeProdAttr(o)}</option>`).join('') +
+        `<option value="__custom__" ${selectedSub && !opts.includes(selectedSub) ? 'selected' : ''}>-- Qor nooc kale --</option>`;
+      if (subInput) {
+        if (selectedSub && !opts.includes(selectedSub)) {
+          subInput.value = selectedSub;
+          subInput.classList.remove('hidden');
+        } else {
+          subInput.classList.add('hidden');
+        }
+      }
+    }
+
+    function onProjectSubTypeSelectChange(val) {
+      const subInput = document.getElementById('pj-subtype-custom');
+      if (!subInput) return;
+      if (val === '__custom__') {
+        subInput.classList.remove('hidden');
+        subInput.focus();
+      } else {
+        subInput.classList.add('hidden');
+        subInput.value = '';
+      }
+    }
+
+    function renderProjectPhaseRowHtml(idxLabel, phase = {}) {
+      const nameVal = escapeProdAttr(phase.name || '');
+      const estVal = phase.estimatedCost !== undefined && phase.estimatedCost !== null && phase.estimatedCost !== '' ? String(phase.estimatedCost) : '';
+      const statusVal = phase.status || 'Qorsheysan';
+      return `
+        <div class="pj-phase-row grid sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl border border-slate-200 bg-white">
+          <div class="sm:col-span-5">
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5 pj-phase-label">${idxLabel}</label>
+            <input type="text" class="pj-phase-name w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm" value="${nameVal}" placeholder="Tusaale: Aasaaska / Geedqaadka / Dhismaha..." />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Saadaasha ($)</label>
+            <input type="number" step="any" min="0" class="pj-phase-est w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-mono" value="${estVal}" oninput="recalcProjectBudgetFromPhases()" placeholder="0.00" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Xaaladda</label>
+            <select class="pj-phase-status w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold">
+              ${['Qorsheysan', 'Socda', 'La dhammeeyay'].map(st => `<option value="${st}" ${statusVal === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </div>
+          <div class="sm:col-span-1 flex justify-end sm:pt-4">
+            <button type="button" onclick="removeProjectPhaseRow(this)" class="p-2 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700" title="Ka saar marxaladdan">
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renumberProjectPhaseRows() {
+      const container = document.getElementById('pj-phases-container');
+      if (!container) return;
+      container.querySelectorAll('.pj-phase-row').forEach((row, i) => {
+        const lbl = row.querySelector('.pj-phase-label');
+        if (lbl) lbl.textContent = `Marxaladda ${i + 1}-aad`;
+      });
+    }
+
+    function addProjectPhaseRow() {
+      const container = document.getElementById('pj-phases-container');
+      if (!container) return;
+      const count = container.querySelectorAll('.pj-phase-row').length;
+      const wrap = document.createElement('div');
+      wrap.innerHTML = renderProjectPhaseRowHtml(`Marxaladda ${count + 1}-aad`, { name: '', estimatedCost: '', status: 'Qorsheysan' });
+      const row = wrap.firstElementChild;
+      if (row) container.appendChild(row);
+      recalcProjectBudgetFromPhases();
+    }
+
+    function removeProjectPhaseRow(btn) {
+      const row = btn.closest('.pj-phase-row');
+      if (row) row.remove();
+      renumberProjectPhaseRows();
+      recalcProjectBudgetFromPhases();
+    }
+
+    function recalcProjectBudgetFromPhases() {
+      const container = document.getElementById('pj-phases-container');
+      const budgetEl = document.getElementById('pj-budget');
+      const previewEl = document.getElementById('pj-budget-preview');
+      if (!container) return;
+      let sum = 0;
+      let count = 0;
+      container.querySelectorAll('.pj-phase-row').forEach(row => {
+        const est = Number(row.querySelector('.pj-phase-est')?.value) || 0;
+        if (est > 0) { sum += est; count += 1; }
+      });
+      if (previewEl) {
+        previewEl.textContent = `Wadarta saadaasha marxaladaha: ${formatMoney(sum)} (${count} marxalad oo qiime leh)`;
+      }
+      if (budgetEl && sum > 0) {
+        budgetEl.value = sum.toFixed(2);
+      }
+    }
+
+    function cancelEditDetailedProject() {
+      appState._editingProjectIndex = -1;
+      appState.activeProdSubTab = 'list';
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
+    }
+
+    function openEditDetailedProject(origIndex) {
+      if (!enforceAdminOnlyEdit('wax ka beddelo mashruuca')) return;
+      appState._editingProjectIndex = origIndex;
+      appState.activeProdSubTab = 'add';
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
+    }
+
+    function saveDetailedProject(e) {
+      e.preventDefault();
+      const editIdx = getActiveEditingProjectIndex();
+      if (editIdx >= 0) {
+        if (!enforceAdminOnlyEdit('keydiso isbeddelka mashruuca')) return;
+      } else {
+        if (!enforceEditPermission('diwaangeliso mashruuc cusub')) return;
+      }
+
+      const title = (document.getElementById('pj-title')?.value || '').trim();
+      const projectType = document.getElementById('pj-type')?.value || 'Dhisme';
+      const subSelVal = document.getElementById('pj-subtype-select')?.value || '';
+      const subCustomVal = (document.getElementById('pj-subtype-custom')?.value || '').trim();
+      const subType = subSelVal === '__custom__' ? (subCustomVal || 'Nooc Kale') : subSelVal;
+      const location = (document.getElementById('pj-location')?.value || '').trim();
+      const startDate = document.getElementById('pj-start-date')?.value || new Date().toISOString().slice(0, 10);
+      const endDate = document.getElementById('pj-end-date')?.value || '';
+      const status = document.getElementById('pj-status')?.value || 'Qorsheysan';
+      const notes = (document.getElementById('pj-notes')?.value || '').trim();
+
+      const phases = [];
+      document.querySelectorAll('#pj-phases-container .pj-phase-row').forEach((row, i) => {
+        const name = (row.querySelector('.pj-phase-name')?.value || '').trim();
+        const estimatedCost = Math.max(0, Number(row.querySelector('.pj-phase-est')?.value) || 0);
+        const pStatus = row.querySelector('.pj-phase-status')?.value || 'Qorsheysan';
+        if (name || estimatedCost > 0) {
+          phases.push({
+            id: `PH-${i + 1}`,
+            name: name || `Marxaladda ${i + 1}-aad`,
+            estimatedCost,
+            status: pStatus
+          });
+        }
+      });
+
+      const phasesSum = phases.reduce((s, p) => s + (Number(p.estimatedCost) || 0), 0);
+      const budgetInputVal = Number(document.getElementById('pj-budget')?.value) || 0;
+      const estimatedBudget = budgetInputVal > 0 ? budgetInputVal : phasesSum;
+
+      if (!title) return;
+      if (!Array.isArray(appState.coursesAndProjects)) appState.coursesAndProjects = [];
+
+      const completedPhases = phases.filter(p => p.status === 'La dhammeeyay').length;
+      const autoProgress = status === 'La dhammeeyay'
+        ? 100
+        : (phases.length > 0 ? Math.round((completedPhases / phases.length) * 100) : (status === 'Qorsheysan' ? 0 : 25));
+
+      if (editIdx >= 0) {
+        const existing = appState.coursesAndProjects[editIdx];
+        Object.assign(existing, {
+          title,
+          category: 'Waxsoosaar',
+          isDetailedProject: true,
+          projectType,
+          subType,
+          location,
+          startDate,
+          endDate,
+          status,
+          estimatedBudget,
+          phases,
+          notes,
+          progress: autoProgress
+        });
+        appState._editingProjectIndex = -1;
+        showToast(`Mashruuca "${title}" waa la cusbooneysiiyay!`, 'success');
+      } else {
+        appState.coursesAndProjects.unshift({
+          id: `PRJ-${Date.now()}`,
+          title,
+          category: 'Waxsoosaar',
+          isDetailedProject: true,
+          projectType,
+          subType,
+          location,
+          startDate,
+          endDate,
+          status,
+          estimatedBudget,
+          phases,
+          actualExpenses: [],
+          notes,
+          progress: autoProgress
+        });
+        showToast(`Mashruuca "${title}" (${projectType} — ${subType}) waa la diiwaangeliyay!`, 'success');
+      }
+
+      appState.activeProdSubTab = 'list';
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('save-detailed-project');
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
+    }
+
+    function computeProjectFinancials(item) {
+      const expenses = Array.isArray(item?.actualExpenses) ? item.actualExpenses : [];
+      const actualSpent = expenses.reduce((s, ex) => s + (Number(ex.amount) || 0), 0);
+      const phases = Array.isArray(item?.phases) ? item.phases : [];
+      const estimatedBudget = (Number(item?.estimatedBudget) || 0) > 0
+        ? Number(item.estimatedBudget)
+        : phases.reduce((s, p) => s + (Number(p.estimatedCost) || 0), 0);
+      const variance = estimatedBudget - actualSpent; // >0 = under budget (waxaa dhiman), <0 = over budget (saadaasha dhaafay)
+      const spentPct = estimatedBudget > 0 ? Math.min(150, Math.round((actualSpent / estimatedBudget) * 100)) : 0;
+      const byPhase = {};
+      expenses.forEach(ex => {
+        const key = ex.phaseName || 'Guud';
+        byPhase[key] = (byPhase[key] || 0) + (Number(ex.amount) || 0);
+      });
+      return { expenses, actualSpent, estimatedBudget, variance, spentPct, byPhase };
+    }
+
+    function openProjectExpenseModal(origIndex) {
+      if (!enforceEditPermission('diiwaan geliso kharash mashruuc')) return;
+      const item = (appState.coursesAndProjects || [])[origIndex];
+      if (!item) return;
+      const fin = computeProjectFinancials(item);
+      const phases = Array.isArray(item.phases) && item.phases.length > 0
+        ? item.phases
+        : [{ name: 'Marxaladda 1-aad' }, { name: 'Marxaladda 2-aad' }, { name: 'Marxaladda 3-aad' }];
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const modal = document.getElementById('pos-tx-modal');
+      const contentEl = document.getElementById('pos-tx-modal-content');
+      if (!modal || !contentEl) return;
+
+      contentEl.innerHTML = `
+        <div class="flex items-start justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 uppercase">Kharashka Dhabta ah (Actual Cost)</span>
+            <h3 class="font-display font-extrabold text-lg text-slate-900 mt-1">${escapeProdAttr(item.title)}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Saadaal: <strong>${formatMoney(fin.estimatedBudget)}</strong> • Baxay: <strong>${formatMoney(fin.actualSpent)}</strong> • ${fin.variance >= 0 ? `Dhiman: <strong class="text-emerald-700">${formatMoney(fin.variance)}</strong>` : `Dhaafay: <strong class="text-rose-600">${formatMoney(Math.abs(fin.variance))}</strong>`}</p>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <form onsubmit="addProjectExpense(event, ${origIndex})" class="space-y-3 mb-5">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Marxaladda / Qaybta *</label>
+              <select id="pje-phase" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                ${phases.map(p => `<option value="${escapeProdAttr(p.name)}">${escapeProdAttr(p.name)}</option>`).join('')}
+                <option value="Kharash Guud">Kharash Guud</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Taariikhda *</label>
+              <input type="date" id="pje-date" required value="${todayStr}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Faahfaahinta Kharashka *</label>
+            <input type="text" id="pje-desc" required placeholder="Tusaale: Shamiito, shaqaale, geedqaad, qalab..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Lacagta Baxday ($) *</label>
+              <input type="number" id="pje-amount" step="any" min="0.01" required placeholder="0.00" class="w-full px-3 py-2 rounded-xl border border-rose-300 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Habka Lacag Bixinta</label>
+              <select id="pje-channel" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                <option value="cash">Cash / Bank (1010)</option>
+                <option value="credit">Deyn / AP (2010)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Xir</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow">+ Keydi Kharashka</button>
+          </div>
+        </form>
+
+        ${fin.expenses.length > 0 ? `
+          <div class="border-t border-slate-100 pt-3">
+            <div class="text-xs font-extrabold text-slate-700 uppercase mb-2">Diiwaanka Kharashyadii Hore (${fin.expenses.length})</div>
+            <div class="max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+              ${fin.expenses.map((ex, ei) => `
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs bg-white">
+                  <div>
+                    <div class="font-bold text-slate-800">${escapeProdAttr(ex.desc)} <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">${escapeProdAttr(ex.phaseName)}</span></div>
+                    <div class="text-[10px] text-slate-400 font-mono">${escapeProdAttr(ex.date)}${ex.journalId ? ` • ${escapeProdAttr(ex.journalId)}` : ''}</div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="font-mono font-bold text-rose-700">${formatMoney(ex.amount)}</span>
+                    ${isCurrentUserSuperOrAdmin() ? `<button type="button" onclick="deleteProjectExpense(${origIndex}, ${ei})" class="text-slate-400 hover:text-rose-600" title="Tirtir"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function addProjectExpense(e, origIndex) {
+      e.preventDefault();
+      if (!enforceEditPermission('keydiso kharashka mashruuca')) return;
+      const item = (appState.coursesAndProjects || [])[origIndex];
+      if (!item) return;
+      const phaseName = document.getElementById('pje-phase')?.value || 'Kharash Guud';
+      const date = document.getElementById('pje-date')?.value || new Date().toISOString().slice(0, 10);
+      const desc = (document.getElementById('pje-desc')?.value || '').trim();
+      const amount = Number(document.getElementById('pje-amount')?.value) || 0;
+      const paymentChannel = document.getElementById('pje-channel')?.value || 'cash';
+      if (!desc || amount <= 0) return;
+
+      if (!Array.isArray(item.actualExpenses)) item.actualExpenses = [];
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+
+      const journalId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+      appState.journalEntries.unshift({
+        id: journalId,
+        date,
+        desc: `Kharash Mashruuc: ${item.title} [${phaseName}] — ${desc}`,
+        debitCode: '1510',
+        creditCode: paymentChannel === 'credit' ? '2010' : '1010',
+        amount,
+        source: 'Waxsoosaar & Mashaariic'
+      });
+
+      item.actualExpenses.unshift({
+        id: `PJE-${Date.now()}`,
+        date,
+        phaseName,
+        desc,
+        amount,
+        paymentChannel,
+        journalId
+      });
+
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('add-project-expense');
+      showToast(`Kharashka ${formatMoney(amount)} (${phaseName}) waa lagu daray mashruuca "${item.title}" • ${journalId}!`, 'success');
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
+      openProjectExpenseModal(origIndex);
+    }
+
+    function deleteProjectExpense(origIndex, expIndex) {
+      if (!enforceAdminOnlyEdit('tirtirto kharash mashruuc')) return;
+      const item = (appState.coursesAndProjects || [])[origIndex];
+      if (!item || !Array.isArray(item.actualExpenses)) return;
+      const ex = item.actualExpenses[expIndex];
+      if (!ex) return;
+      if (ex.journalId && Array.isArray(appState.journalEntries)) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== ex.journalId);
+      }
+      item.actualExpenses.splice(expIndex, 1);
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('delete-project-expense');
+      showToast('Kharashkii waa la tirtiray.', 'success');
+      renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
+      openProjectExpenseModal(origIndex);
+    }
+
+    function renderDetailedProjectForm(canEditItem) {
+      const editIdx = getActiveEditingProjectIndex();
+      const editing = editIdx >= 0 ? appState.coursesAndProjects[editIdx] : null;
+      const isEditing = !!editing;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const pType = editing?.projectType || 'Dhisme';
+      const pSubType = editing?.subType || '';
+      const phases = (isEditing && Array.isArray(editing.phases) && editing.phases.length > 0)
+        ? editing.phases
+        : [
+            { name: 'Marxaladda 1-aad (Diyaarin & Aasaas)', estimatedCost: '', status: 'Qorsheysan' },
+            { name: 'Marxaladda 2-aad (Fulinta & Dhismaha)', estimatedCost: '', status: 'Qorsheysan' },
+            { name: 'Marxaladda 3-aad (Dhammaystir & Hubin)', estimatedCost: '', status: 'Qorsheysan' }
+          ];
+
+      setTimeout(() => {
+        onProjectTypeChange(pType, pSubType);
+        recalcProjectBudgetFromPhases();
+      }, 0);
+
+      return `
+        <form onsubmit="saveDetailedProject(event)" class="bg-white p-5 sm:p-6 rounded-2xl border-2 ${isEditing ? 'border-indigo-400 ring-4 ring-indigo-50' : 'border-slate-200'} shadow-sm space-y-5">
+          ${isEditing ? `
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between text-xs font-bold text-indigo-900">
+              <span><i class="fa-solid fa-pen-to-square mr-1.5 text-indigo-600"></i>Waxaad saxaysaa mashruuca: <strong>${escapeProdAttr(editing.title)}</strong></span>
+              <button type="button" onclick="cancelEditDetailedProject()" class="px-3 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-rose-50 hover:text-rose-700">Ka Noqo</button>
+            </div>
+          ` : ''}
+
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="font-display font-extrabold text-base sm:text-lg text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-diagram-project text-rose-600"></i>
+                <span>${isEditing ? 'Cusbooneysii Mashruuca' : 'Ku Dar Mashruuc Cusub (Xog Dhammaystiran)'}</span>
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">Dooro nooca (Beer, Warshad, Dhul, Dhisme), waqtiga, marxaladaha, iyo saadaasha kharashka si aad ula socoto kharashka dhabta ah.</p>
+            </div>
+          </div>
+
+          <!-- 1. Basic Info -->
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3">
+            <div class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">1. Aqoonsiga & Nooca Mashruuca</div>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div class="lg:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Magaca Mashruuca *</label>
+                <input type="text" id="pj-title" required value="${escapeProdAttr(editing?.title || '')}" placeholder="Tusaale: Dhismaha Bakhaarka Weyn — Muqdisho" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Goobta (Location)</label>
+                <input type="text" id="pj-location" value="${escapeProdAttr(editing?.location || '')}" placeholder="Tusaale: Afgooye / Muqdisho" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm" />
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nooca Mashruuca *</label>
+                <select id="pj-type" onchange="onProjectTypeChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                  ${Object.keys(PROJECT_SUBTYPE_OPTIONS).map(t => `<option value="${t}" ${pType === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Qaybta / Faahfaahinta Nooca *</label>
+                <select id="pj-subtype-select" onchange="onProjectSubTypeSelectChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold"></select>
+                <input type="text" id="pj-subtype-custom" placeholder="Qor nooca gaarka ah..." class="hidden mt-2 w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Xaaladda Mashruuca</label>
+                <select id="pj-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                  ${['Qorsheysan', 'Socda', 'La dhammeeyay', 'Hakad ku jira'].map(st => `<option value="${st}" ${(editing?.status || 'Qorsheysan') === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Taariikhda Bilowga</label>
+                <input type="date" id="pj-start-date" value="${escapeProdAttr(editing?.startDate || todayStr)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Taariikhda Dhammaadka (La filayo)</label>
+                <input type="date" id="pj-end-date" value="${escapeProdAttr(editing?.endDate || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-indigo-800 mb-1">Saadaasha Guud ee Kharashka ($) *</label>
+                <input type="number" id="pj-budget" step="any" min="0" required value="${editing?.estimatedBudget ?? ''}" placeholder="0.00" class="w-full px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50/50 text-sm font-bold text-indigo-900 font-mono" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Phases -->
+          <div class="p-4 rounded-xl border border-rose-200 bg-rose-50/30 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-rose-900 uppercase tracking-wide">2. Marxaladaha Mashruuca (Phases)</div>
+                <div id="pj-budget-preview" class="text-[11px] font-semibold text-rose-700 mt-0.5"></div>
+              </div>
+              <button type="button" onclick="addProjectPhaseRow()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1 shadow-sm">
+                <i class="fa-solid fa-plus"></i>
+                <span>Ku dar Marxalad</span>
+              </button>
+            </div>
+            <div id="pj-phases-container" class="space-y-2.5">
+              ${phases.map((p, i) => renderProjectPhaseRowHtml(`Marxaladda ${i + 1}-aad`, p)).join('')}
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Faallo / Qorshaha Mashruuca (Optional)</label>
+            <textarea id="pj-notes" rows="2" placeholder="Faahfaahin dheeraad ah oo ku saabsan ujeeddada mashruuca..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">${escapeProdAttr(editing?.notes || '')}</textarea>
+          </div>
+
+          <div class="flex justify-end gap-2">
+            ${isEditing ? `<button type="button" onclick="cancelEditDetailedProject()" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Ka Noqo</button>` : ''}
+            <button type="submit" ${(!isEditing && !canEditItem) ? 'disabled' : ''} class="px-6 py-2.5 rounded-xl ${(isEditing || canEditItem) ? (isEditing ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-rose-600 hover:bg-rose-700') + ' text-white shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} font-bold text-sm">
+              ${isEditing ? '<i class="fa-solid fa-floppy-disk mr-1.5"></i>Cusbooneysii Mashruuca' : (canEditItem ? '+ Keydi Mashruuca' : '<i class="fa-solid fa-lock mr-1"></i>Edit Locked')}
+            </button>
+          </div>
+        </form>
+      `;
+    }
+
+    function renderDetailedProjectsList(indexedItems, canEditItem) {
+      if (!indexedItems.length) {
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">Weli mashruuc laguma darin. Guji <strong>Ku Dar Mashruuc</strong> si aad u bilowdo.</div>`;
+      }
+      return `
+        <div class="grid md:grid-cols-2 gap-4">
+          ${indexedItems.map(({ item, origIndex }) => {
+            if (!item.isDetailedProject) {
+              return `
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700">${escapeProdAttr(item.category)}</span>
+                    <span class="text-xs font-extrabold text-indigo-600">${item.progress}%</span>
+                  </div>
+                  <h3 class="font-bold text-sm text-slate-900">${escapeProdAttr(item.title)}</h3>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-rose-600 rounded-full" style="width: ${item.progress}%"></div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 pt-1 no-print">
+                    <button type="button" onclick="advanceProgress(${origIndex}, 'production')" ${!canEditItem ? 'disabled' : ''} class="text-xs font-bold ${canEditItem ? 'text-emerald-600 hover:underline' : 'text-slate-400 cursor-not-allowed'}">
+                      ${canEditItem ? '+ Horumari +20%' : 'Edit Locked 🔒'}
+                    </button>
+                    <div class="inline-flex items-center gap-1.5">
+                      <button type="button" onclick="openEditDetailedProject(${origIndex})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                        <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                        <span>Edit</span>
+                      </button>
+                      <button type="button" onclick="confirmDeleteCourseOrProject(${origIndex}, 'production')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1" title="Tirtir">
+                        <i class="fa-solid fa-trash-can"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }
+
+            const fin = computeProjectFinancials(item);
+            const phases = Array.isArray(item.phases) ? item.phases : [];
+            const varBadgeCls = fin.variance > 0
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : (fin.variance === 0 ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-rose-50 text-rose-700 border-rose-200');
+            const varLabel = fin.variance > 0
+              ? `Dhiman: ${formatMoney(fin.variance)}`
+              : (fin.variance === 0 ? 'Saadaasha Sax' : `Dhaafay: +${formatMoney(Math.abs(fin.variance))}`);
+            const barPct = Math.min(100, fin.spentPct);
+            const barColor = fin.variance < 0 ? 'bg-rose-600' : 'bg-emerald-600';
+
+            return `
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">${escapeProdAttr(item.projectType || 'Mashruuc')}</span>
+                      ${item.subType ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${escapeProdAttr(item.subType)}</span>` : ''}
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">${escapeProdAttr(item.status || 'Socda')}</span>
+                    </div>
+                    <h3 class="font-display font-extrabold text-base text-slate-900">${escapeProdAttr(item.title)}</h3>
+                    <div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                      ${item.location ? `<span><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${escapeProdAttr(item.location)}</span>` : ''}
+                      <span class="font-mono"><i class="fa-regular fa-calendar mr-1 text-slate-400"></i>${escapeProdAttr(item.startDate || '—')} → ${escapeProdAttr(item.endDate || '—')}</span>
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border shrink-0 ${varBadgeCls}">${varLabel}</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                  <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-400">Saadaasha</div>
+                    <div class="font-mono font-extrabold text-xs sm:text-sm text-slate-900">${formatMoney(fin.estimatedBudget)}</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-400">Dhabta (Baxay)</div>
+                    <div class="font-mono font-extrabold text-xs sm:text-sm ${fin.variance < 0 ? 'text-rose-600' : 'text-indigo-700'}">${formatMoney(fin.actualSpent)}</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-400">Isticmaalka</div>
+                    <div class="font-mono font-extrabold text-xs sm:text-sm text-slate-900">${fin.spentPct}%</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full ${barColor} rounded-full transition-all" style="width: ${barPct}%"></div>
+                  </div>
+                </div>
+
+                ${phases.length > 0 ? `
+                  <div class="space-y-1.5">
+                    <div class="text-[10px] font-extrabold uppercase text-slate-400">Marxaladaha (${phases.length})</div>
+                    <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
+                      ${phases.map(p => {
+                        const pActual = fin.byPhase[p.name] || 0;
+                        return `
+                          <div class="px-3 py-1.5 flex items-center justify-between gap-2 text-xs bg-slate-50/50">
+                            <span class="font-semibold text-slate-700 truncate">${escapeProdAttr(p.name)}</span>
+                            <span class="font-mono text-[11px] shrink-0 text-slate-600">${formatMoney(pActual)} / <strong>${formatMoney(p.estimatedCost)}</strong></span>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 no-print">
+                  <button type="button" onclick="openProjectExpenseModal(${origIndex})" ${!canEditItem ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg ${canEditItem ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-sm' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-plus-circle"></i>
+                    <span>Diiwaan Geli Kharash (${fin.expenses.length})</span>
+                  </button>
+                  <div class="inline-flex items-center gap-1.5">
+                    <button type="button" onclick="openEditDetailedProject(${origIndex})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                      <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                      <span>Edit</span>
+                    </button>
+                    <button type="button" onclick="confirmDeleteCourseOrProject(${origIndex}, 'production')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1" title="Tirtir">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
     function renderEducationProductionTab(container, tabId) {
       const isEdu = tabId === 'education';
       const label = isEdu ? 'Waxbarasho & Tababar' : 'Waxsoosaar & Mashaariic';
       const categoryFilter = isEdu ? 'Waxbarasho' : 'Waxsoosaar';
-      const sub = isEdu ? (appState.activeEduSubTab || 'list') : (appState.activeProdSubTab || 'factory');
+      const rawEduSub = appState.activeEduSubTab || 'training';
+      const sub = isEdu ? (rawEduSub === 'add' ? 'training' : rawEduSub) : (appState.activeProdSubTab || 'factory');
       const canEditItem = canCurrentUserEdit(tabId);
 
       const indexedItems = (appState.coursesAndProjects || [])
@@ -8462,8 +10075,14 @@
 
       let bodyHtml = renderEditLockBanner(tabId);
 
-      if (!isEdu && (sub === 'factory' || sub === 'farm')) {
+      if (isEdu && sub === 'training') {
+        bodyHtml += renderEmployeeTrainingSection(canEditItem);
+      } else if (!isEdu && (sub === 'factory' || sub === 'farm')) {
         bodyHtml += renderProductionBatchSection(sub, canEditItem);
+      } else if (!isEdu && sub === 'list') {
+        bodyHtml += renderDetailedProjectsList(indexedItems, canEditItem);
+      } else if (!isEdu && sub === 'add') {
+        bodyHtml += renderDetailedProjectForm(canEditItem);
       } else if (sub === 'list') {
         bodyHtml += `
           <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -8473,18 +10092,31 @@
                   <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isEdu ? 'bg-sky-50 text-sky-700' : 'bg-rose-50 text-rose-700'}">${item.category}</span>
                   <span class="text-xs font-extrabold text-indigo-600">${item.progress}%</span>
                 </div>
-                <h3 class="font-bold text-sm text-slate-900">${item.title}</h3>
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">${item.title}</h3>
+                  ${(item.empName || item.startDate || item.endDate) ? `
+                    <div class="text-[11px] text-slate-500 mt-0.5 space-y-0.5">
+                      ${item.empName ? `<div><i class="fa-solid fa-user text-[10px] mr-1 text-sky-500"></i>${escapeProdAttr(item.empName)}</div>` : ''}
+                      ${(item.startDate || item.endDate) ? `<div class="font-mono"><i class="fa-regular fa-calendar text-[10px] mr-1 text-slate-400"></i>${escapeProdAttr(item.startDate || '—')} → ${escapeProdAttr(item.endDate || '—')}</div>` : ''}
+                    </div>
+                  ` : ''}
+                </div>
                 <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                   <div class="h-full ${isEdu ? 'bg-sky-600' : 'bg-rose-600'} rounded-full" style="width: ${item.progress}%"></div>
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-1 no-print">
                   <button type="button" onclick="advanceProgress(${origIndex}, '${tabId}')" ${!canEditItem ? 'disabled' : ''} class="text-xs font-bold ${canEditItem ? 'text-emerald-600 hover:underline' : 'text-slate-400 cursor-not-allowed'}">
-                    ${canEditItem ? '+ Horumari +20%' : 'Edit Locked 🔒'}
+                    ${canEditItem ? ((item.startDate && item.endDate) ? '+ Cusbooneysii % (Taariikh)' : '+ Horumari +20%') : 'Edit Locked 🔒'}
                   </button>
-                  <button type="button" onclick="openEditCourseProjectModal(${origIndex}, '${tabId}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
-                    <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
-                    <span>Edit</span>
-                  </button>
+                  <div class="inline-flex items-center gap-1.5">
+                    <button type="button" onclick="openEditCourseProjectModal(${origIndex}, '${tabId}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                      <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                      <span>Edit</span>
+                    </button>
+                    <button type="button" onclick="confirmDeleteCourseOrProject(${origIndex}, '${tabId}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1" title="Tirtir">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
             `).join('') : `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">${isEdu ? 'Weli koorso laguma darin.' : 'Weli mashruuc laguma darin.'}</div>`}
@@ -8510,8 +10142,8 @@
         badgeText: 'Standalone Module',
         activeKey: sub,
         menuItems: isEdu ? [
-          { key: 'list', label: 'Koorsooyinka', icon: 'fa-book-open', badge: indexedItems.length, onClick: `setEduProdSubTab('${tabId}', 'list')` },
-          { key: 'add', label: 'Ku Dar Koorso', icon: 'fa-plus-circle', onClick: `setEduProdSubTab('${tabId}', 'add')` }
+          { key: 'training', label: 'Tababarka Shaqaalaha', icon: 'fa-user-graduate', badge: (appState.employeeTrainings || []).length, onClick: `setEduProdSubTab('${tabId}', 'training')` },
+          { key: 'list', label: 'Koorsooyinka', icon: 'fa-book-open', badge: indexedItems.length, onClick: `setEduProdSubTab('${tabId}', 'list')` }
         ] : [
           { key: 'factory', label: 'Warshad Waxsoosaar', icon: 'fa-industry', badge: getProductionBatchesByType('factory').length, onClick: `setEduProdSubTab('${tabId}', 'factory')` },
           { key: 'farm', label: 'Beeraha & Dalagga', icon: 'fa-wheat-awn', badge: getProductionBatchesByType('farm').length, onClick: `setEduProdSubTab('${tabId}', 'farm')` },
@@ -8544,7 +10176,18 @@
       if (!enforceEditPermission('cusbooneysiiyo horumarka')) return;
       const item = appState.coursesAndProjects[idx];
       if (!item) return;
-      item.progress = Math.min(100, item.progress + 20);
+      if (item.startDate && item.endDate) {
+        const calcPct = computeCourseProgressByDates(item.startDate, item.endDate, item.status || 'Socda', true);
+        item.progress = calcPct;
+        item.status = calcPct >= 100 ? 'La dhammeeyay' : (calcPct === 0 ? 'Qorsheysan' : 'Socda');
+        if (item.trainingId && Array.isArray(appState.employeeTrainings)) {
+          const linkedTr = appState.employeeTrainings.find(t => t && t.id === item.trainingId);
+          if (linkedTr) linkedTr.status = item.status;
+        }
+        showToast(`Horumarka "${item.title}" waxaa laga xisaabiyay taariikhda (${item.startDate} → ${item.endDate}): ${calcPct}%`, 'success');
+      } else {
+        item.progress = Math.min(100, (Number(item.progress) || 0) + 20);
+      }
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('advance-progress');
       renderEducationProductionTab(document.getElementById('ws-content-area'), tabId);
