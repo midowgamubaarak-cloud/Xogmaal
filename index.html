@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Chart.js for Statistics Dashboard -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Firebase Modular SDK v11.6.1 (Real-Time Database RTDB + Firestore Cloud Sync) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -2758,6 +2760,7 @@
       const container = document.getElementById('ws-content-area');
 
       if (tabId === 'overview') renderOverviewTab(container);
+      else if (tabId === 'statistics') renderStatisticsTab(container);
       else if (tabId === 'appstore') renderAppStoreTab(container);
       else if (tabId === 'access_roles') renderAccessRolesTab(container);
       else if (tabId === 'accounting') renderAccountingTab(container);
@@ -2783,6 +2786,575 @@
     }
 
     // -----------------------------------------------------------------------
+    // 6B. STATISTICS & BUSINESS ANALYTICS PAGE
+    // -----------------------------------------------------------------------
+    window._xogmaalStatCharts = [];
+    window._statsPeriodFilter = window._statsPeriodFilter || 'all';
+
+    function setStatisticsPeriod(period) {
+      window._statsPeriodFilter = period || 'all';
+      const container = document.getElementById('ws-content-area');
+      if (container) renderStatisticsTab(container);
+    }
+
+    function destroyStatisticsCharts() {
+      if (Array.isArray(window._xogmaalStatCharts)) {
+        window._xogmaalStatCharts.forEach(c => {
+          try { if (c && typeof c.destroy === 'function') c.destroy(); } catch (_) {}
+        });
+      }
+      window._xogmaalStatCharts = [];
+    }
+
+    function filterByStatsPeriod(dateStr, period) {
+      if (!period || period === 'all') return true;
+      if (!dateStr) return false;
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return true;
+      const now = new Date();
+      if (period === 'year') return d.getFullYear() === now.getFullYear();
+      const days = period === '30d' ? 30 : (period === '90d' ? 90 : 3650);
+      const diffMs = now.getTime() - d.getTime();
+      return diffMs >= -86400000 * 365 && diffMs <= days * 86400000;
+    }
+
+    function computeStatisticsData(period = 'all') {
+      const accountsByCode = {};
+      (appState.accounts || []).forEach(a => { accountsByCode[a.code] = a; });
+
+      const journals = (appState.journalEntries || []).filter(j => j && filterByStatsPeriod(j.date, period));
+      const posTxs = (appState.posTransactions || []).filter(t => t && filterByStatsPeriod(t.date, period));
+      const posOrders = (appState.purchaseOrders || []).filter(p => p && filterByStatsPeriod(p.date, period));
+      const batches = (appState.productionBatches || []).filter(b => b && filterByStatsPeriod(b.date, period));
+
+      const isCashCode = (code) => code === '1010' || code === '1020' || ((accountsByCode[code]?.name || '').toLowerCase().includes('cash') || (accountsByCode[code]?.name || '').toLowerCase().includes('bank'));
+
+      let totalSales = 0;
+      let totalCogs = 0;
+      let totalOpex = 0;
+      let totalPurchases = 0;
+      let cashIn = 0;
+      let cashOut = 0;
+
+      const monthlyMap = {};
+      const ensureMonth = (dateStr) => {
+        const key = (dateStr && /^\d{4}-\d{2}/.test(String(dateStr))) ? String(dateStr).slice(0, 7) : 'Guud';
+        if (!monthlyMap[key]) {
+          monthlyMap[key] = { key, sales: 0, purchases: 0, cogs: 0, opex: 0, cashIn: 0, cashOut: 0 };
+        }
+        return monthlyMap[key];
+      };
+
+      const opexBreakdown = {};
+
+      journals.forEach(je => {
+        const amt = Number(je.amount) || 0;
+        if (amt <= 0) return;
+        const m = ensureMonth(je.date);
+        const drAcc = accountsByCode[je.debitCode];
+        const crAcc = accountsByCode[je.creditCode];
+
+        if (crAcc && crAcc.category === 'Revenue') {
+          totalSales += amt;
+          m.sales += amt;
+        }
+        if (drAcc && drAcc.category === 'Revenue') {
+          totalSales -= amt;
+          m.sales -= amt;
+        }
+        if (drAcc && drAcc.subCategory === 'COGS') {
+          totalCogs += amt;
+          m.cogs += amt;
+        }
+        if (drAcc && drAcc.category === 'Expense' && drAcc.subCategory !== 'COGS') {
+          totalOpex += amt;
+          m.opex += amt;
+          const lbl = drAcc.name || drAcc.code;
+          opexBreakdown[lbl] = (opexBreakdown[lbl] || 0) + amt;
+        }
+        if (je.debitCode === '1030' && je.creditCode !== '1030') {
+          totalPurchases += amt;
+          m.purchases += amt;
+        }
+        if (isCashCode(je.debitCode) && !isCashCode(je.creditCode)) {
+          cashIn += amt;
+          m.cashIn += amt;
+        }
+        if (isCashCode(je.creditCode) && !isCashCode(je.debitCode)) {
+          cashOut += amt;
+          m.cashOut += amt;
+        }
+      });
+
+      // Fallback if purchase orders exist without inventory journal lines
+      if (totalPurchases === 0 && posOrders.length > 0) {
+        posOrders.forEach(po => {
+          const amt = Number(po.total) || 0;
+          totalPurchases += amt;
+          ensureMonth(po.date).purchases += amt;
+        });
+      }
+
+      const months = Object.values(monthlyMap).sort((a, b) => a.key.localeCompare(b.key)).map(m => {
+        const profit = m.sales - m.cogs - m.opex;
+        const netCash = m.cashIn - m.cashOut;
+        return { ...m, profit, netCash };
+      });
+
+      let cumCash = 0;
+      months.forEach(m => {
+        cumCash += m.netCash;
+        m.cumCash = cumCash;
+      });
+
+      const grossProfit = totalSales - totalCogs;
+      const netProfit = grossProfit - totalOpex;
+      const netCashFlow = cashIn - cashOut;
+      const grossMargin = totalSales > 0 ? (grossProfit / totalSales) * 100 : 0;
+      const netMargin = totalSales > 0 ? (netProfit / totalSales) * 100 : 0;
+
+      // Top products from POS sales or Inventory value
+      const productSalesMap = {};
+      posTxs.forEach(tx => {
+        (tx.items || []).forEach(line => {
+          const nm = line.name || line.sku || 'Alaab';
+          const amt = (Number(line.qty) || 0) * (Number(line.price) || 0);
+          productSalesMap[nm] = (productSalesMap[nm] || 0) + amt;
+        });
+      });
+      let topProducts = Object.entries(productSalesMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      let topProductsMode = 'sales';
+      if (topProducts.length === 0) {
+        topProductsMode = 'inventory';
+        topProducts = (appState.inventory || [])
+          .map(it => [it.name || it.sku, (Number(it.stock) || 0) * (Number(it.price) || Number(it.cost) || 0)])
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 6);
+      }
+
+      // Production summary
+      const prodStats = batches.map(b => {
+        const cost = (Number(b.inputCost) || 0) + (Number(b.extraCost) || 0);
+        const extraByVal = (typeof getExtraByproductsFromBatch === 'function' ? getExtraByproductsFromBatch(b) : []).reduce((s, eb) => s + (Number(eb.value) || 0), 0);
+        const expectedVal = (Number(b.mainValue) || 0) + (Number(b.byValue) || 0) + extraByVal;
+        return { label: (b.title || 'Batch').slice(0, 18), cost, expectedVal };
+      }).slice(0, 6);
+
+      // Inventory breakdown
+      const invCostValue = (appState.inventory || []).reduce((s, it) => s + (Number(it.stock) || 0) * (Number(it.cost) || 0), 0);
+      const invRetailValue = (appState.inventory || []).reduce((s, it) => s + (Number(it.stock) || 0) * (Number(it.price) || Number(it.cost) || 0), 0);
+      const lowStockCount = (appState.inventory || []).filter(it => (Number(it.stock) || 0) < 5).length;
+
+      const fs = computeFinancialStatements();
+      const getBal = (code) => {
+        const acc = (fs.trialBalanceRows || []).find(r => r.code === code);
+        return acc ? (Number(acc.netBalance) || 0) : 0;
+      };
+      const arBal = getBal('1200');
+      const apBal = getBal('2010');
+      const cashBal = getBal('1010') + getBal('1020');
+
+      // Growth calculation comparing last 2 periods
+      let salesGrowth = null;
+      let profitGrowth = null;
+      if (months.length >= 2) {
+        const prev = months[months.length - 2];
+        const curr = months[months.length - 1];
+        if (Math.abs(prev.sales) > 0) salesGrowth = ((curr.sales - prev.sales) / Math.abs(prev.sales)) * 100;
+        if (Math.abs(prev.profit) > 0) profitGrowth = ((curr.profit - prev.profit) / Math.abs(prev.profit)) * 100;
+      }
+
+      return {
+        totalSales, totalCogs, totalOpex, totalPurchases,
+        grossProfit, netProfit, grossMargin, netMargin,
+        cashIn, cashOut, netCashFlow,
+        invCostValue, invRetailValue, lowStockCount,
+        arBal, apBal, cashBal,
+        fs, months, opexBreakdown,
+        topProducts, topProductsMode,
+        prodStats,
+        salesGrowth, profitGrowth
+      };
+    }
+
+    function renderStatisticsTab(container) {
+      destroyStatisticsCharts();
+      const period = window._statsPeriodFilter || 'all';
+      const st = computeStatisticsData(period);
+      const hasAnyData = st.months.length > 0 || st.topProducts.length > 0 || st.fs.totalAssets > 0;
+
+      const periodBtns = [
+        { key: 'all', label: 'Dhammaan' },
+        { key: '30d', label: '30 Maalmood' },
+        { key: '90d', label: '90 Maalmood' },
+        { key: 'year', label: 'Sanadkan' }
+      ].map(p => `
+        <button type="button" onclick="setStatisticsPeriod('${p.key}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${period === p.key ? 'bg-indigo-600 text-white shadow' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+          ${p.label}
+        </button>
+      `).join('');
+
+      const healthBadge = st.netProfit > 0 && st.netCashFlow >= 0
+        ? { cls: 'bg-emerald-50 border-emerald-200 text-emerald-900', icon: 'fa-arrow-trend-up text-emerald-600', title: 'Horumar Wanaagsan (Growing)', desc: `Shirkaddu waxay samaynaysaa faa'iido saafi ah (${st.netMargin.toFixed(1)}%) iyo qulqul lacageed oo togan.` }
+        : st.netProfit >= 0
+          ? { cls: 'bg-amber-50 border-amber-200 text-amber-900', icon: 'fa-scale-balanced text-amber-600', title: 'Dhexdhexaad / Taxadar Cash Flow', desc: `Waxaa jira faa'iido (${formatMoney(st.netProfit)}), laakiin ka warqab lacagta caddaanka ah ee baxaysa (${formatMoney(st.cashOut)}).` }
+          : { cls: 'bg-rose-50 border-rose-200 text-rose-900', icon: 'fa-arrow-trend-down text-rose-600', title: 'Digniin Hoos u Dhac (Loss Alert)', desc: `Kharashyada (${formatMoney(st.totalCogs + st.totalOpex)}) way ka badan yihiin iibka (${formatMoney(st.totalSales)}). Dib u eeg qiimaha iyo kharashka.` };
+
+      container.innerHTML = `
+        <div class="space-y-5">
+          <!-- Header -->
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 no-print">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="flex items-start sm:items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center text-xl shadow-lg shrink-0">
+                  <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">Statistics & Falanqaynta Shirkadda</h1>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">Live Charts</span>
+                  </div>
+                  <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Aragti buuxda oo ku saabsan iibka, soo iibsiga, faa'iidada, cash flow-ga, iyo horumarka ${appState.user.org}.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 self-start lg:self-center">
+                <div class="flex flex-wrap items-center gap-1.5 mr-1">${periodBtns}</div>
+                <button type="button" onclick="printActiveModuleView()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow transition-all">
+                  <i class="fa-solid fa-print"></i>
+                  <span>Print / PDF</span>
+                </button>
+                <button type="button" onclick="switchWorkspaceTab('overview')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-all">
+                  <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                  <span>Dashboard</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="printable-statement" class="space-y-5">
+            <!-- Health & Growth Banner -->
+            <div class="p-4 sm:p-5 rounded-2xl border ${healthBadge.cls} flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm shrink-0">
+                  <i class="fa-solid ${healthBadge.icon} text-lg"></i>
+                </div>
+                <div>
+                  <div class="font-display font-extrabold text-sm sm:text-base">${healthBadge.title}</div>
+                  <p class="text-xs opacity-90 mt-0.5">${healthBadge.desc}</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-800">Gross Margin: ${st.grossMargin.toFixed(1)}%</span>
+                <span class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 ${st.netMargin >= 0 ? 'text-emerald-700' : 'text-rose-700'}">Net Margin: ${st.netMargin.toFixed(1)}%</span>
+                ${st.salesGrowth !== null ? `<span class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 ${st.salesGrowth >= 0 ? 'text-emerald-700' : 'text-rose-700'}">Iibka: ${st.salesGrowth >= 0 ? '+' : ''}${st.salesGrowth.toFixed(1)}%</span>` : ''}
+              </div>
+            </div>
+
+            <!-- 6 Executive KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+              <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase text-slate-400">Iibka (Total Sales)</span>
+                  <i class="fa-solid fa-bag-shopping text-emerald-500"></i>
+                </div>
+                <div class="mt-2 font-display font-extrabold text-xl sm:text-2xl text-emerald-600">${formatMoney(st.totalSales)}</div>
+                <div class="mt-1 text-[11px] text-slate-500">COGS: ${formatMoney(st.totalCogs)} • Gross: ${formatMoney(st.grossProfit)}</div>
+              </div>
+
+              <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase text-slate-400">Soo Iibsiga (Purchases)</span>
+                  <i class="fa-solid fa-cart-flatbed text-sky-500"></i>
+                </div>
+                <div class="mt-2 font-display font-extrabold text-xl sm:text-2xl text-sky-600">${formatMoney(st.totalPurchases)}</div>
+                <div class="mt-1 text-[11px] text-slate-500">OpEx: ${formatMoney(st.totalOpex)}</div>
+              </div>
+
+              <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase text-slate-400">Faa'iidada Saafiga (Profit)</span>
+                  <i class="fa-solid fa-sack-dollar ${st.netProfit >= 0 ? 'text-indigo-500' : 'text-rose-500'}"></i>
+                </div>
+                <div class="mt-2 font-display font-extrabold text-xl sm:text-2xl ${st.netProfit >= 0 ? 'text-indigo-600' : 'text-rose-600'}">${formatMoney(st.netProfit)}</div>
+                <div class="mt-1 text-[11px] text-slate-500">Net Margin: ${st.netMargin.toFixed(1)}%</div>
+              </div>
+
+              <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase text-slate-400">Cash Flow (Net Cash)</span>
+                  <i class="fa-solid fa-money-bill-transfer ${st.netCashFlow >= 0 ? 'text-teal-500' : 'text-rose-500'}"></i>
+                </div>
+                <div class="mt-2 font-display font-extrabold text-xl sm:text-2xl ${st.netCashFlow >= 0 ? 'text-teal-600' : 'text-rose-600'}">${st.netCashFlow >= 0 ? '+' : ''}${formatMoney(st.netCashFlow)}</div>
+                <div class="mt-1 text-[11px] text-slate-500">In: ${formatMoney(st.cashIn)} • Out: ${formatMoney(st.cashOut)}</div>
+              </div>
+
+              <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase text-slate-400">Qiimaha Bakhaarka</span>
+                  <i class="fa-solid fa-boxes-stacked text-amber-500"></i>
+                </div>
+                <div class="mt-2 font-display font-extrabold text-xl sm:text-2xl text-slate-900">${formatMoney(st.invCostValue)}</div>
+                <div class="mt-1 text-[11px] text-slate-500">Qiime Iib: ${formatMoney(st.invRetailValue)} • ${st.lowStockCount} gabaabsi</div>
+              </div>
+
+              <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase text-slate-400">Deymaha (AR vs AP)</span>
+                  <i class="fa-solid fa-handshake text-violet-500"></i>
+                </div>
+                <div class="mt-2 font-display font-extrabold text-lg sm:text-xl text-slate-900">${formatMoney(st.arBal)} <span class="text-xs font-bold text-slate-400">/</span> <span class="text-rose-600">${formatMoney(st.apBal)}</span></div>
+                <div class="mt-1 text-[11px] text-slate-500">Nagu Maqan (AR) / Lagu Leeyahay (AP)</div>
+              </div>
+            </div>
+
+            ${!hasAnyData ? `
+              <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+                <i class="fa-solid fa-chart-pie text-4xl text-slate-300 mb-3"></i>
+                <p class="font-bold text-slate-700">Wali xog ku filan laguma diiwaangelin</p>
+                <p class="text-xs text-slate-500 mt-1">Samee iib (POS), soo iibsi, ama waxsoosaar si jaantusyadu si toos ah u soo muuqdaan.</p>
+              </div>
+            ` : `
+              <!-- Charts Grid Row 1 -->
+              <div class="grid lg:grid-cols-2 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <div>
+                      <h2 class="font-display font-bold text-sm sm:text-base text-slate-900">Iibka, Soo Iibsiga & Faa'iidada</h2>
+                      <p class="text-[11px] text-slate-500">Isbarbardhigga horumarka iyo hoos u dhaca bilaha</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">Bar + Line</span>
+                  </div>
+                  <div class="relative h-72"><canvas id="stat-chart-trend"></canvas></div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <div>
+                      <h2 class="font-display font-bold text-sm sm:text-base text-slate-900">Cash Flow (Soo Gala vs Baxa)</h2>
+                      <p class="text-[11px] text-slate-500">Dhaqdhaqaaqa lacagta caddaanka ah & Net Balance</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700">Area Trend</span>
+                  </div>
+                  <div class="relative h-72"><canvas id="stat-chart-cashflow"></canvas></div>
+                </div>
+              </div>
+
+              <!-- Charts Grid Row 2 -->
+              <div class="grid lg:grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                  <div class="mb-3">
+                    <h2 class="font-display font-bold text-sm sm:text-base text-slate-900">Dakhliga & Kharashyada</h2>
+                    <p class="text-[11px] text-slate-500">Qoondada Revenue, COGS, OpEx & Profit</p>
+                  </div>
+                  <div class="relative h-64"><canvas id="stat-chart-pnl-mix"></canvas></div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                  <div class="mb-3">
+                    <h2 class="font-display font-bold text-sm sm:text-base text-slate-900">Hantida, Deynta & Raasumaalka</h2>
+                    <p class="text-[11px] text-slate-500">Balance Sheet Snapshot</p>
+                  </div>
+                  <div class="relative h-64"><canvas id="stat-chart-balance"></canvas></div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                  <div class="mb-3">
+                    <h2 class="font-display font-bold text-sm sm:text-base text-slate-900">${st.topProductsMode === 'sales' ? 'Alaabta Ugu Iibka Badan' : 'Alaabta Ugu Qiimaha Badan Bakhaarka'}</h2>
+                    <p class="text-[11px] text-slate-500">${st.topProductsMode === 'sales' ? 'Qiimaha iibka POS' : 'Qiimaha alaabta taalla'}</p>
+                  </div>
+                  <div class="relative h-64"><canvas id="stat-chart-products"></canvas></div>
+                </div>
+              </div>
+
+              ${st.prodStats.length > 0 ? `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <div>
+                      <h2 class="font-display font-bold text-sm sm:text-base text-slate-900">Waxsoosaarka Warshadda & Beeraha</h2>
+                      <p class="text-[11px] text-slate-500">Kharashka galay vs Qiimaha la filayo (Main Product + Byproducts)</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700">Production</span>
+                  </div>
+                  <div class="relative h-72"><canvas id="stat-chart-production"></canvas></div>
+                </div>
+              ` : ''}
+
+              <!-- Period Breakdown Table -->
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+                <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                  <h3 class="font-display font-bold text-sm text-slate-900">Faahfaahinta Bilaha / Xilliyada (Growth & Decline)</h3>
+                  <span class="text-xs font-semibold text-slate-500">${st.months.length} xilli</span>
+                </div>
+                <table class="w-full text-left text-xs sm:text-sm">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                    <tr>
+                      <th class="px-4 py-3">Xilliga (Bil)</th>
+                      <th class="px-4 py-3 text-right">Iibka</th>
+                      <th class="px-4 py-3 text-right">Soo Iibsiga</th>
+                      <th class="px-4 py-3 text-right">Kharashyada</th>
+                      <th class="px-4 py-3 text-right">Faa'iidada</th>
+                      <th class="px-4 py-3 text-right">Cash In</th>
+                      <th class="px-4 py-3 text-right">Cash Out</th>
+                      <th class="px-4 py-3 text-right">Net Cash</th>
+                      <th class="px-4 py-3 text-center">Xaaladda</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${st.months.map(m => `
+                      <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono font-bold text-slate-800">${m.key}</td>
+                        <td class="px-4 py-3 text-right font-mono text-emerald-700 font-semibold">${formatMoney(m.sales)}</td>
+                        <td class="px-4 py-3 text-right font-mono text-sky-700">${formatMoney(m.purchases)}</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-700">${formatMoney(m.cogs + m.opex)}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold ${m.profit >= 0 ? 'text-indigo-700' : 'text-rose-600'}">${formatMoney(m.profit)}</td>
+                        <td class="px-4 py-3 text-right font-mono text-teal-700">${formatMoney(m.cashIn)}</td>
+                        <td class="px-4 py-3 text-right font-mono text-amber-700">${formatMoney(m.cashOut)}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold ${m.netCash >= 0 ? 'text-teal-700' : 'text-rose-600'}">${m.netCash >= 0 ? '+' : ''}${formatMoney(m.netCash)}</td>
+                        <td class="px-4 py-3 text-center">
+                          ${m.profit > 0
+                            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">↑ Horumar</span>'
+                            : (m.profit === 0
+                              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">→ Dhexdhexaad</span>'
+                              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">↓ Hoos u dhac</span>')}
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      if (hasAnyData && typeof Chart !== 'undefined') {
+        requestAnimationFrame(() => renderStatisticsCharts(st));
+      } else if (hasAnyData && typeof Chart === 'undefined') {
+        const msg = document.createElement('div');
+        msg.className = 'p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold';
+        msg.textContent = "Chart.js lama soo rari karin (internet la'aan). Xogta tirooyinka iyo shaxda hoose wali way shaqaynayaan.";
+        container.querySelector('#printable-statement')?.prepend(msg);
+      }
+    }
+
+    function renderStatisticsCharts(st) {
+      destroyStatisticsCharts();
+      const baseOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Inter', size: 11, weight: '600' } } }
+        }
+      };
+
+      const labels = st.months.map(m => m.key);
+
+      // 1. Sales, Purchases & Profit
+      const trendEl = document.getElementById('stat-chart-trend');
+      if (trendEl) {
+        window._xogmaalStatCharts.push(new Chart(trendEl, {
+          type: 'bar',
+          data: {
+            labels: labels.length ? labels : ['Xog'],
+            datasets: [
+              { label: 'Iibka (Sales)', data: labels.length ? st.months.map(m => m.sales) : [st.totalSales], backgroundColor: 'rgba(16, 185, 129, 0.85)', borderRadius: 6 },
+              { label: 'Soo Iibsiga (Purchases)', data: labels.length ? st.months.map(m => m.purchases) : [st.totalPurchases], backgroundColor: 'rgba(14, 165, 233, 0.85)', borderRadius: 6 },
+              { label: "Faa'iidada (Profit)", data: labels.length ? st.months.map(m => m.profit) : [st.netProfit], type: 'line', borderColor: '#4f46e5', backgroundColor: 'rgba(79, 70, 229, 0.15)', borderWidth: 3, tension: 0.35, pointRadius: 4, fill: false }
+            ]
+          },
+          options: { ...baseOpts, scales: { y: { beginAtZero: true } } }
+        }));
+      }
+
+      // 2. Cash Flow
+      const cfEl = document.getElementById('stat-chart-cashflow');
+      if (cfEl) {
+        window._xogmaalStatCharts.push(new Chart(cfEl, {
+          type: 'line',
+          data: {
+            labels: labels.length ? labels : ['Xog'],
+            datasets: [
+              { label: 'Cash In', data: labels.length ? st.months.map(m => m.cashIn) : [st.cashIn], borderColor: '#0d9488', backgroundColor: 'rgba(13, 148, 136, 0.16)', borderWidth: 2.5, fill: true, tension: 0.35 },
+              { label: 'Cash Out', data: labels.length ? st.months.map(m => m.cashOut) : [st.cashOut], borderColor: '#e11d48', backgroundColor: 'rgba(225, 29, 72, 0.12)', borderWidth: 2.5, fill: true, tension: 0.35 },
+              { label: 'Net Cash (Wadarta)', data: labels.length ? st.months.map(m => m.cumCash) : [st.netCashFlow], borderColor: '#6366f1', borderDash: [5, 4], borderWidth: 2.5, fill: false, tension: 0.35 }
+            ]
+          },
+          options: { ...baseOpts }
+        }));
+      }
+
+      // 3. PnL Mix Doughnut
+      const pnlEl = document.getElementById('stat-chart-pnl-mix');
+      if (pnlEl) {
+        window._xogmaalStatCharts.push(new Chart(pnlEl, {
+          type: 'doughnut',
+          data: {
+            labels: ['Iibka (Revenue)', 'COGS', 'OpEx', "Faa'iido / Khasaare"],
+            datasets: [{
+              data: [Math.max(0, st.totalSales), Math.max(0, st.totalCogs), Math.max(0, st.totalOpex), Math.max(0, st.netProfit)],
+              backgroundColor: ['#10b981', '#f59e0b', '#f43f5e', '#4f46e5'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: { ...baseOpts, cutout: '62%' }
+        }));
+      }
+
+      // 4. Balance Sheet Snapshot
+      const balEl = document.getElementById('stat-chart-balance');
+      if (balEl) {
+        window._xogmaalStatCharts.push(new Chart(balEl, {
+          type: 'bar',
+          data: {
+            labels: ['Hantida (Assets)', 'Deymaha (Liab.)', 'Raasumaal (Equity)', 'Cash & Bank'],
+            datasets: [{
+              label: 'Qiimaha ($)',
+              data: [st.fs.totalAssets || 0, st.fs.totalLiabilities || 0, st.fs.totalEquity || 0, st.cashBal || 0],
+              backgroundColor: ['#0f172a', '#ef4444', '#6366f1', '#0d9488'],
+              borderRadius: 6
+            }]
+          },
+          options: { ...baseOpts, indexAxis: 'y', plugins: { legend: { display: false } } }
+        }));
+      }
+
+      // 5. Top Products
+      const prodEl = document.getElementById('stat-chart-products');
+      if (prodEl) {
+        window._xogmaalStatCharts.push(new Chart(prodEl, {
+          type: 'bar',
+          data: {
+            labels: st.topProducts.length ? st.topProducts.map(x => String(x[0]).slice(0, 16)) : ['—'],
+            datasets: [{
+              label: st.topProductsMode === 'sales' ? 'Iibka ($)' : 'Qiimaha ($)',
+              data: st.topProducts.length ? st.topProducts.map(x => Number(x[1]) || 0) : [0],
+              backgroundColor: ['#6366f1', '#10b981', '#0ea5e9', '#f59e0b', '#ec4899', '#8b5cf6'],
+              borderRadius: 6
+            }]
+          },
+          options: { ...baseOpts, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        }));
+      }
+
+      // 6. Production Cost vs Expected Value
+      const batchEl = document.getElementById('stat-chart-production');
+      if (batchEl && st.prodStats.length > 0) {
+        window._xogmaalStatCharts.push(new Chart(batchEl, {
+          type: 'bar',
+          data: {
+            labels: st.prodStats.map(p => p.label),
+            datasets: [
+              { label: 'Kharashka Galay ($)', data: st.prodStats.map(p => p.cost), backgroundColor: 'rgba(244, 63, 94, 0.8)', borderRadius: 6 },
+              { label: 'Qiimaha la Filayo ($)', data: st.prodStats.map(p => p.expectedVal), backgroundColor: 'rgba(16, 185, 129, 0.85)', borderRadius: 6 }
+            ]
+          },
+          options: { ...baseOpts, scales: { y: { beginAtZero: true } } }
+        }));
+      }
+    }
+
+    // -----------------------------------------------------------------------
     // 7. OVERVIEW DASHBOARD TAB
     // -----------------------------------------------------------------------
     function renderOverviewTab(container) {
@@ -2799,6 +3371,10 @@
             <button type="button" onclick="printActiveModuleView()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow flex items-center gap-1.5">
               <i class="fa-solid fa-print"></i>
               <span>Print / PDF</span>
+            </button>
+            <button type="button" onclick="switchWorkspaceTab('statistics')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow flex items-center gap-1.5 transition-all">
+              <i class="fa-solid fa-chart-line"></i>
+              <span>Statistics</span>
             </button>
             <button type="button" onclick="openFinancialReportDirect('income_statement')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-bold text-slate-800 shadow-sm">
               Income Statement (P&L)
@@ -6813,6 +7389,123 @@
       recalcProductionBatchPreview(batchType);
     }
 
+    function updateProductionBatchExpectedValue(batchType, part) {
+      const qtyEl = document.getElementById(`pb-${part}-qty-${batchType}`);
+      const priceEl = document.getElementById(`pb-${part}-price-${batchType}`);
+      const valEl = document.getElementById(`pb-${part}-val-${batchType}`);
+      if (qtyEl && priceEl && valEl) {
+        const qty = parseFloat(qtyEl.value);
+        const price = parseFloat(priceEl.value);
+        if (!isNaN(qty) && !isNaN(price) && qty >= 0 && price >= 0) {
+          valEl.value = (qty * price).toFixed(2);
+        } else if (qtyEl.value === '' || priceEl.value === '') {
+          valEl.value = '';
+        }
+      }
+      recalcProductionBatchPreview(batchType);
+    }
+
+    function getExtraByproductsFromBatch(b) {
+      return Array.isArray(b?.extraByproducts) ? b.extraByproducts.filter(x => x && x.name) : [];
+    }
+
+    function renderExtraByproductRowHtml(batchType, isFactory, idxLabel, data = {}) {
+      const nameVal = escapeProdAttr(data.name || '');
+      const qtyVal = data.qty !== undefined && data.qty !== null && data.qty !== '' ? String(data.qty) : '';
+      const priceVal = data.price !== undefined && data.price !== null && data.price !== ''
+        ? String(data.price)
+        : ((Number(data.qty) > 0 && Number(data.value) > 0) ? String(Number((Number(data.value) / Number(data.qty)).toFixed(2))) : '');
+      const unitVal = escapeProdAttr(data.unit || (isFactory ? 'Kg' : 'Xirmo'));
+      const totalVal = data.value !== undefined && data.value !== null && data.value !== '' ? String(data.value) : '';
+      const skuVal = escapeProdAttr(data.sku || '');
+      return `
+        <div class="pb-extra-by-row p-3 rounded-xl border border-amber-300/80 bg-white/80 space-y-2" data-sku="${skuVal}">
+          <div class="flex items-center justify-between">
+            <span class="pb-extra-by-label text-[11px] font-extrabold text-amber-800 uppercase tracking-wide">${idxLabel}</span>
+            <button type="button" onclick="removeExtraByproductRow(this, '${batchType}')" class="text-rose-500 hover:text-rose-700 text-xs font-bold inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-rose-50" title="Ka saar">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>Ka saar</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="text" class="pb-extra-by-name col-span-3 px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs sm:text-sm" value="${nameVal}" placeholder="${isFactory ? 'Magaca byproduct kale (tusaale: Qolof)' : 'Magaca byproduct kale'}" />
+            <input type="number" step="any" min="0" class="pb-extra-by-qty px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs sm:text-sm" value="${qtyVal}" oninput="updateExtraByproductRowValue(this, '${batchType}')" placeholder="Tirada (Qty)" />
+            <input type="number" step="any" min="0" class="pb-extra-by-price px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs sm:text-sm" value="${priceVal}" oninput="updateExtraByproductRowValue(this, '${batchType}')" placeholder="Qiimaha iibka ($)" />
+            <input type="text" class="pb-extra-by-unit px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs sm:text-sm" value="${unitVal}" placeholder="Halbeeg" />
+            <input type="number" step="any" min="0" class="pb-extra-by-val col-span-3 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50/70 font-semibold text-amber-900 text-xs sm:text-sm" value="${totalVal}" oninput="recalcProductionBatchPreview('${batchType}')" placeholder="Qiimaha la filayo ($)" />
+          </div>
+        </div>
+      `;
+    }
+
+    function renumberExtraByproductRows(batchType) {
+      const container = document.getElementById(`pb-extra-by-container-${batchType}`);
+      if (!container) return;
+      container.querySelectorAll('.pb-extra-by-row').forEach((row, i) => {
+        const lbl = row.querySelector('.pb-extra-by-label');
+        if (lbl) lbl.textContent = `Byproduct #${i + 2}`;
+      });
+    }
+
+    function addExtraByproductRow(batchType) {
+      const container = document.getElementById(`pb-extra-by-container-${batchType}`);
+      if (!container) return;
+      const count = container.querySelectorAll('.pb-extra-by-row').length;
+      const isFactory = batchType === 'factory';
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = renderExtraByproductRowHtml(batchType, isFactory, `Byproduct #${count + 2}`);
+      const row = wrapper.firstElementChild;
+      if (row) container.appendChild(row);
+      const nameEl = row?.querySelector('.pb-extra-by-name');
+      if (nameEl) nameEl.focus();
+    }
+
+    function removeExtraByproductRow(btn, batchType) {
+      const row = btn.closest('.pb-extra-by-row');
+      if (row) row.remove();
+      renumberExtraByproductRows(batchType);
+      recalcProductionBatchPreview(batchType);
+    }
+
+    function updateExtraByproductRowValue(inputEl, batchType) {
+      const row = inputEl.closest('.pb-extra-by-row');
+      if (row) {
+        const qtyEl = row.querySelector('.pb-extra-by-qty');
+        const priceEl = row.querySelector('.pb-extra-by-price');
+        const valEl = row.querySelector('.pb-extra-by-val');
+        if (qtyEl && priceEl && valEl) {
+          const qty = parseFloat(qtyEl.value);
+          const price = parseFloat(priceEl.value);
+          if (!isNaN(qty) && !isNaN(price) && qty >= 0 && price >= 0) {
+            valEl.value = (qty * price).toFixed(2);
+          } else if (qtyEl.value === '' || priceEl.value === '') {
+            valEl.value = '';
+          }
+        }
+      }
+      recalcProductionBatchPreview(batchType);
+    }
+
+    function collectExtraByproductsFromForm(batchType) {
+      const container = document.getElementById(`pb-extra-by-container-${batchType}`);
+      if (!container) return [];
+      const isFactory = batchType === 'factory';
+      const items = [];
+      container.querySelectorAll('.pb-extra-by-row').forEach(row => {
+        const name = (row.querySelector('.pb-extra-by-name')?.value || '').trim();
+        const qty = Number(row.querySelector('.pb-extra-by-qty')?.value) || 0;
+        const price = Number(row.querySelector('.pb-extra-by-price')?.value) || 0;
+        const unit = (row.querySelector('.pb-extra-by-unit')?.value || (isFactory ? 'Kg' : 'Xirmo')).trim();
+        const rawVal = row.querySelector('.pb-extra-by-val')?.value || '';
+        const value = rawVal !== '' ? (Number(rawVal) || 0) : (qty > 0 && price > 0 ? Number((qty * price).toFixed(2)) : 0);
+        const sku = (row.getAttribute('data-sku') || '').trim();
+        if (name && qty > 0) {
+          items.push({ name, qty, price, unit, value, ...(sku ? { sku } : {}) });
+        }
+      });
+      return items;
+    }
+
     function recalcProductionBatchPreview(batchType) {
       const isFactory = batchType === 'factory';
       const sku = (document.getElementById(`pb-input-sku-${batchType}`)?.value || '').trim();
@@ -6867,7 +7560,9 @@
       const mainQty = Number(document.getElementById(`pb-main-qty-${batchType}`)?.value) || 0;
       const mainUnit = (document.getElementById(`pb-main-unit-${batchType}`)?.value || 'Litar').trim();
       const mainVal = Number(document.getElementById(`pb-main-val-${batchType}`)?.value) || 0;
-      const byVal = Number(document.getElementById(`pb-by-val-${batchType}`)?.value) || 0;
+      const byValPrimary = Number(document.getElementById(`pb-by-val-${batchType}`)?.value) || 0;
+      const extraByVal = collectExtraByproductsFromForm(batchType).reduce((s, eb) => s + (Number(eb.value) || 0), 0);
+      const byVal = byValPrimary + extraByVal;
 
       const totalBatchCost = inputCost + extraCost;
       const totalEstVal = mainVal + byVal;
@@ -6911,8 +7606,8 @@
       const isEditing = !!editingBatch;
       const totalInputCost = batches.reduce((s, b) => s + (Number(b.inputCost) || 0) + (Number(b.extraCost) || 0), 0);
       const totalMainQty = batches.reduce((s, b) => s + (Number(b.mainQty) || 0), 0);
-      const totalByQty = batches.reduce((s, b) => s + (Number(b.byQty) || 0), 0);
-      const totalEstVal = batches.reduce((s, b) => s + (Number(b.mainValue) || 0) + (Number(b.byValue) || 0), 0);
+      const totalByQty = batches.reduce((s, b) => s + (Number(b.byQty) || 0) + getExtraByproductsFromBatch(b).reduce((es, eb) => es + (Number(eb.qty) || 0), 0), 0);
+      const totalEstVal = batches.reduce((s, b) => s + (Number(b.mainValue) || 0) + (Number(b.byValue) || 0) + getExtraByproductsFromBatch(b).reduce((es, eb) => es + (Number(eb.value) || 0), 0), 0);
       const todayStr = new Date().toISOString().slice(0, 10);
       const inventoryItems = isFactory ? getCentralInventoryForProduction() : [];
 
@@ -6926,10 +7621,16 @@
       const preInputCost = isEditing ? String(editingBatch.inputCost ?? '') : '';
       const preMainName = isEditing ? escapeProdAttr(editingBatch.mainName) : '';
       const preMainQty = isEditing ? String(editingBatch.mainQty ?? '') : '';
+      const preMainPrice = isEditing
+        ? (editingBatch.mainPrice !== undefined && editingBatch.mainPrice !== '' ? String(editingBatch.mainPrice) : ((Number(editingBatch.mainQty) > 0 && Number(editingBatch.mainValue) > 0) ? String(Number((Number(editingBatch.mainValue) / Number(editingBatch.mainQty)).toFixed(2))) : ''))
+        : '';
       const preMainUnit = isEditing ? escapeProdAttr(editingBatch.mainUnit || (isFactory ? 'Litar' : 'Kiish')) : (isFactory ? 'Litar' : 'Kiish');
       const preMainVal = isEditing && editingBatch.mainValue !== undefined && editingBatch.mainValue !== 0 ? String(editingBatch.mainValue) : (isEditing && editingBatch.mainValue === 0 ? '0' : '');
       const preByName = isEditing ? escapeProdAttr(editingBatch.byName) : '';
       const preByQty = isEditing ? String(editingBatch.byQty ?? '') : '';
+      const preByPrice = isEditing
+        ? (editingBatch.byPrice !== undefined && editingBatch.byPrice !== '' ? String(editingBatch.byPrice) : ((Number(editingBatch.byQty) > 0 && Number(editingBatch.byValue) > 0) ? String(Number((Number(editingBatch.byValue) / Number(editingBatch.byQty)).toFixed(2))) : ''))
+        : '';
       const preByUnit = isEditing ? escapeProdAttr(editingBatch.byUnit || (isFactory ? 'Kg' : 'Xirmo')) : (isFactory ? 'Kg' : 'Xirmo');
       const preByVal = isEditing && editingBatch.byValue !== undefined && editingBatch.byValue !== 0 ? String(editingBatch.byValue) : (isEditing && editingBatch.byValue === 0 ? '0' : '');
       const preExtraCost = isEditing ? String(editingBatch.extraCost ?? 0) : '0';
@@ -7071,25 +7772,34 @@
                   <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
                   <span>2. ${isFactory ? 'Productiga Rasmiga ah (Main)' : 'Dalagga Rasmiga ah (Main)'}</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                  <input type="text" id="pb-main-name-${batchType}" required value="${preMainName}" placeholder="${isFactory ? 'Tusaale: Saliid Sisin' : 'Tusaale: Badar'}" class="col-span-2 px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
-                  <input type="number" id="pb-main-qty-${batchType}" step="any" min="0" required value="${preMainQty}" placeholder="Tirada (Qty)" oninput="recalcProductionBatchPreview('${batchType}')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
+                <div class="grid grid-cols-3 gap-2.5">
+                  <input type="text" id="pb-main-name-${batchType}" required value="${preMainName}" placeholder="${isFactory ? 'Tusaale: Saliid Sisin' : 'Tusaale: Badar'}" class="col-span-3 px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
+                  <input type="number" id="pb-main-qty-${batchType}" step="any" min="0" required value="${preMainQty}" placeholder="Tirada (Qty)" oninput="updateProductionBatchExpectedValue('${batchType}', 'main')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
+                  <input type="number" id="pb-main-price-${batchType}" step="any" min="0" value="${preMainPrice}" placeholder="Qiimaha iibka ($)" oninput="updateProductionBatchExpectedValue('${batchType}', 'main')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
                   <input type="text" id="pb-main-unit-${batchType}" required value="${preMainUnit}" placeholder="Halbeeg" oninput="recalcProductionBatchPreview('${batchType}')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
-                  <input type="number" id="pb-main-val-${batchType}" step="any" min="0" value="${preMainVal}" placeholder="Qiimaha la filayo ($)" oninput="recalcProductionBatchPreview('${batchType}')" class="col-span-2 px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
+                  <input type="number" id="pb-main-val-${batchType}" step="any" min="0" value="${preMainVal}" placeholder="Qiimaha la filayo ($)" oninput="recalcProductionBatchPreview('${batchType}')" class="col-span-3 px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/70 font-semibold text-emerald-900 text-xs sm:text-sm" />
                 </div>
               </div>
 
               <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/50 space-y-3">
-                <div class="text-xs font-extrabold text-amber-900 uppercase tracking-wide flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                  <span>3. Byproduct (Alaabta Labaad)</span>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-extrabold text-amber-900 uppercase tracking-wide flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span>3. Byproduct (Alaabta Labaad)</span>
+                  </div>
+                  <button type="button" onclick="addExtraByproductRow('${batchType}')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors shrink-0">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>More Byproduct</span>
+                  </button>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                  <input type="text" id="pb-by-name-${batchType}" required value="${preByName}" placeholder="${isFactory ? 'Tusaale: Maakal' : 'Tusaale: Bal'}" class="col-span-2 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
-                  <input type="number" id="pb-by-qty-${batchType}" step="any" min="0" required value="${preByQty}" placeholder="Tirada (Qty)" oninput="recalcProductionBatchPreview('${batchType}')" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
+                <div class="grid grid-cols-3 gap-2.5">
+                  <input type="text" id="pb-by-name-${batchType}" required value="${preByName}" placeholder="${isFactory ? 'Tusaale: Maakal' : 'Tusaale: Bal'}" class="col-span-3 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
+                  <input type="number" id="pb-by-qty-${batchType}" step="any" min="0" required value="${preByQty}" placeholder="Tirada (Qty)" oninput="updateProductionBatchExpectedValue('${batchType}', 'by')" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
+                  <input type="number" id="pb-by-price-${batchType}" step="any" min="0" value="${preByPrice}" placeholder="Qiimaha iibka ($)" oninput="updateProductionBatchExpectedValue('${batchType}', 'by')" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
                   <input type="text" id="pb-by-unit-${batchType}" required value="${preByUnit}" placeholder="Halbeeg" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
-                  <input type="number" id="pb-by-val-${batchType}" step="any" min="0" value="${preByVal}" placeholder="Qiimaha la filayo ($)" oninput="recalcProductionBatchPreview('${batchType}')" class="col-span-2 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
+                  <input type="number" id="pb-by-val-${batchType}" step="any" min="0" value="${preByVal}" placeholder="Qiimaha la filayo ($)" oninput="recalcProductionBatchPreview('${batchType}')" class="col-span-3 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/70 font-semibold text-amber-900 text-xs sm:text-sm" />
                 </div>
+                <div id="pb-extra-by-container-${batchType}" class="space-y-2.5">${isEditing ? getExtraByproductsFromBatch(editingBatch).map((eb, i) => renderExtraByproductRowHtml(batchType, isFactory, `Byproduct #${i + 2}`, eb)).join('') : ''}</div>
               </div>
             </div>
 
@@ -7148,7 +7858,10 @@
                         ${b.inputSku ? `<div class="text-[10px] font-mono text-rose-700 mt-0.5">RAW: ${b.inputSku}${b.inputUnitCost !== undefined ? ` • $${Number(b.inputUnitCost).toFixed(2)}/u` : ''}</div>` : ''}
                       </td>
                       <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${b.mainName}: ${b.mainQty} ${b.mainUnit}</span>${b.mainSku ? `<div class="text-[10px] font-mono text-emerald-700 mt-0.5">INV: ${b.mainSku}${estMainUnit > 0 ? ` • Iib: $${estMainUnit.toFixed(2)}/${b.mainUnit}` : ''}</div>` : ''}</td>
-                      <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">${b.byName}: ${b.byQty} ${b.byUnit}</span>${b.bySku ? `<div class="text-[10px] font-mono text-amber-700 mt-0.5">INV: ${b.bySku}</div>` : ''}</td>
+                      <td class="px-4 py-3 space-y-1">
+                        <div><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">${b.byName}: ${b.byQty} ${b.byUnit}</span>${b.bySku ? `<div class="text-[10px] font-mono text-amber-700 mt-0.5">INV: ${b.bySku}</div>` : ''}</div>
+                        ${getExtraByproductsFromBatch(b).map(eb => `<div><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50/80 text-amber-800 border border-amber-200">${eb.name}: ${eb.qty} ${eb.unit}</span>${eb.sku ? `<div class="text-[10px] font-mono text-amber-700 mt-0.5">INV: ${eb.sku}</div>` : ''}</div>`).join('')}
+                      </td>
                       <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">$${totalCost.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
                       <td class="px-4 py-3 font-mono text-xs font-bold text-indigo-600">${b.journalId || '—'}${b.extraJournalId ? `<div class="text-[10px] text-slate-500">${b.extraJournalId}</div>` : ''}</td>
                       <td class="px-4 py-3 text-right no-print">
@@ -7179,6 +7892,10 @@
         const matchBy = (sku && b.bySku && b.bySku === sku) || (!b.bySku && nameLower && (b.byName || '').trim().toLowerCase() === nameLower);
         if (matchMain) produced += Number(b.mainQty) || 0;
         if (matchBy) produced += Number(b.byQty) || 0;
+        getExtraByproductsFromBatch(b).forEach(eb => {
+          const matchEb = (sku && eb.sku && eb.sku === sku) || (!eb.sku && nameLower && (eb.name || '').trim().toLowerCase() === nameLower);
+          if (matchEb) produced += Number(eb.qty) || 0;
+        });
         if (b.usedFromInventory && sku && b.inputSku === sku) consumedAsRaw += Number(b.inputQty) || 0;
       });
       let sold = 0;
@@ -7205,7 +7922,8 @@
             b.mainSku === it.sku ||
             b.bySku === it.sku ||
             (!b.mainSku && (b.mainName || '').trim().toLowerCase() === (it.name || '').trim().toLowerCase()) ||
-            (!b.bySku && (b.byName || '').trim().toLowerCase() === (it.name || '').trim().toLowerCase())
+            (!b.bySku && (b.byName || '').trim().toLowerCase() === (it.name || '').trim().toLowerCase()) ||
+            getExtraByproductsFromBatch(b).some(eb => eb.sku === it.sku || (!eb.sku && (eb.name || '').trim().toLowerCase() === (it.name || '').trim().toLowerCase()))
           )
         );
         if (!isProducedSku && !isReferencedInBatch) return;
@@ -7321,12 +8039,18 @@
       let inputUnitCost = Number(document.getElementById(`pb-input-unit-cost-${batchType}`)?.value) || 0;
       const mainName = document.getElementById(`pb-main-name-${batchType}`).value.trim();
       const mainQty = Number(document.getElementById(`pb-main-qty-${batchType}`).value) || 0;
+      const mainPriceEl = document.getElementById(`pb-main-price-${batchType}`);
+      const mainPrice = mainPriceEl ? (Number(mainPriceEl.value) || 0) : 0;
       const mainUnit = document.getElementById(`pb-main-unit-${batchType}`).value.trim();
-      const mainValue = Number(document.getElementById(`pb-main-val-${batchType}`).value) || 0;
+      const rawMainValue = document.getElementById(`pb-main-val-${batchType}`).value;
+      const mainValue = rawMainValue !== '' ? (Number(rawMainValue) || 0) : (mainQty > 0 && mainPrice > 0 ? Number((mainQty * mainPrice).toFixed(2)) : 0);
       const byName = document.getElementById(`pb-by-name-${batchType}`).value.trim();
       const byQty = Number(document.getElementById(`pb-by-qty-${batchType}`).value) || 0;
+      const byPriceEl = document.getElementById(`pb-by-price-${batchType}`);
+      const byPrice = byPriceEl ? (Number(byPriceEl.value) || 0) : 0;
       const byUnit = document.getElementById(`pb-by-unit-${batchType}`).value.trim();
-      const byValue = Number(document.getElementById(`pb-by-val-${batchType}`).value) || 0;
+      const rawByValue = document.getElementById(`pb-by-val-${batchType}`).value;
+      const byValue = rawByValue !== '' ? (Number(rawByValue) || 0) : (byQty > 0 && byPrice > 0 ? Number((byQty * byPrice).toFixed(2)) : 0);
       const extraCost = Number(document.getElementById(`pb-extra-cost-${batchType}`).value) || 0;
       const paymentChannel = document.getElementById(`pb-channel-${batchType}`).value || 'cash';
       if (!title || !inputName || !mainName || !byName) return;
@@ -7402,7 +8126,9 @@
         });
       }
 
-      const totalEstVal = mainValue + byValue;
+      const extraByproducts = collectExtraByproductsFromForm(batchType);
+      const extraByTotalVal = extraByproducts.reduce((s, eb) => s + (Number(eb.value) || 0), 0);
+      const totalEstVal = mainValue + byValue + extraByTotalVal;
       const mainCostShare = totalEstVal > 0 ? totalCost * (mainValue / totalEstVal) : totalCost;
       const byCostShare = totalEstVal > 0 ? totalCost * (byValue / totalEstVal) : 0;
       const sourceLabel = isFactory ? `Warshad: ${title}` : `Beer: ${title}`;
@@ -7423,6 +8149,18 @@
         category: isFactory ? 'Byproduct (Warshad)' : 'Byproduct (Beer)',
         sourceLabel
       });
+      const savedExtraByproducts = extraByproducts.map(eb => {
+        const ebCostShare = totalEstVal > 0 ? totalCost * ((Number(eb.value) || 0) / totalEstVal) : 0;
+        const ebSku = upsertProducedInventoryItem(invTarget, {
+          name: eb.name,
+          qty: eb.qty,
+          totalCostShare: ebCostShare,
+          estTotalValue: eb.value,
+          category: isFactory ? 'Byproduct (Warshad)' : 'Byproduct (Beer)',
+          sourceLabel
+        });
+        return { ...eb, sku: ebSku };
+      });
 
       if (!Array.isArray(appState.productionBatches)) appState.productionBatches = [];
       appState.productionBatches.unshift({
@@ -7432,8 +8170,9 @@
         title,
         inputName, inputQty, inputUnit, inputCost,
         ...(usedFromInventory ? { inputSku, inputUnitCost, usedFromInventory: true } : {}),
-        mainName, mainQty, mainUnit, mainValue, mainSku,
-        byName, byQty, byUnit, byValue, bySku,
+        mainName, mainQty, mainPrice, mainUnit, mainValue, mainSku,
+        byName, byQty, byPrice, byUnit, byValue, bySku,
+        ...(savedExtraByproducts.length > 0 ? { extraByproducts: savedExtraByproducts } : {}),
         extraCost,
         paymentChannel,
         journalId,
@@ -7464,12 +8203,18 @@
       let inputUnitCost = Number(document.getElementById(`pb-input-unit-cost-${batchType}`)?.value) || 0;
       const mainName = document.getElementById(`pb-main-name-${batchType}`).value.trim();
       const mainQty = Number(document.getElementById(`pb-main-qty-${batchType}`).value) || 0;
+      const mainPriceEl = document.getElementById(`pb-main-price-${batchType}`);
+      const mainPrice = mainPriceEl ? (Number(mainPriceEl.value) || 0) : 0;
       const mainUnit = document.getElementById(`pb-main-unit-${batchType}`).value.trim();
-      const mainValue = Number(document.getElementById(`pb-main-val-${batchType}`).value) || 0;
+      const rawMainValue = document.getElementById(`pb-main-val-${batchType}`).value;
+      const mainValue = rawMainValue !== '' ? (Number(rawMainValue) || 0) : (mainQty > 0 && mainPrice > 0 ? Number((mainQty * mainPrice).toFixed(2)) : 0);
       const byName = document.getElementById(`pb-by-name-${batchType}`).value.trim();
       const byQty = Number(document.getElementById(`pb-by-qty-${batchType}`).value) || 0;
+      const byPriceEl = document.getElementById(`pb-by-price-${batchType}`);
+      const byPrice = byPriceEl ? (Number(byPriceEl.value) || 0) : 0;
       const byUnit = document.getElementById(`pb-by-unit-${batchType}`).value.trim();
-      const byValue = Number(document.getElementById(`pb-by-val-${batchType}`).value) || 0;
+      const rawByValue = document.getElementById(`pb-by-val-${batchType}`).value;
+      const byValue = rawByValue !== '' ? (Number(rawByValue) || 0) : (byQty > 0 && byPrice > 0 ? Number((byQty * byPrice).toFixed(2)) : 0);
       const extraCost = Number(document.getElementById(`pb-extra-cost-${batchType}`).value) || 0;
       const paymentChannel = document.getElementById(`pb-channel-${batchType}`).value || 'cash';
       if (!title || !inputName || !mainName || !byName) return;
@@ -7523,6 +8268,13 @@
       if (oldBy && (Number(b.byQty) || 0) > 0) {
         oldBy.stock = Math.max(0, Number(((Number(oldBy.stock) || 0) - (Number(b.byQty) || 0)).toFixed(4)));
       }
+      const oldExtraByList = getExtraByproductsFromBatch(b);
+      oldExtraByList.forEach(eb => {
+        const oldEbItem = findProducedInventoryItem(invTarget, eb.sku, eb.name);
+        if (oldEbItem && (Number(eb.qty) || 0) > 0) {
+          oldEbItem.stock = Math.max(0, Number(((Number(oldEbItem.stock) || 0) - (Number(eb.qty) || 0)).toFixed(4)));
+        }
+      });
 
       // 3. Deduct new raw material from Inventory
       if (usedFromInventory && newRawItem) {
@@ -7530,8 +8282,10 @@
       }
 
       // 4. Add updated Main Product & Byproduct into Inventory with recalculated costs/prices
+      const newExtraByproducts = collectExtraByproductsFromForm(batchType);
+      const extraByTotalVal = newExtraByproducts.reduce((s, eb) => s + (Number(eb.value) || 0), 0);
       const totalCost = inputCost + extraCost;
-      const totalEstVal = mainValue + byValue;
+      const totalEstVal = mainValue + byValue + extraByTotalVal;
       const mainCostShare = totalEstVal > 0 ? totalCost * (mainValue / totalEstVal) : totalCost;
       const byCostShare = totalEstVal > 0 ? totalCost * (byValue / totalEstVal) : 0;
       const sourceLabel = isFactory ? `Warshad: ${title}` : `Beer: ${title}`;
@@ -7553,6 +8307,19 @@
         category: isFactory ? 'Byproduct (Warshad)' : 'Byproduct (Beer)',
         sourceLabel,
         existingSku: oldBy ? oldBy.sku : (b.bySku || '')
+      });
+      const savedExtraByproducts = newExtraByproducts.map(eb => {
+        const ebCostShare = totalEstVal > 0 ? totalCost * ((Number(eb.value) || 0) / totalEstVal) : 0;
+        const ebSku = upsertProducedInventoryItem(invTarget, {
+          name: eb.name,
+          qty: eb.qty,
+          totalCostShare: ebCostShare,
+          estTotalValue: eb.value,
+          category: isFactory ? 'Byproduct (Warshad)' : 'Byproduct (Beer)',
+          sourceLabel,
+          existingSku: eb.sku || ''
+        });
+        return { ...eb, sku: ebSku };
       });
 
       // 5. Rebuild Journal Entries cleanly (remove old entries tied to this batch & insert corrected ones)
@@ -7624,14 +8391,21 @@
       }
       b.mainName = mainName;
       b.mainQty = mainQty;
+      b.mainPrice = mainPrice;
       b.mainUnit = mainUnit;
       b.mainValue = mainValue;
       b.mainSku = mainSku;
       b.byName = byName;
       b.byQty = byQty;
+      b.byPrice = byPrice;
       b.byUnit = byUnit;
       b.byValue = byValue;
       b.bySku = bySku;
+      if (savedExtraByproducts.length > 0) {
+        b.extraByproducts = savedExtraByproducts;
+      } else {
+        delete b.extraByproducts;
+      }
       b.extraCost = extraCost;
       b.paymentChannel = paymentChannel;
       b.journalId = newJournalId;
