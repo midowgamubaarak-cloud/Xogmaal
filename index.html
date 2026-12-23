@@ -405,11 +405,16 @@
         </div>
         <div>
           <label for="signup-plan" class="block text-xs font-bold text-slate-700 mb-1">Xirmada aad Dooratay (Subscription Plan)</label>
-          <select id="signup-plan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+          <select id="signup-plan" onchange="onSignupPlanChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+            <option value="demo">Tijaabo (Demo) — Bilaash • 1 Bil (Dhammaan Modules-ka)</option>
             <option value="normal">Normal ($19/bil — Ilaa 2 Module)</option>
             <option value="advance">Advance ($49/bil — Ilaa 5 Module)</option>
             <option value="super" selected>Super Advance ($99/bil — Unlimited)</option>
           </select>
+          <div id="signup-demo-note" class="hidden mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900">
+            <i class="fa-solid fa-flask text-emerald-600 mr-1"></i>
+            Tijaabo (Demo): Dhammaan modules-ka Xogmaal way kuu wada furan yihiin muddo <strong>1 bil ah (30 maalmood)</strong> laga bilaabo maalinta aad abuurto workspace-kan.
+          </div>
         </div>
 
         <div id="signup-feedback-box" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
@@ -447,6 +452,42 @@
         <button type="button" onclick="closeModuleModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Xir</button>
         <button type="button" id="modal-mod-try-btn" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow">
           Ka Tijaabi Gudaha App-ka
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: TIJAABO (DEMO) INVITATION PROMPT                               -->
+  <!-- ===================================================================== -->
+  <div id="demo-invite-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 fade-in">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-flask"></i>
+          </div>
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Tijaabo (Demo) • 1 Bil</span>
+            <h3 class="font-display font-extrabold text-lg text-slate-900 mt-1">Soo Dhowoow!</h3>
+          </div>
+        </div>
+        <button type="button" onclick="closeDemoInviteModal()" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="mt-4 space-y-2.5 text-sm text-slate-700 leading-relaxed">
+        <p class="font-bold text-slate-900">Soo dhowoow, ma waxaad dooneysaa inaad tijaabiso Xogmaal sida uu u shaqeeyo?</p>
+        <p>Waxaad sameysan kartaa workspace oo tijaabo ah. Ma dooneysaa inaad sameysato <strong>Tijaabo (Demo)</strong>, hal bil kuu shaqeeya si aad ugu tababarato?</p>
+      </div>
+      <div class="mt-4 p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-xs text-indigo-900 flex items-start gap-2">
+        <i class="fa-solid fa-circle-info text-indigo-600 mt-0.5"></i>
+        <span>Dhammaan models-ka Xogmaal way kuu wada furmi doonaan muddo <strong>30 maalmood (1 bil)</strong> ah laga bilaabo maalinta aad abuurato.</span>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button type="button" onclick="closeDemoInviteModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Maya / Xir</button>
+        <button type="button" onclick="acceptDemoInviteAndOpenSignUp()" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow">
+          Haa, Sameeyso Tijaabo (Demo)
         </button>
       </div>
     </div>
@@ -1575,6 +1616,14 @@
         maxModules: 99,
         desc: 'Dhammaan Modules-ka + Full Financial Statements (Balance Sheet) + Custom Builder.',
         defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation']
+      },
+      demo: {
+        name: 'Tijaabo (Demo)',
+        monthlyPrice: 0,
+        yearlyPrice: 0,
+        maxModules: 99,
+        desc: 'Tijaabo (Demo) 1 bil ah — dhammaan Modules-ka oo furan si aad ugu tababarato.',
+        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'access_roles']
       }
     };
 
@@ -1982,6 +2031,29 @@
       return 'active';
     }
 
+    function isDemoCompany(comp) {
+      return Boolean(comp && (comp.isDemo === true || comp.plan === 'demo'));
+    }
+
+    function getDemoExpiryDateStr(comp) {
+      if (!comp) return '';
+      return comp.demoExpiresAt || comp.nextDueDate || '';
+    }
+
+    function getDemoDaysRemaining(comp) {
+      if (!isDemoCompany(comp)) return null;
+      const expiryStr = getDemoExpiryDateStr(comp);
+      if (!expiryStr) return 0;
+      const parsed = new Date(expiryStr.length === 10 ? `${expiryStr}T23:59:59` : expiryStr);
+      if (isNaN(parsed.getTime())) return 0;
+      const diffMs = parsed.getTime() - Date.now();
+      return diffMs <= 0 ? 0 : Math.ceil(diffMs / 86400000);
+    }
+
+    function isDemoExpired(comp) {
+      return isDemoCompany(comp) && getDemoDaysRemaining(comp) <= 0;
+    }
+
     function getCurrentAccessUser() {
       return appState.accessUsers.find(u => u.id === appState.currentSessionUserId) || appState.accessUsers[0];
     }
@@ -2309,10 +2381,7 @@
       ).join('');
       document.getElementById('modal-mod-try-btn').onclick = () => {
         closeModuleModal();
-        if (!appState.enabledModules.includes(mod.id)) {
-          appState.enabledModules.push(mod.id);
-        }
-        openWorkspaceDemo(mod.id);
+        openDemoInviteModal(mod.id);
       };
       const modal = document.getElementById('module-modal');
       modal.classList.remove('hidden');
@@ -2323,6 +2392,47 @@
       const modal = document.getElementById('module-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+    }
+
+    let _pendingDemoModuleId = null;
+
+    function openDemoInviteModal(modId = null) {
+      _pendingDemoModuleId = modId || null;
+      const modal = document.getElementById('demo-invite-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDemoInviteModal() {
+      const modal = document.getElementById('demo-invite-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function acceptDemoInviteAndOpenSignUp() {
+      if (_pendingDemoModuleId) {
+        window._pendingWorkspaceTabAfterAuth = _pendingDemoModuleId;
+      }
+      closeDemoInviteModal();
+      openAuthModal('signup');
+      const planSelect = document.getElementById('signup-plan');
+      if (planSelect) {
+        planSelect.value = 'demo';
+      }
+      onSignupPlanChange();
+    }
+
+    function onSignupPlanChange() {
+      const planSelect = document.getElementById('signup-plan');
+      const noteEl = document.getElementById('signup-demo-note');
+      if (!noteEl) return;
+      if (planSelect && planSelect.value === 'demo') {
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
     }
 
     function setBillingCycle(cycle, silent = false) {
@@ -2498,7 +2608,11 @@
       selectEl.innerHTML = appState.companies
         .map(c => {
           const st = getCompanyEffectiveStatus(c);
-          const suffix = st === 'suspended' ? ' [HAKISAN — LACAG BIXIN LA\'AAN]' : (st === 'terminated' ? ' [LA JOOJIYAY]' : '');
+          let suffix = st === 'suspended' ? ' [HAKISAN — LACAG BIXIN LA\'AAN]' : (st === 'terminated' ? ' [LA JOOJIYAY]' : '');
+          if (!suffix && isDemoCompany(c)) {
+            const daysLeft = getDemoDaysRemaining(c);
+            suffix = daysLeft > 0 ? ` [DEMO — ${daysLeft} maalmood]` : ' [DEMO — WUU DHAMMAADAY]';
+          }
           return `<option value="${c.id}">${c.name}${suffix}</option>`;
         })
         .join('');
@@ -2555,6 +2669,15 @@
         feedbackBox.className = 'p-3.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-300';
         feedbackBox.innerHTML = `<i class="fa-solid fa-ban text-rose-600 mr-1"></i> <strong>Akoon La Joojiyay:</strong> Rukhsadda shirkadda <strong>${compObj.name}</strong> gebi ahaan waa la joojiyay (Terminated).`;
         feedbackBox.classList.remove('hidden');
+      } else if (isDemoExpired(compObj) && feedbackBox) {
+        feedbackBox.className = 'p-3.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-300';
+        feedbackBox.innerHTML = `<i class="fa-solid fa-clock text-rose-600 mr-1"></i> <strong>Tijaabo (Demo) Wuu Dhammaaday:</strong> Muddadii 1 bil ahayd ee tijaabada workspace-ka <strong>${compObj.name}</strong> way dhammaatay (${getDemoExpiryDateStr(compObj)}). Fadlan la xiriir Maamulka Platform-ka si aad u cusboonaysiiso ama u iibsato xirmo rasmi ah.`;
+        feedbackBox.classList.remove('hidden');
+      } else if (isDemoCompany(compObj) && feedbackBox) {
+        const dLeft = getDemoDaysRemaining(compObj);
+        feedbackBox.className = 'p-3.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200';
+        feedbackBox.innerHTML = `<i class="fa-solid fa-flask text-emerald-600 mr-1"></i> <strong>Tijaabo (Demo):</strong> Waxaa kuu haray <strong>${dLeft} maalmood</strong> (dhammaadka: ${getDemoExpiryDateStr(compObj)}).`;
+        feedbackBox.classList.remove('hidden');
       }
 
       const companyAdmins = (appState.accessUsers || []).filter(
@@ -2603,6 +2726,7 @@
         signupForm.classList.remove('hidden');
         signupTab.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-emerald-700 shadow-sm transition-all';
         loginTab.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition-all';
+        if (typeof onSignupPlanChange === 'function') onSignupPlanChange();
       } else {
         signupForm.classList.add('hidden');
         loginForm.classList.remove('hidden');
@@ -2667,6 +2791,16 @@
         return;
       }
 
+      if (isDemoExpired(companyObj)) {
+        box.className = 'p-3.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-900 border-2 border-rose-400';
+        box.innerHTML = `
+          <div class="font-extrabold text-rose-900 mb-1"><i class="fa-solid fa-clock text-rose-600 mr-1"></i> TIJAABADA (DEMO) WAY DHAMMAATAY</div>
+          <div>Muddadii 1 bil ahayd (30 maalmood) ee Tijaabada (Demo) shirkadda <strong>${companyObj.name}</strong> way dhammaatay (${getDemoExpiryDateStr(companyObj)}). Fadlan la xiriir Maamulka Platform-ka Xogmaal si aad u kordhiso ama u qaadato xirmo rasmi ah (Normal / Advance / Super Advance).</div>
+        `;
+        box.classList.remove('hidden');
+        return;
+      }
+
       const userTier = matchedUser.accountTier || 'User';
       if (selectedTier && userTier !== selectedTier) {
         box.className = 'p-3.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-300';
@@ -2713,8 +2847,11 @@
       const newUserId = `usr_${Date.now() + 1}`;
       const adminPreset = ROLE_PRESETS['Super Admin'];
 
+      const isDemoSignup = chosenPlan === 'demo';
+      const todayIso = new Date().toISOString().slice(0, 10);
       const nextMonthDate = new Date();
       nextMonthDate.setDate(nextMonthDate.getDate() + 30);
+      const expiryIso = nextMonthDate.toISOString().slice(0, 10);
 
       appState.companies.push({
         id: newCompanyId,
@@ -2722,11 +2859,16 @@
         ownerName: fullName,
         ownerUserId: newUserId,
         plan: chosenPlan,
+        isDemo: isDemoSignup,
+        createdAt: todayIso,
+        demoStartDate: isDemoSignup ? todayIso : '',
+        demoExpiresAt: isDemoSignup ? expiryIso : '',
+        subscriptionPrice: isDemoSignup ? 0 : undefined,
         status: 'active',
         active: true,
-        billingStatus: 'paid',
-        nextDueDate: nextMonthDate.toISOString().slice(0, 10),
-        lastPaidDate: new Date().toISOString().slice(0, 10),
+        billingStatus: isDemoSignup ? 'demo' : 'paid',
+        nextDueDate: expiryIso,
+        lastPaidDate: isDemoSignup ? '' : todayIso,
         suspensionReason: ''
       });
 
@@ -2745,29 +2887,42 @@
       };
 
       appState.accessUsers.push(newCompanyAdmin);
-      appState.userDataById[newCompanyId] = createEmptyWorkspaceData(
+      const newWorkspaceData = createEmptyWorkspaceData(
         newCompanyId,
         fullName,
         companyName,
         '',
         chosenPlan
       );
+      if (isDemoSignup) {
+        newWorkspaceData.enabledModules = [...PLANS.demo.defaultModules];
+      }
+      appState.userDataById[newCompanyId] = newWorkspaceData;
       appState.selectedAccessUserId = newUserId;
 
       closeAuthModal();
       loadUserWorkspaceData(newUserId, fullName, companyName, '', chosenPlan);
+      if (isDemoSignup) {
+        PLANS.demo.defaultModules.forEach(mId => {
+          if (!appState.enabledModules.includes(mId)) appState.enabledModules.push(mId);
+        });
+      }
       const targetAfterSignup = window._pendingWorkspaceTabAfterAuth || 'overview';
       window._pendingWorkspaceTabAfterAuth = null;
       openWorkspaceDemo(targetAfterSignup);
       scheduleAutoSave(true);
-      pushRealtimeDatabaseUpdate('signup-company');
-      showToast(`Shirkadda "${companyName}" iyo akoonkaaga Admin (@${username}) waa la abuuray!`, 'success');
+      pushRealtimeDatabaseUpdate(isDemoSignup ? 'signup-demo-company' : 'signup-company');
+      if (isDemoSignup) {
+        showToast(`Workspace-ka Tijaabada (Demo) ee "${companyName}" waa la abuuray! Dhammaan modules-ku way kuu furan yihiin ilaa ${expiryIso} (1 bil).`, 'success');
+      } else {
+        showToast(`Shirkadda "${companyName}" iyo akoonkaaga Admin (@${username}) waa la abuuray!`, 'success');
+      }
     }
 
     // -----------------------------------------------------------------------
     // 6. WORKSPACE NAVIGATION & PLAN SWITCHING
     // -----------------------------------------------------------------------
-    const PLAN_TIER_RANK = { normal: 1, advance: 2, super: 3 };
+    const PLAN_TIER_RANK = { normal: 1, advance: 2, super: 3, demo: 3 };
 
     function getCompanyAssignedPlan(compObj) {
       if (compObj && compObj.plan && PLAN_TIER_RANK[compObj.plan]) {
@@ -2788,6 +2943,11 @@
       if (st !== 'active') {
         backToLanding();
         showToast(`Shirkadda "${compObj.name}" waa ${st === 'suspended' ? 'la hakiyay' : 'la joojiyay'}. Lama geli karo workspace-ka.`, 'error');
+        return;
+      }
+      if (isDemoExpired(compObj)) {
+        backToLanding();
+        showToast(`Tijaabada (Demo) ee "${compObj.name}" way dhammaatay (${getDemoExpiryDateStr(compObj)}). Fadlan la xiriir Maamulka Platform-ka.`, 'error');
         return;
       }
 
@@ -2929,8 +3089,14 @@
           : 'px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-indigo-600 text-white';
       }
 
-      document.getElementById('sidebar-plan-label').textContent = `Xirmada: ${plan.name}`;
-      document.getElementById('sidebar-limit-label').textContent = plan.maxModules === 99 ? 'Unlimited' : `Max ${plan.maxModules} Modules`;
+      if (isDemoCompany(activeCompany)) {
+        const dLeft = getDemoDaysRemaining(activeCompany);
+        document.getElementById('sidebar-plan-label').textContent = `Tijaabo (Demo) — ${dLeft > 0 ? `${dLeft} maalmood` : 'Dhammaaday'}`;
+        document.getElementById('sidebar-limit-label').textContent = dLeft > 0 ? `Ilaa ${getDemoExpiryDateStr(activeCompany)}` : 'Wuu dhammaaday';
+      } else {
+        document.getElementById('sidebar-plan-label').textContent = `Xirmada: ${plan.name}`;
+        document.getElementById('sidebar-limit-label').textContent = plan.maxModules === 99 ? 'Unlimited' : `Max ${plan.maxModules} Modules`;
+      }
       document.getElementById('active-mod-counter').textContent = plan.maxModules === 99
         ? `${appState.enabledModules.length}/∞`
         : `${appState.enabledModules.length}/${plan.maxModules}`;
@@ -3042,6 +3208,16 @@
         syncWorkspaceHeader();
       }
       switchWorkspaceTab('accounting');
+    }
+
+    function openDocumentationDirect(subTab = 'list') {
+      appState.activeDocSubTab = subTab;
+      if (!appState.enabledModules.includes('documentation')) {
+        appState.enabledModules.push('documentation');
+        renderWorkspaceSidebarModules();
+        syncWorkspaceHeader();
+      }
+      switchWorkspaceTab('documentation');
     }
 
     // -----------------------------------------------------------------------
@@ -7577,7 +7753,8 @@
         menuItems: [
           { key: 'list', label: 'Liiska Macaamiisha', icon: 'fa-address-book', badge: clients.length, onClick: "setCustomerSubTab('list')" },
           { key: 'add', label: 'Ku Dar Macmiil', icon: 'fa-user-plus', onClick: "setCustomerSubTab('add')" },
-          { key: 'reports', label: 'Warbixinta Macaamiisha', icon: 'fa-chart-pie', onClick: "setCustomerSubTab('reports')" }
+          { key: 'reports', label: 'Warbixinta Macaamiisha', icon: 'fa-chart-pie', onClick: "setCustomerSubTab('reports')" },
+          { key: 'docs', label: 'Dukumiintiyada', icon: 'fa-file-lines', onClick: "openDocumentationDirect()" }
         ],
         bodyHtml
       });
@@ -7791,7 +7968,8 @@
         menuItems: [
           { key: 'list', label: 'Liiska Vendors-ka', icon: 'fa-building', badge: vendors.length, onClick: "setVendorSubTab('list')" },
           { key: 'add', label: 'Ku Dar Vendor', icon: 'fa-plus-circle', onClick: "setVendorSubTab('add')" },
-          { key: 'orders', label: 'Dalabyada & Deymaha (AP)', icon: 'fa-file-invoice-dollar', badge: purchaseOrders.length, onClick: "setVendorSubTab('orders')" }
+          { key: 'orders', label: 'Dalabyada & Deymaha (AP)', icon: 'fa-file-invoice-dollar', badge: purchaseOrders.length, onClick: "setVendorSubTab('orders')" },
+          { key: 'docs', label: 'Dukumiintiyada', icon: 'fa-file-lines', onClick: "openDocumentationDirect()" }
         ],
         bodyHtml
       });
@@ -12044,13 +12222,17 @@
       };
       const allComps = appState.companies || [];
       const totalCompanies = allComps.length;
-      const activePaidCount = allComps.filter(c => getCompanyEffectiveStatus(c) === 'active' && c.billingStatus === 'paid').length;
-      const overdueCount = allComps.filter(c => c.billingStatus === 'overdue').length;
+      const demoCompanies = allComps.filter(c => isDemoCompany(c));
+      const demoActiveCount = demoCompanies.filter(c => getCompanyEffectiveStatus(c) === 'active' && !isDemoExpired(c)).length;
+      const demoExpiredCount = demoCompanies.filter(c => isDemoExpired(c)).length;
+      const activePaidCount = allComps.filter(c => !isDemoCompany(c) && getCompanyEffectiveStatus(c) === 'active' && c.billingStatus === 'paid').length;
+      const overdueCount = allComps.filter(c => !isDemoCompany(c) && c.billingStatus === 'overdue').length;
       const suspendedOrTermCount = allComps.filter(c => getCompanyEffectiveStatus(c) !== 'active').length;
 
       let totalMRR = 0;
       let pendingDues = 0;
       allComps.forEach(c => {
+        if (isDemoCompany(c)) return;
         const eff = getEffectivePlanPrice(c.plan, c.billingCycle === 'yearly');
         const planPrice = (typeof c.subscriptionPrice === 'number' && isFinite(c.subscriptionPrice)) ? c.subscriptionPrice : eff.finalPrice;
         const st = getCompanyEffectiveStatus(c);
@@ -12138,7 +12320,7 @@
           <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
             <div class="text-xs font-bold uppercase text-slate-400">Shirkadaha Guud (Companies)</div>
             <div class="mt-1.5 font-display font-extrabold text-2xl text-slate-900">${totalCompanies} Shirkadood</div>
-            <div class="text-[11px] text-emerald-700 font-semibold mt-0.5">${activePaidCount} Paid & Active</div>
+            <div class="text-[11px] text-emerald-700 font-semibold mt-0.5">${activePaidCount} Paid & Active • ${demoActiveCount} Demo${demoExpiredCount > 0 ? ` (${demoExpiredCount} dhammaaday)` : ''}</div>
           </div>
           <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
             <div class="text-xs font-bold uppercase text-slate-400">Lacag Bixin La'aan (Overdue)</div>
@@ -12224,22 +12406,35 @@
             <tbody class="divide-y divide-slate-100">
               ${allComps.map(c => {
                 const st = getCompanyEffectiveStatus(c);
+                const isDemo = isDemoCompany(c);
+                const demoDaysLeft = isDemo ? getDemoDaysRemaining(c) : null;
+                const demoExp = isDemo && demoDaysLeft <= 0;
                 const isYearlyComp = c.billingCycle === 'yearly';
                 const eff = getEffectivePlanPrice(c.plan, isYearlyComp);
                 const hasStoredFee = typeof c.subscriptionPrice === 'number' && isFinite(c.subscriptionPrice);
-                const currentFee = hasStoredFee ? c.subscriptionPrice : eff.finalPrice;
-                const currentBase = (typeof c.basePrice === 'number' && isFinite(c.basePrice)) ? c.basePrice : eff.base;
-                const currentDisc = (typeof c.discountPct === 'number' && isFinite(c.discountPct)) ? c.discountPct : eff.disc;
-                const currentDiscLabel = c.discountLabel !== undefined ? c.discountLabel : eff.label;
-                const isOutdated = hasStoredFee && (Math.abs(currentFee - eff.finalPrice) > 0.001 || Math.abs(currentBase - eff.base) > 0.001 || currentDisc !== eff.disc);
+                const currentFee = isDemo ? 0 : (hasStoredFee ? c.subscriptionPrice : eff.finalPrice);
+                const currentBase = isDemo ? 0 : ((typeof c.basePrice === 'number' && isFinite(c.basePrice)) ? c.basePrice : eff.base);
+                const currentDisc = isDemo ? 0 : ((typeof c.discountPct === 'number' && isFinite(c.discountPct)) ? c.discountPct : eff.disc);
+                const currentDiscLabel = isDemo ? '' : (c.discountLabel !== undefined ? c.discountLabel : eff.label);
+                const isOutdated = !isDemo && hasStoredFee && (Math.abs(currentFee - eff.finalPrice) > 0.001 || Math.abs(currentBase - eff.base) > 0.001 || currentDisc !== eff.disc);
+                const statusBadgeClass = st !== 'active'
+                  ? (st === 'suspended' ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-rose-100 text-rose-800 border border-rose-300')
+                  : (demoExp ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-50 text-emerald-700 border border-emerald-200');
+                const statusBadgeText = st !== 'active'
+                  ? (st === 'suspended' ? 'SUSPENDED' : 'TERMINATED')
+                  : (demoExp ? 'DEMO EXPIRED' : (isDemo ? 'DEMO ACTIVE' : 'ACTIVE'));
                 return `
-                  <tr class="hover:bg-slate-50">
+                  <tr class="hover:bg-slate-50 ${isDemo ? 'bg-indigo-50/20' : ''}">
                     <td class="px-4 py-3.5">
-                      <div class="font-bold text-slate-900">${c.name}</div>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="font-bold text-slate-900">${c.name}</span>
+                        ${isDemo ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">DEMO</span>` : ''}
+                      </div>
                       <div class="text-[11px] text-slate-500">${c.ownerName || 'Admin'} • ID: <span class="font-mono">${c.id}</span></div>
                     </td>
                     <td class="px-4 py-3.5">
                       <select onchange="changePlatformCompanyPlan('${c.id}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
+                        <option value="demo" ${c.plan === 'demo' ? 'selected' : ''}>Tijaabo (Demo — $0 / 1 Bil)</option>
                         ${['normal', 'advance', 'super'].map(k => {
                           const e = getEffectivePlanPrice(k, isYearlyComp);
                           const lbl = e.disc > 0
@@ -12250,28 +12445,47 @@
                       </select>
                     </td>
                     <td class="px-4 py-3.5">
-                      <div class="flex flex-col items-start gap-1">
-                        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${c.billingStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                          ${c.billingStatus === 'paid' ? 'PAID ✓' : 'OVERDUE ⚠'}
-                        </span>
-                        <div class="text-[11px] font-bold text-slate-700 flex flex-wrap items-center gap-1">
-                          ${currentDisc > 0 ? `<span class="line-through text-slate-400 font-normal">$${fmtSubPrice(currentBase)}</span>` : ''}
-                          <span>$${fmtSubPrice(currentFee)}/${isYearlyComp ? 'sano' : 'bil'}</span>
-                          ${currentDisc > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">${escapeProdAttr(currentDiscLabel || `${currentDisc}% OFF`)}</span>` : ''}
+                      ${isDemo ? `
+                        <div class="flex flex-col items-start gap-1">
+                          <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                            DEMO (BILAASH)
+                          </span>
+                          <div class="text-[11px] font-bold text-slate-600">$0 • 1 Bil</div>
                         </div>
-                        ${isOutdated ? `<span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Cusub: $${fmtSubPrice(eff.finalPrice)}${eff.disc > 0 ? ` (-${eff.disc}%)` : ''}</span>` : ''}
-                      </div>
+                      ` : `
+                        <div class="flex flex-col items-start gap-1">
+                          <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${c.billingStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                            ${c.billingStatus === 'paid' ? 'PAID ✓' : 'OVERDUE ⚠'}
+                          </span>
+                          <div class="text-[11px] font-bold text-slate-700 flex flex-wrap items-center gap-1">
+                            ${currentDisc > 0 ? `<span class="line-through text-slate-400 font-normal">$${fmtSubPrice(currentBase)}</span>` : ''}
+                            <span>$${fmtSubPrice(currentFee)}/${isYearlyComp ? 'sano' : 'bil'}</span>
+                            ${currentDisc > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">${escapeProdAttr(currentDiscLabel || `${currentDisc}% OFF`)}</span>` : ''}
+                          </div>
+                          ${isOutdated ? `<span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Cusub: $${fmtSubPrice(eff.finalPrice)}${eff.disc > 0 ? ` (-${eff.disc}%)` : ''}</span>` : ''}
+                        </div>
+                      `}
                     </td>
-                    <td class="px-4 py-3.5 font-mono text-xs text-slate-600">${c.nextDueDate || '2027-01-15'}</td>
+                    <td class="px-4 py-3.5 text-xs text-slate-600">
+                      ${isDemo ? `
+                        <div class="space-y-0.5">
+                          <div class="text-[11px] text-slate-500">Bilow: <span class="font-mono font-semibold text-slate-700">${c.demoStartDate || c.createdAt || '—'}</span></div>
+                          <div class="text-[11px] text-slate-500">Dhammaad: <span class="font-mono font-semibold text-slate-700">${getDemoExpiryDateStr(c) || '—'}</span></div>
+                          <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${demoExp ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
+                            ${demoExp ? 'Wuu dhammaaday' : `${demoDaysLeft} maalmood haray`}
+                          </span>
+                        </div>
+                      ` : `<span class="font-mono">${c.nextDueDate || '2027-01-15'}</span>`}
+                    </td>
                     <td class="px-4 py-3.5">
-                      <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${st === 'active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (st === 'suspended' ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-rose-100 text-rose-800 border border-rose-300')}">
-                        ${st === 'active' ? 'ACTIVE' : (st === 'suspended' ? 'SUSPENDED' : 'TERMINATED')}
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${statusBadgeClass}">
+                        ${statusBadgeText}
                       </span>
                     </td>
                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                       <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
                         <button type="button" onclick="markCompanyPaidAndRenew('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
-                          Mark Paid & Renew
+                          ${isDemo ? 'Kordhi Demo (+30)' : 'Mark Paid & Renew'}
                         </button>
                         <button type="button" onclick="markCompanyOverdue('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold">
                           Overdue
@@ -12437,19 +12651,39 @@
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
       loadSavedPlanPricing();
-      const eff = getEffectivePlanPrice(newPlan, comp.billingCycle === 'yearly');
       comp.plan = newPlan;
-      comp.basePrice = eff.base;
-      comp.discountPct = eff.disc;
-      comp.discountLabel = eff.label;
-      comp.subscriptionPrice = eff.finalPrice;
       comp.subscriptionUpdatedAt = new Date().toISOString();
+      if (newPlan === 'demo') {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const expDate = new Date();
+        expDate.setDate(expDate.getDate() + 30);
+        const expIso = expDate.toISOString().slice(0, 10);
+        comp.isDemo = true;
+        comp.billingStatus = 'demo';
+        comp.basePrice = 0;
+        comp.discountPct = 0;
+        comp.discountLabel = '';
+        comp.subscriptionPrice = 0;
+        if (!comp.demoStartDate) comp.demoStartDate = comp.createdAt || todayIso;
+        comp.demoExpiresAt = expIso;
+        comp.nextDueDate = expIso;
+      } else {
+        const eff = getEffectivePlanPrice(newPlan, comp.billingCycle === 'yearly');
+        comp.isDemo = false;
+        if (comp.billingStatus === 'demo') comp.billingStatus = 'paid';
+        comp.demoExpiresAt = '';
+        comp.basePrice = eff.base;
+        comp.discountPct = eff.disc;
+        comp.discountLabel = eff.label;
+        comp.subscriptionPrice = eff.finalPrice;
+      }
       if (appState.userDataById[companyId]) {
         appState.userDataById[companyId].selectedPlan = newPlan;
       }
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('platform-change-plan');
-      showToast(`Xirmada ${comp.name} waxaa laga dhigay ${PLANS[newPlan].name} ($${Number.isInteger(eff.finalPrice) ? eff.finalPrice : eff.finalPrice.toFixed(2)}).`, 'info');
+      const priceLabel = newPlan === 'demo' ? 'Bilaash • 1 Bil' : `$${Number.isInteger(comp.subscriptionPrice) ? comp.subscriptionPrice : Number(comp.subscriptionPrice || 0).toFixed(2)}`;
+      showToast(`Xirmada ${comp.name} waxaa laga dhigay ${PLANS[newPlan].name} (${priceLabel}).`, 'info');
       renderPlatformAdminModalContent();
     }
 
@@ -12463,6 +12697,7 @@
       const nowIso = new Date().toISOString();
       let updatedCount = 0;
       comps.forEach(c => {
+        if (isDemoCompany(c)) return;
         const eff = getEffectivePlanPrice(c.plan, c.billingCycle === 'yearly');
         const changed = (
           c.subscriptionPrice !== eff.finalPrice ||
@@ -12499,19 +12734,35 @@
     function markCompanyPaidAndRenew(companyId) {
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
-      const nextDate = new Date();
-      nextDate.setDate(nextDate.getDate() + 30);
+      const isDemo = isDemoCompany(comp);
+      let baseDate = new Date();
+      if (isDemo && getDemoExpiryDateStr(comp)) {
+        const currentExp = new Date(`${getDemoExpiryDateStr(comp)}T00:00:00`);
+        if (!isNaN(currentExp.getTime()) && currentExp.getTime() > baseDate.getTime()) {
+          baseDate = currentExp;
+        }
+      }
+      baseDate.setDate(baseDate.getDate() + 30);
+      const newExpiryIso = baseDate.toISOString().slice(0, 10);
 
-      comp.billingStatus = 'paid';
+      comp.billingStatus = isDemo ? 'demo' : 'paid';
       comp.status = 'active';
       comp.active = true;
       comp.suspensionReason = '';
-      comp.lastPaidDate = new Date().toISOString().slice(0, 10);
-      comp.nextDueDate = nextDate.toISOString().slice(0, 10);
+      if (isDemo) {
+        comp.demoExpiresAt = newExpiryIso;
+      } else {
+        comp.lastPaidDate = new Date().toISOString().slice(0, 10);
+      }
+      comp.nextDueDate = newExpiryIso;
 
       scheduleAutoSave(true);
-      pushRealtimeDatabaseUpdate('platform-mark-paid');
-      showToast(`${comp.name}: Lacagta waa la xaqiijiyay (Paid), akoonkuna waa Active ✓`, 'success');
+      pushRealtimeDatabaseUpdate(isDemo ? 'platform-extend-demo' : 'platform-mark-paid');
+      if (isDemo) {
+        showToast(`${comp.name}: Muddada Tijaabada (Demo) waxaa lagu kordhiyay 30 maalmood (ilaa ${newExpiryIso}) ✓`, 'success');
+      } else {
+        showToast(`${comp.name}: Lacagta waa la xaqiijiyay (Paid), akoonkuna waa Active ✓`, 'success');
+      }
       renderPlatformAdminModalContent();
     }
 
