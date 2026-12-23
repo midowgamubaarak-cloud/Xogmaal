@@ -188,6 +188,25 @@
       transition: all 0.12s ease;
     }
     .doc-toolbar-btn:hover { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+    .ws-sidebar-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 #f8fafc;
+    }
+    .ws-sidebar-scroll::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    .ws-sidebar-scroll::-webkit-scrollbar-track {
+      background: #f8fafc;
+      border-radius: 9999px;
+    }
+    .ws-sidebar-scroll::-webkit-scrollbar-thumb {
+      background-color: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .ws-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+      background-color: #94a3b8;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-600 selection:text-white">
@@ -340,13 +359,38 @@
 
       <!-- LOGIN FORM -->
       <form id="auth-login-form" onsubmit="handleUserLogin(event)" class="mt-5 space-y-4">
-        <div>
-          <label for="login-company-select" class="block text-xs font-bold text-indigo-900 mb-1">
-            <i class="fa-solid fa-building mr-1 text-indigo-600"></i>1. Dooro Shirkadda (Company / Workspace) *
+        <div class="relative" id="login-company-combobox">
+          <label for="login-company-search" class="block text-xs font-bold text-indigo-900 mb-1">
+            <i class="fa-solid fa-building mr-1 text-indigo-600"></i>1. Dooro ama Raadi Shirkadda (Company / Workspace) *
           </label>
-          <select id="login-company-select" onchange="onLoginCompanyOrTierChange()" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50/40 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600">
-            <!-- Populated dynamically -->
-          </select>
+          <input type="hidden" id="login-company-select" value="">
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass text-indigo-500 text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              type="text"
+              id="login-company-search"
+              autocomplete="off"
+              placeholder="Qor magaca shirkadda si aad u raadiso..."
+              onfocus="openLoginCompanyDropdown()"
+              oninput="handleLoginCompanySearchInput(this.value)"
+              onkeydown="handleLoginCompanySearchKeydown(event)"
+              class="w-full pl-9 pr-9 py-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50/40 text-xs sm:text-sm font-bold text-slate-900 placeholder:font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition-all"
+            >
+            <button
+              type="button"
+              id="login-company-clear-btn"
+              onclick="clearLoginCompanySearch()"
+              title="Nadiifi"
+              class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition-all"
+            >
+              <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+          </div>
+          <div
+            id="login-company-dropdown"
+            role="listbox"
+            class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-50 divide-y divide-slate-100"
+          ></div>
         </div>
 
         <div>
@@ -501,7 +545,7 @@
     <!-- Sticky Header -->
     <header class="sticky top-0 z-40 glass-nav border-b border-slate-200/80">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
-        <a href="#" class="flex items-center gap-3 group">
+        <a href="#home" onclick="switchLandingPage('home'); return false;" class="flex items-center gap-3 group">
           <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-emerald-500 flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
             <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"></polygon>
@@ -517,10 +561,14 @@
           </div>
         </a>
 
-        <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-          <a href="#modules-section" class="hover:text-indigo-600 transition-colors">Adeegyada / Modules</a>
-          <a href="#subscription-section" class="hover:text-indigo-600 transition-colors font-semibold text-indigo-700">Xirmooyinka (Plans)</a>
-          <button type="button" onclick="openPlatformAdminModal()" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm">
+        <nav class="hidden md:flex items-center gap-2 text-sm font-medium text-slate-600">
+          <button type="button" id="landing-nav-modules" onclick="switchLandingPage('modules')" class="px-3 py-2 rounded-xl hover:bg-slate-100 hover:text-indigo-600 transition-all whitespace-nowrap">
+            Adeegyada / Modules
+          </button>
+          <button type="button" id="landing-nav-plans" onclick="switchLandingPage('plans')" class="px-3 py-2 rounded-xl hover:bg-slate-100 hover:text-indigo-600 transition-all whitespace-nowrap">
+            Xirmooyinka (Plans)
+          </button>
+          <button type="button" onclick="openPlatformAdminModal()" class="ml-1 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap">
             <i class="fa-solid fa-crown text-amber-600"></i>
             <span>Maamulka Guud ee Platform-ka</span>
           </button>
@@ -531,6 +579,17 @@
             <i class="fa-solid fa-hard-drive"></i>
             <span id="landing-storage-badge-text">Xogta Waa Xafidan Tahay</span>
           </span>
+          <div class="relative inline-flex items-center shrink-0" title="Dooro Luuqadda / Select Language">
+            <i class="fa-solid fa-globe text-indigo-600 text-xs absolute left-2.5 pointer-events-none"></i>
+            <select id="landing-lang-select" onchange="setXogmaalLanguage(this.value)" aria-label="Language" class="pl-7 pr-2 py-2 sm:py-2.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+              <option value="so">Soomaali</option>
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+              <option value="fr">Français</option>
+              <option value="es">Español</option>
+              <option value="de">Deutsch</option>
+            </select>
+          </div>
           <button type="button" onclick="openAuthModal('login')" class="px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl shadow-sm transition-all flex items-center gap-2">
             <i class="fa-solid fa-right-to-bracket text-indigo-600"></i>
             <span>Log In</span>
@@ -541,10 +600,19 @@
           </button>
         </div>
       </div>
+      <!-- Mobile Page Switcher -->
+      <nav class="md:hidden border-t border-slate-200/80 bg-white/90 px-3 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <button type="button" id="landing-mobile-nav-modules" onclick="switchLandingPage('modules')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-semibold text-xs whitespace-nowrap shrink-0 transition-all">
+          Adeegyada / Modules
+        </button>
+        <button type="button" id="landing-mobile-nav-plans" onclick="switchLandingPage('plans')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-semibold text-xs whitespace-nowrap shrink-0 transition-all">
+          Xirmooyinka (Plans)
+        </button>
+      </nav>
     </header>
 
-    <!-- Hero Section -->
-    <section class="relative overflow-hidden bg-white border-b border-slate-200/80">
+    <!-- Page 1: Xogmaal OS Platform (Hero Section) -->
+    <section id="home-section" data-landing-page="home" class="relative overflow-hidden bg-white border-b border-slate-200/80 flex-1 flex items-center">
       <div class="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none"></div>
       <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 sm:pt-20 sm:pb-24">
         <div class="grid lg:grid-cols-12 gap-12 items-center">
@@ -572,6 +640,7 @@
                 <span>Maamulka Guud ee Platform-ka</span>
               </button>
             </div>
+
           </div>
 
           <div class="lg:col-span-5">
@@ -600,8 +669,8 @@
       </div>
     </section>
 
-    <!-- Modules Showcase Section -->
-    <section id="modules-section" class="py-16 bg-slate-50 border-b border-slate-200">
+    <!-- Page 2: Adeegyada / Modules -->
+    <section id="modules-section" data-landing-page="modules" class="hidden flex-1 py-12 sm:py-16 bg-slate-50 border-b border-slate-200">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center max-w-3xl mx-auto mb-12">
           <h2 class="font-display font-extrabold text-2xl sm:text-4xl text-slate-900">Waxa uu Xogmaal u qaban karo Qofka & Ganacsiga</h2>
@@ -611,8 +680,8 @@
       </div>
     </section>
 
-    <!-- Subscription Selection + Sign Up Tab -->
-    <section id="subscription-section" class="py-16 sm:py-24 bg-gradient-to-b from-slate-50 to-indigo-50/40">
+    <!-- Page 3: Xirmooyinka (Plans) -->
+    <section id="subscription-section" data-landing-page="plans" class="hidden flex-1 py-12 sm:py-16 bg-gradient-to-b from-slate-50 to-indigo-50/40">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="text-center max-w-3xl mx-auto mb-10">
           <span class="text-xs font-bold uppercase tracking-widest text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
@@ -733,7 +802,7 @@
           <span class="font-display font-bold text-white text-lg">Xogmaal</span>
           <span class="text-xs text-slate-500">© 2026 Xuquuqda oo dhan way xifdisan tahay.</span>
         </div>
-        <div class="flex items-center gap-4 text-xs">
+        <div class="flex flex-wrap items-center justify-center gap-4 text-xs">
           <button type="button" onclick="openAuthModal('login')" class="text-indigo-400 hover:text-indigo-300 font-semibold">Log In</button>
           <button type="button" onclick="openAuthModal('signup')" class="text-emerald-400 hover:text-emerald-300 font-semibold">Sign Up</button>
           <button type="button" onclick="openPlatformAdminModal()" class="text-amber-400 hover:text-amber-300 font-semibold">Maamulka Guud ee Platform-ka</button>
@@ -748,9 +817,9 @@
   <div id="workspace-view" class="hidden min-h-screen bg-slate-100 flex flex-col">
     
     <!-- Workspace Top Bar -->
-    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 no-print">
-      <div class="px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
+    <header class="bg-slate-900/95 backdrop-blur-md text-white border-b border-slate-800 shadow-md sticky top-0 z-30 no-print">
+      <div class="px-4 sm:px-6 py-3 sm:py-3.5 min-h-[76px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <div class="flex items-center gap-3 min-w-0">
           <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-slate-800">
             <i class="fa-solid fa-bars"></i>
           </button>
@@ -760,19 +829,19 @@
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <span id="ws-org-name" class="font-display font-bold text-sm sm:text-base text-white">Hilaac Trading & Tech Co.</span>
+                <span id="ws-org-name" class="font-display font-bold text-sm sm:text-base leading-tight text-white">Hilaac Trading & Tech Co.</span>
                 <span id="ws-rtdb-status-badge" onclick="openPlatformAdminModal()" title="Auto-Saved in LocalStorage + IndexedDB + Firebase Cloud" class="cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap shrink-0">
                   <i class="fa-solid fa-circle-check text-emerald-400"></i>
                   <span id="ws-rtdb-status-text">Auto-Saved ✓</span>
                 </span>
               </div>
-              <p class="text-[11px] text-slate-400 hidden sm:block">Xogmaal Modular OS • <span id="ws-user-name">Axmed Maxamed</span></p>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-snug hidden sm:block">Xogmaal Modular OS • <span id="ws-user-name">Axmed Maxamed</span></p>
             </div>
           </div>
         </div>
 
         <!-- Live Plan & User Switcher inside Workspace -->
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <div id="ws-admin-user-switcher" class="hidden xl:flex items-center gap-1.5 bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-700">
             <i class="fa-solid fa-user-shield text-emerald-400 text-xs"></i>
             <label for="ws-active-user-select" class="text-[11px] text-slate-400">Admin Switch:</label>
@@ -804,6 +873,18 @@
             <button type="button" onclick="switchWorkspacePlan('super')" id="ws-tier-super" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white">Super Advance</button>
           </div>
 
+          <div class="relative inline-flex items-center shrink-0" title="Dooro Luuqadda / Select Language">
+            <i class="fa-solid fa-globe text-emerald-400 text-xs absolute left-2.5 pointer-events-none"></i>
+            <select id="ws-lang-select" onchange="setXogmaalLanguage(this.value)" aria-label="Language" class="pl-7 pr-2 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+              <option value="so">Soomaali</option>
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+              <option value="fr">Français</option>
+              <option value="es">Español</option>
+              <option value="de">Deutsch</option>
+            </select>
+          </div>
+
           <button type="button" onclick="openCloseCompanyConfirmModal()" id="ws-close-company-btn" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all shrink-0 whitespace-nowrap" title="Xir workspace-ka shirkadda">
             <i class="fa-solid fa-right-from-bracket"></i>
             <span>Ka Bax Shirkadda</span>
@@ -821,8 +902,8 @@
     <div class="flex-1 flex relative">
       
       <!-- Sidebar Navigation -->
-      <aside id="ws-sidebar" class="fixed lg:static inset-y-0 left-0 z-20 w-64 bg-white border-r border-slate-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between pt-16 lg:pt-0 no-print">
-        <div class="p-4 space-y-6 overflow-y-auto">
+      <aside id="ws-sidebar" class="fixed lg:sticky lg:top-[76px] inset-y-0 left-0 z-20 w-64 lg:h-[calc(100vh-76px)] shrink-0 bg-white border-r border-slate-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between pt-16 lg:pt-0 no-print">
+        <div class="flex-1 min-h-0 p-4 space-y-6 overflow-auto ws-sidebar-scroll">
           
           <div>
             <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Xarunta Maamulka</p>
@@ -831,26 +912,12 @@
                 <i class="fa-solid fa-chart-pie w-4"></i>
                 <span>Guudmar (Dashboard)</span>
               </button>
-              <button type="button" onclick="switchWorkspaceTab('appstore')" id="nav-tab-appstore" class="ws-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
-                <span class="flex items-center gap-3">
-                  <i class="fa-solid fa-cubes-stacked w-4 text-emerald-600"></i>
-                  <span>Dhis / Daar Modules</span>
-                </span>
-                <span id="active-mod-counter" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">6/∞</span>
-              </button>
-              <button type="button" onclick="switchWorkspaceTab('access_roles')" id="nav-tab-access_roles" class="ws-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
-                <span class="flex items-center gap-3">
-                  <i class="fa-solid fa-user-lock w-4 text-indigo-600"></i>
-                  <span>Access & Roles</span>
-                </span>
-                <span id="access-users-counter" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">3</span>
-              </button>
             </nav>
           </div>
 
           <div>
             <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Qaybahaaga Furan (Apps)</p>
-            <nav id="ws-active-modules-nav" class="space-y-1">
+            <nav id="ws-active-modules-nav" class="space-y-1 min-w-max pr-2">
               <!-- Populated dynamically -->
             </nav>
           </div>
@@ -1373,7 +1440,7 @@
       },
       {
         id: 'vendors',
-        name: 'Vendors (Alaab-qeybiyeyaasha)',
+        name: 'Ka Soo Iibsiga (Alaab Qeybiyeyaasha)',
         subtitle: 'Suppliers, Dalabyada & Deymaha (AP)',
         icon: 'fa-truck-field',
         color: 'amber',
@@ -1405,7 +1472,7 @@
       },
       {
         id: 'procurement',
-        name: 'Iibka & Soo Iibsashada',
+        name: 'Iska Iibinta (Badeecadda)',
         subtitle: 'Bakhaarka Alaabta, POS & Qalabka',
         icon: 'fa-boxes-stacked',
         color: 'amber',
@@ -2584,9 +2651,203 @@
       switchAuthModalTab(mode);
     }
 
+    let loginCompanyHighlightedIdx = -1;
+    let loginCompanyVisibleItems = [];
+
+    function escapeHtmlCompany(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getCompanyBadgeMeta(c) {
+      const st = getCompanyEffectiveStatus(c);
+      if (st === 'suspended') {
+        return { text: 'HAKISAN', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+      }
+      if (st === 'terminated') {
+        return { text: 'LA JOOJIYAY', cls: 'bg-rose-100 text-rose-700 border-rose-200' };
+      }
+      if (isDemoCompany(c)) {
+        const daysLeft = getDemoDaysRemaining(c);
+        return daysLeft > 0
+          ? { text: `DEMO • ${daysLeft}m`, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+          : { text: 'DEMO DHAMMAADAY', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+      }
+      return null;
+    }
+
+    function renderLoginCompanyDropdown(query = '') {
+      const dropdown = document.getElementById('login-company-dropdown');
+      const hiddenEl = document.getElementById('login-company-select');
+      if (!dropdown) return;
+
+      const list = Array.isArray(appState.companies) ? appState.companies : [];
+      const q = (query || '').trim().toLowerCase();
+      const matched = q
+        ? list.filter(c => (c.name || '').toLowerCase().includes(q) || (c.id || '').toLowerCase().includes(q))
+        : list;
+
+      const MAX_RESULTS = 30;
+      const sliced = matched.slice(0, MAX_RESULTS);
+      loginCompanyVisibleItems = sliced;
+      loginCompanyHighlightedIdx = -1;
+
+      if (sliced.length === 0) {
+        dropdown.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500 text-center">Shirkad magacaas leh lama helin.</div>`;
+        return;
+      }
+
+      const selectedId = hiddenEl?.value || '';
+      const rowsHtml = sliced.map((c, idx) => {
+        const isSelected = c.id === selectedId;
+        const badge = getCompanyBadgeMeta(c);
+        const badgeHtml = badge
+          ? `<span class="shrink-0 px-1.5 py-0.5 text-[10px] font-bold rounded-md border ${badge.cls}">${escapeHtmlCompany(badge.text)}</span>`
+          : '';
+        return `
+          <button
+            type="button"
+            data-company-idx="${idx}"
+            data-company-id="${escapeHtmlCompany(c.id)}"
+            onclick="selectLoginCompany('${escapeHtmlCompany(c.id)}')"
+            class="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 text-xs sm:text-sm transition-colors ${isSelected ? 'bg-indigo-50 text-indigo-800 font-bold' : 'text-slate-800 hover:bg-slate-50 font-semibold'}"
+          >
+            <span class="truncate">${escapeHtmlCompany(c.name)}</span>
+            ${badgeHtml}
+          </button>`;
+      }).join('');
+
+      const remaining = matched.length - sliced.length;
+      const moreNote = remaining > 0
+        ? `<div class="px-3.5 py-2 text-[11px] text-slate-500 bg-slate-50 text-center">Waxaa jira ${remaining} shirkadood oo kale — sii qor magaca si aad u soo koobto.</div>`
+        : '';
+
+      dropdown.innerHTML = rowsHtml + moreNote;
+    }
+
+    function openLoginCompanyDropdown() {
+      const dropdown = document.getElementById('login-company-dropdown');
+      const searchEl = document.getElementById('login-company-search');
+      if (!dropdown) return;
+      renderLoginCompanyDropdown(searchEl?.value || '');
+      dropdown.classList.remove('hidden');
+    }
+
+    function closeLoginCompanyDropdown() {
+      const dropdown = document.getElementById('login-company-dropdown');
+      if (dropdown) dropdown.classList.add('hidden');
+      loginCompanyHighlightedIdx = -1;
+    }
+
+    function updateLoginCompanyClearBtn() {
+      const searchEl = document.getElementById('login-company-search');
+      const clearBtn = document.getElementById('login-company-clear-btn');
+      if (!clearBtn) return;
+      clearBtn.classList.toggle('hidden', !(searchEl && searchEl.value.length > 0));
+    }
+
+    function handleLoginCompanySearchInput(val) {
+      const hiddenEl = document.getElementById('login-company-select');
+      const list = Array.isArray(appState.companies) ? appState.companies : [];
+      const trimmed = (val || '').trim().toLowerCase();
+
+      if (!trimmed) {
+        if (hiddenEl) hiddenEl.value = '';
+      } else {
+        const exact = list.find(c => (c.name || '').toLowerCase() === trimmed);
+        if (hiddenEl) hiddenEl.value = exact ? exact.id : '';
+      }
+
+      updateLoginCompanyClearBtn();
+      renderLoginCompanyDropdown(val);
+      const dropdown = document.getElementById('login-company-dropdown');
+      if (dropdown) dropdown.classList.remove('hidden');
+      onLoginCompanyOrTierChange();
+    }
+
+    function clearLoginCompanySearch() {
+      const searchEl = document.getElementById('login-company-search');
+      const hiddenEl = document.getElementById('login-company-select');
+      if (searchEl) {
+        searchEl.value = '';
+        searchEl.focus();
+      }
+      if (hiddenEl) hiddenEl.value = '';
+      updateLoginCompanyClearBtn();
+      openLoginCompanyDropdown();
+      onLoginCompanyOrTierChange();
+    }
+
+    function selectLoginCompany(companyId) {
+      const list = Array.isArray(appState.companies) ? appState.companies : [];
+      const comp = list.find(c => c.id === companyId);
+      const hiddenEl = document.getElementById('login-company-select');
+      const searchEl = document.getElementById('login-company-search');
+      if (!comp) return;
+      if (hiddenEl) hiddenEl.value = comp.id;
+      if (searchEl) searchEl.value = comp.name;
+      updateLoginCompanyClearBtn();
+      closeLoginCompanyDropdown();
+      onLoginCompanyOrTierChange();
+    }
+
+    function handleLoginCompanySearchKeydown(e) {
+      const dropdown = document.getElementById('login-company-dropdown');
+      if (!dropdown) return;
+
+      if (e.key === 'Escape') {
+        closeLoginCompanyDropdown();
+        return;
+      }
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (dropdown.classList.contains('hidden')) {
+          openLoginCompanyDropdown();
+        }
+        if (loginCompanyVisibleItems.length === 0) return;
+
+        if (e.key === 'ArrowDown') {
+          loginCompanyHighlightedIdx = (loginCompanyHighlightedIdx + 1) % loginCompanyVisibleItems.length;
+        } else {
+          loginCompanyHighlightedIdx = loginCompanyHighlightedIdx <= 0
+            ? loginCompanyVisibleItems.length - 1
+            : loginCompanyHighlightedIdx - 1;
+        }
+
+        dropdown.querySelectorAll('[data-company-idx]').forEach((btn, i) => {
+          btn.classList.toggle('bg-indigo-100', i === loginCompanyHighlightedIdx);
+          if (i === loginCompanyHighlightedIdx) btn.scrollIntoView({ block: 'nearest' });
+        });
+        return;
+      }
+
+      if (e.key === 'Enter' && !dropdown.classList.contains('hidden')) {
+        if (loginCompanyHighlightedIdx >= 0 && loginCompanyVisibleItems[loginCompanyHighlightedIdx]) {
+          e.preventDefault();
+          selectLoginCompany(loginCompanyVisibleItems[loginCompanyHighlightedIdx].id);
+        } else if (loginCompanyVisibleItems.length === 1) {
+          e.preventDefault();
+          selectLoginCompany(loginCompanyVisibleItems[0].id);
+        }
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const combobox = document.getElementById('login-company-combobox');
+      if (combobox && !combobox.contains(e.target)) {
+        closeLoginCompanyDropdown();
+      }
+    });
+
     function populateLoginCompanyDropdown() {
-      const selectEl = document.getElementById('login-company-select');
-      if (!selectEl) return;
+      const hiddenEl = document.getElementById('login-company-select');
+      const searchEl = document.getElementById('login-company-search');
+      if (!hiddenEl) return;
 
       if (!appState.companies || appState.companies.length === 0) {
         appState.companies = [
@@ -2604,25 +2865,21 @@
         ];
       }
 
-      const previousSelection = selectEl.value;
-      selectEl.innerHTML = appState.companies
-        .map(c => {
-          const st = getCompanyEffectiveStatus(c);
-          let suffix = st === 'suspended' ? ' [HAKISAN — LACAG BIXIN LA\'AAN]' : (st === 'terminated' ? ' [LA JOOJIYAY]' : '');
-          if (!suffix && isDemoCompany(c)) {
-            const daysLeft = getDemoDaysRemaining(c);
-            suffix = daysLeft > 0 ? ` [DEMO — ${daysLeft} maalmood]` : ' [DEMO — WUU DHAMMAADAY]';
-          }
-          return `<option value="${c.id}">${c.name}${suffix}</option>`;
-        })
-        .join('');
+      const previousSelection = hiddenEl.value;
+      const existing = previousSelection ? appState.companies.find(c => c.id === previousSelection) : null;
+      const chosen = existing || appState.companies[0];
 
-      if (previousSelection && Array.from(selectEl.options).some(o => o.value === previousSelection)) {
-        selectEl.value = previousSelection;
-      } else if (selectEl.options.length > 0) {
-        selectEl.selectedIndex = 0;
+      if (chosen) {
+        hiddenEl.value = chosen.id;
+        if (searchEl) searchEl.value = chosen.name;
+      } else {
+        hiddenEl.value = '';
+        if (searchEl) searchEl.value = '';
       }
 
+      updateLoginCompanyClearBtn();
+      renderLoginCompanyDropdown('');
+      closeLoginCompanyDropdown();
       onLoginCompanyOrTierChange();
     }
 
@@ -2737,7 +2994,14 @@
 
     function handleUserLogin(e) {
       e.preventDefault();
-      const selectedCompanyId = document.getElementById('login-company-select')?.value || '';
+      let selectedCompanyId = document.getElementById('login-company-select')?.value || '';
+      if (!selectedCompanyId) {
+        const typedCompany = (document.getElementById('login-company-search')?.value || '').trim().toLowerCase();
+        if (typedCompany) {
+          const exactComp = (appState.companies || []).find(c => (c.name || '').toLowerCase() === typedCompany);
+          if (exactComp) selectedCompanyId = exactComp.id;
+        }
+      }
       const selectedTier = document.getElementById('login-selected-tier')?.value || 'Admin';
       const usernameInput = document.getElementById('login-username').value.trim();
       const passwordInput = document.getElementById('login-password').value;
@@ -2980,12 +3244,73 @@
       if (!isInitialRestore) scheduleAutoSave(true, false);
     }
 
+    let currentLandingPage = 'home';
+
+    function getLandingPageFromHash() {
+      const h = (window.location.hash || '').replace('#', '').toLowerCase();
+      if (h === 'modules' || h === 'modules-section') return 'modules';
+      if (h === 'plans' || h === 'subscription-section') return 'plans';
+      return 'home';
+    }
+
+    function switchLandingPage(pageKey, updateHash = true) {
+      const pageMap = {
+        home: 'home-section',
+        modules: 'modules-section',
+        plans: 'subscription-section'
+      };
+      const targetKey = pageMap[pageKey] ? pageKey : 'home';
+      currentLandingPage = targetKey;
+
+      Object.entries(pageMap).forEach(([key, sectionId]) => {
+        const sec = document.getElementById(sectionId);
+        if (sec) {
+          sec.classList.toggle('hidden', key !== targetKey);
+        }
+
+        const desktopBtn = document.getElementById(`landing-nav-${key}`);
+        if (desktopBtn) {
+          if (key === targetKey) {
+            desktopBtn.className = 'px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 font-bold transition-all whitespace-nowrap';
+          } else {
+            desktopBtn.className = 'px-3 py-2 rounded-xl hover:bg-slate-100 hover:text-indigo-600 transition-all whitespace-nowrap';
+          }
+        }
+
+        const mobileBtn = document.getElementById(`landing-mobile-nav-${key}`);
+        if (mobileBtn) {
+          if (key === targetKey) {
+            mobileBtn.className = 'px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-xs whitespace-nowrap shrink-0 transition-all';
+          } else {
+            mobileBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-semibold text-xs whitespace-nowrap shrink-0 transition-all';
+          }
+        }
+      });
+
+      if (updateHash) {
+        try {
+          if (window.location.hash !== `#${targetKey}`) {
+            history.replaceState(null, '', `#${targetKey}`);
+          }
+        } catch (e) {}
+      }
+
+      window.scrollTo(0, 0);
+    }
+
+    window.addEventListener('hashchange', () => {
+      const landingView = document.getElementById('landing-view');
+      if (landingView && !landingView.classList.contains('hidden')) {
+        switchLandingPage(getLandingPageFromHash(), false);
+      }
+    });
+
     function backToLanding() {
       snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
       document.documentElement.classList.remove('xogmaal-boot-ws');
       document.getElementById('workspace-view').classList.add('hidden');
       document.getElementById('landing-view').classList.remove('hidden');
-      window.scrollTo(0, 0);
+      switchLandingPage(currentLandingPage || 'home', false);
       scheduleAutoSave(true, false);
     }
 
@@ -3097,9 +3422,12 @@
         document.getElementById('sidebar-plan-label').textContent = `Xirmada: ${plan.name}`;
         document.getElementById('sidebar-limit-label').textContent = plan.maxModules === 99 ? 'Unlimited' : `Max ${plan.maxModules} Modules`;
       }
-      document.getElementById('active-mod-counter').textContent = plan.maxModules === 99
-        ? `${appState.enabledModules.length}/∞`
-        : `${appState.enabledModules.length}/${plan.maxModules}`;
+      const activeModCounter = document.getElementById('active-mod-counter');
+      if (activeModCounter) {
+        activeModCounter.textContent = plan.maxModules === 99
+          ? `${appState.enabledModules.length}/∞`
+          : `${appState.enabledModules.length}/${plan.maxModules}`;
+      }
 
       const assignedPlanForUi = getCompanyAssignedPlan(activeCompany);
       const tierLabels = { normal: 'Normal', advance: 'Advance', super: 'Super Advance' };
@@ -3125,8 +3453,254 @@
       });
     }
 
+    const expandedSidebarModules = new Set();
+
+    function getSidebarModuleSubItems(moduleId) {
+      if (String(moduleId).startsWith('custom_')) {
+        return [
+          { key: 'records', label: 'Xogta (Records)', icon: 'fa-table-list' },
+          { key: 'add', label: 'Ku Dar Xog', icon: 'fa-plus-circle' }
+        ];
+      }
+      const map = {
+        business: [
+          { key: 'add', label: 'Ku Dar Macmiil', icon: 'fa-user-plus' },
+          { key: 'reports', label: 'Warbixinta Macaamiisha', icon: 'fa-chart-pie' },
+          { key: 'list', label: 'Liiska Macaamiisha', icon: 'fa-address-book' },
+          { key: 'docs', label: 'Dokumentiska', icon: 'fa-folder-open' }
+        ],
+        vendors: [
+          { key: 'list', label: 'Liiska Vendors-ka', icon: 'fa-building' },
+          { key: 'add', label: 'Ku Dar Vendor', icon: 'fa-plus-circle' },
+          { key: 'purchase', label: 'Soo Iibsashada & Orders', icon: 'fa-truck-ramp-box' }
+        ],
+        accounting: [
+          {
+            key: 'journal_group',
+            label: 'General Journal',
+            icon: 'fa-book-journal-whills',
+            children: [
+              { key: 'journal_add', label: 'Diiwaan Gelin Journal', icon: 'fa-plus-circle' },
+              { key: 'journal_list', label: 'Fiiri Dhaqdhaqaaqa', icon: 'fa-list-check' }
+            ]
+          },
+          { key: 'ledgers', label: 'Ledgers', icon: 'fa-layer-group' },
+          { key: 'receivables_ar', label: 'Deynta Macaamiisha (AR)', icon: 'fa-hand-holding-dollar' },
+          { key: 'vendor_orders', label: 'Dalabyada & Deymaha (AP)', icon: 'fa-file-invoice-dollar' },
+          { key: 'trial_balance', label: 'Trial Balance', icon: 'fa-scale-balanced' },
+          { key: 'income_statement', label: 'Income Statement', icon: 'fa-chart-line' },
+          { key: 'balance_sheet', label: 'Balance Sheet', icon: 'fa-building-columns' },
+          { key: 'chart_of_accounts', label: 'Chart of Accounts', icon: 'fa-sitemap' }
+        ],
+        procurement: [
+          { key: 'pos', label: 'POS & Dambiisha Iibka', icon: 'fa-cart-shopping' },
+          { key: 'inventory', label: 'Bakhaarka (Inventory)', icon: 'fa-warehouse' },
+          { key: 'sales_history', label: 'Diiwaanka Iibka', icon: 'fa-receipt' }
+        ],
+        hr: [
+          { key: 'list', label: 'Liiska Shaqaalaha', icon: 'fa-users' },
+          { key: 'add', label: 'Ku Dar Shaqaale', icon: 'fa-user-plus' },
+          { key: 'payroll', label: 'Mushaharka (Payroll)', icon: 'fa-money-check-dollar' }
+        ],
+        education: [
+          { key: 'training', label: 'Tababarka Shaqaalaha', icon: 'fa-user-graduate' },
+          { key: 'list', label: 'Koorsooyinka', icon: 'fa-book-open' }
+        ],
+        documentation: [
+          { key: 'list', label: 'Dhammaan Dukumiintiyada', icon: 'fa-folder-open' },
+          { key: 'editor', label: 'Qor Dukumiinti (Word)', icon: 'fa-pen-nib' },
+          { key: 'upload', label: 'Upload Fayl', icon: 'fa-cloud-arrow-up' }
+        ],
+        production: [
+          { key: 'factory', label: 'Warshad Waxsoosaar', icon: 'fa-industry' },
+          { key: 'farm', label: 'Beeraha & Dalagga', icon: 'fa-wheat-awn' },
+          { key: 'list', label: 'Mashaariicda', icon: 'fa-diagram-project' },
+          { key: 'add', label: 'Ku Dar Mashruuc', icon: 'fa-plus-circle' }
+        ]
+      };
+      return map[moduleId] || [];
+    }
+
+    function getActiveSubTabForModule(moduleId) {
+      if (moduleId === 'business') return appState.activeCustomerSubTab || 'list';
+      if (moduleId === 'vendors') return appState.activeVendorSubTab || 'list';
+      if (moduleId === 'accounting') return appState.activeAccountingSubTab || 'journal';
+      if (moduleId === 'procurement') return appState.activeProcurementSubTab || 'pos';
+      if (moduleId === 'hr') return appState.activeHRSubTab || 'list';
+      if (moduleId === 'education') return appState.activeEduSubTab || 'list';
+      if (moduleId === 'production') return appState.activeProdSubTab || 'list';
+      if (moduleId === 'documentation') return appState.activeDocSubTab || 'list';
+      if (String(moduleId).startsWith('custom_')) return appState.activeCustomSubTab || 'records';
+      return '';
+    }
+
+    const expandedSidebarSubGroups = new Set(['accounting:journal_group']);
+
+    function toggleSidebarModuleDropdown(moduleId) {
+      if (expandedSidebarModules.has(moduleId)) {
+        expandedSidebarModules.delete(moduleId);
+      } else {
+        expandedSidebarModules.add(moduleId);
+      }
+      renderWorkspaceSidebarModules();
+    }
+
+    function toggleSidebarSubGroup(moduleId, groupKey) {
+      const k = `${moduleId}:${groupKey}`;
+      if (expandedSidebarSubGroups.has(k)) {
+        expandedSidebarSubGroups.delete(k);
+      } else {
+        expandedSidebarSubGroups.add(k);
+      }
+      renderWorkspaceSidebarModules();
+    }
+
+    function openSidebarModuleSubItem(moduleId, subKey) {
+      expandedSidebarModules.add(moduleId);
+
+      if (moduleId === 'business') {
+        if (subKey === 'docs') {
+          openDocumentationDirect('list');
+          return;
+        }
+        appState.activeCustomerSubTab = subKey;
+      } else if (moduleId === 'vendors') {
+        if (subKey === 'purchase') {
+          appState.activeProcurementSubTab = 'purchase';
+          if (!appState.enabledModules.includes('procurement')) {
+            appState.enabledModules.push('procurement');
+          }
+          switchWorkspaceTab('procurement');
+          return;
+        }
+        appState.activeVendorSubTab = subKey;
+      } else if (moduleId === 'accounting') {
+        if (subKey === 'vendor_orders') {
+          appState.activeVendorSubTab = 'orders';
+          if (!appState.enabledModules.includes('vendors')) {
+            appState.enabledModules.push('vendors');
+          }
+          switchWorkspaceTab('vendors');
+          return;
+        }
+        if (subKey === 'journal_add' || subKey === 'journal_list' || subKey === 'journal') {
+          expandedSidebarSubGroups.add('accounting:journal_group');
+        }
+        appState.activeAccountingSubTab = subKey;
+      } else if (moduleId === 'procurement') {
+        appState.activeProcurementSubTab = subKey;
+      } else if (moduleId === 'hr') {
+        appState.activeHRSubTab = subKey;
+      } else if (moduleId === 'education') {
+        appState.activeEduSubTab = subKey;
+      } else if (moduleId === 'production') {
+        appState.activeProdSubTab = subKey;
+      } else if (moduleId === 'documentation') {
+        appState.activeDocSubTab = subKey;
+      } else if (String(moduleId).startsWith('custom_')) {
+        appState.activeCustomSubTab = subKey;
+      }
+
+      switchWorkspaceTab(moduleId);
+    }
+
+    function renderSidebarAccordionItem(m, iconColorClass) {
+      const subItems = getSidebarModuleSubItems(m.id);
+      const isTabActive = appState.activeWorkspaceTab === m.id;
+      const isOpen = expandedSidebarModules.has(m.id);
+      const activeSubKey = getActiveSubTabForModule(m.id);
+
+      if (subItems.length === 0) {
+        return `
+          <button type="button" onclick="switchWorkspaceTab('${m.id}')" id="nav-tab-${m.id}" class="ws-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold ${isTabActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'}">
+            <i class="fa-solid ${m.icon} w-4 ${iconColorClass}"></i>
+            <span class="whitespace-nowrap">${m.name}</span>
+          </button>`;
+      }
+
+      const subHtml = subItems.map(item => {
+        if (item.children && item.children.length > 0) {
+          const groupId = `${m.id}:${item.key}`;
+          const isChildMatch = isTabActive && (
+            item.children.some(ch => ch.key === activeSubKey) ||
+            (item.key === 'journal_group' && activeSubKey === 'journal')
+          );
+          const isGroupOpen = expandedSidebarSubGroups.has(groupId);
+          const childrenHtml = item.children.map(ch => {
+            const isChActive = isTabActive && (
+              activeSubKey === ch.key ||
+              (ch.key === 'journal_list' && activeSubKey === 'journal')
+            );
+            return `
+              <button
+                type="button"
+                onclick="openSidebarModuleSubItem('${m.id}', '${ch.key}')"
+                class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] transition-all ${isChActive ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'}"
+              >
+                <i class="fa-solid ${ch.icon} w-3 text-[10px] ${isChActive ? 'text-indigo-600' : 'text-slate-400'}"></i>
+                <span class="whitespace-nowrap">${ch.label}</span>
+              </button>`;
+          }).join('');
+
+          return `
+            <div class="space-y-0.5">
+              <button
+                type="button"
+                onclick="toggleSidebarSubGroup('${m.id}', '${item.key}')"
+                aria-expanded="${isGroupOpen ? 'true' : 'false'}"
+                class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-all ${isChildMatch ? 'bg-indigo-50/70 text-indigo-700 font-bold' : 'text-slate-700 hover:bg-slate-100 font-semibold'}"
+              >
+                <span class="flex items-center gap-2.5 whitespace-nowrap">
+                  <i class="fa-solid ${item.icon} w-3.5 text-[11px] shrink-0 ${isChildMatch ? 'text-indigo-600' : 'text-slate-400'}"></i>
+                  <span class="whitespace-nowrap">${item.label}</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[9px] shrink-0 text-slate-400 transition-transform duration-200 ${isGroupOpen ? 'rotate-180 text-indigo-600' : ''}"></i>
+              </button>
+              <div class="${isGroupOpen ? 'block' : 'hidden'} ml-3.5 pl-2 border-l border-indigo-100 space-y-0.5 py-0.5">
+                ${childrenHtml}
+              </div>
+            </div>`;
+        }
+
+        const isCrossActive =
+          (m.id === 'vendors' && item.key === 'purchase' && appState.activeWorkspaceTab === 'procurement' && appState.activeProcurementSubTab === 'purchase') ||
+          (m.id === 'accounting' && item.key === 'vendor_orders' && appState.activeWorkspaceTab === 'vendors' && appState.activeVendorSubTab === 'orders');
+        const isSubActive = isCrossActive || (isTabActive && activeSubKey === item.key);
+        return `
+          <button
+            type="button"
+            onclick="openSidebarModuleSubItem('${m.id}', '${item.key}')"
+            class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-all ${isSubActive ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'}"
+          >
+            <i class="fa-solid ${item.icon} w-3.5 text-[11px] ${isSubActive ? 'text-indigo-600' : 'text-slate-400'}"></i>
+            <span class="whitespace-nowrap">${item.label}</span>
+          </button>`;
+      }).join('');
+
+      return `
+        <div class="space-y-0.5">
+          <button
+            type="button"
+            onclick="toggleSidebarModuleDropdown('${m.id}')"
+            id="nav-tab-${m.id}"
+            aria-expanded="${isOpen ? 'true' : 'false'}"
+            class="ws-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${isTabActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'}"
+          >
+            <span class="flex items-center gap-3 whitespace-nowrap">
+              <i class="fa-solid ${m.icon} w-4 shrink-0 ${iconColorClass}"></i>
+              <span class="whitespace-nowrap">${m.name}</span>
+            </span>
+            <i class="fa-solid fa-chevron-down text-[10px] shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180 text-indigo-600' : ''}"></i>
+          </button>
+          <div class="${isOpen ? 'block' : 'hidden'} ml-5 pl-2.5 border-l-2 border-indigo-100 space-y-0.5 py-0.5">
+            ${subHtml}
+          </div>
+        </div>`;
+    }
+
     function renderWorkspaceSidebarModules() {
       const nav = document.getElementById('ws-active-modules-nav');
+      if (!nav) return;
       const activeUser = getCurrentAccessUser();
       const activeObjs = MODULES_CATALOG.filter(m => {
         if (!appState.enabledModules.includes(m.id)) return false;
@@ -3136,31 +3710,83 @@
         return true;
       });
 
-      let html = activeObjs.map(m => `
-        <button type="button" onclick="switchWorkspaceTab('${m.id}')" id="nav-tab-${m.id}" class="ws-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
-          <i class="fa-solid ${m.icon} w-4 text-indigo-600"></i>
-          <span class="truncate">${m.name}</span>
-        </button>
-      `).join('');
+      const orderedObjs = [
+        ...activeObjs.filter(m => m.id !== 'accounting'),
+        ...activeObjs.filter(m => m.id === 'accounting')
+      ];
+      let html = orderedObjs.map(m => renderSidebarAccordionItem(m, 'text-indigo-600')).join('');
 
       if (appState.customModules.length > 0) {
         html += `<div class="pt-2 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-amber-600">Custom Built</div>`;
-        html += appState.customModules.map(cm => `
-          <button type="button" onclick="switchWorkspaceTab('${cm.id}')" id="nav-tab-${cm.id}" class="ws-nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
-            <i class="fa-solid ${cm.icon || 'fa-layer-group'} w-4 text-amber-600"></i>
-            <span class="truncate">${cm.name}</span>
-          </button>
-        `).join('');
+        html += appState.customModules.map(cm => renderSidebarAccordionItem({
+          id: cm.id,
+          name: cm.name,
+          icon: cm.icon || 'fa-layer-group'
+        }, 'text-amber-600')).join('');
       }
 
-      if (appState.selectedPlan === 'super') {
-        html += `
-          <button type="button" onclick="switchWorkspaceTab('custom_builder')" id="nav-tab-custom_builder" class="ws-nav-btn mt-2 w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80">
-            <i class="fa-solid fa-wand-magic-sparkles w-4"></i>
-            <span class="truncate">+ Dhiso Module Cusub</span>
+      const isBuilderGroupOpen = expandedSidebarModules.has('custom_builder_group');
+      const isBuilderGroupActive = ['custom_builder', 'appstore', 'access_roles'].includes(appState.activeWorkspaceTab);
+      const planInfo = PLANS[appState.selectedPlan] || PLANS.normal;
+      const modCountText = planInfo.maxModules === 99
+        ? `${(appState.enabledModules || []).length}/∞`
+        : `${(appState.enabledModules || []).length}/${planInfo.maxModules}`;
+      const userCountText = (appState.accessUsers || []).length;
+
+      html += `
+        <div class="pt-2 space-y-0.5">
+          <button
+            type="button"
+            onclick="toggleSidebarModuleDropdown('custom_builder_group')"
+            id="nav-tab-custom_builder_group"
+            aria-expanded="${isBuilderGroupOpen ? 'true' : 'false'}"
+            class="ws-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${isBuilderGroupActive ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80'}"
+          >
+            <span class="flex items-center gap-3 whitespace-nowrap">
+              <i class="fa-solid fa-wand-magic-sparkles w-4 shrink-0"></i>
+              <span class="whitespace-nowrap">+ Dhiso Module Cusub</span>
+            </span>
+            <i class="fa-solid fa-chevron-down text-[10px] shrink-0 transition-transform duration-200 ${isBuilderGroupOpen ? 'rotate-180' : ''}"></i>
           </button>
-        `;
-      }
+          <div class="${isBuilderGroupOpen ? 'block' : 'hidden'} ml-5 pl-2.5 border-l-2 border-amber-200 space-y-0.5 py-0.5">
+            ${appState.selectedPlan === 'super' ? `
+              <button
+                type="button"
+                onclick="expandedSidebarModules.add('custom_builder_group'); switchWorkspaceTab('custom_builder')"
+                id="nav-tab-custom_builder"
+                class="ws-nav-btn w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-all ${appState.activeWorkspaceTab === 'custom_builder' ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'}"
+              >
+                <i class="fa-solid fa-plus-circle w-3.5 text-[11px] ${appState.activeWorkspaceTab === 'custom_builder' ? 'text-indigo-600' : 'text-amber-600'}"></i>
+                <span class="whitespace-nowrap">Dhiso Module Cusub</span>
+              </button>
+            ` : ''}
+            <button
+              type="button"
+              onclick="expandedSidebarModules.add('custom_builder_group'); switchWorkspaceTab('appstore')"
+              id="nav-tab-appstore"
+              class="ws-nav-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-all ${appState.activeWorkspaceTab === 'appstore' ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'}"
+            >
+              <span class="flex items-center gap-2.5 whitespace-nowrap">
+                <i class="fa-solid fa-cubes-stacked w-3.5 text-[11px] ${appState.activeWorkspaceTab === 'appstore' ? 'text-indigo-600' : 'text-emerald-600'}"></i>
+                <span class="whitespace-nowrap">Dhis / Daar Modules</span>
+              </span>
+              <span id="active-mod-counter" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${modCountText}</span>
+            </button>
+            <button
+              type="button"
+              onclick="expandedSidebarModules.add('custom_builder_group'); switchWorkspaceTab('access_roles')"
+              id="nav-tab-access_roles"
+              class="ws-nav-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-all ${appState.activeWorkspaceTab === 'access_roles' ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'}"
+            >
+              <span class="flex items-center gap-2.5 whitespace-nowrap">
+                <i class="fa-solid fa-user-lock w-3.5 text-[11px] ${appState.activeWorkspaceTab === 'access_roles' ? 'text-indigo-600' : 'text-indigo-500'}"></i>
+                <span class="whitespace-nowrap">Access & Roles</span>
+              </span>
+              <span id="access-users-counter" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${userCountText}</span>
+            </button>
+          </div>
+        </div>
+      `;
 
       nav.innerHTML = html;
     }
@@ -3170,6 +3796,11 @@
       else restoreMainScopeArrays();
       appState.activeWorkspaceTab = tabId;
       if (!fromSync) snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+
+      if (getSidebarModuleSubItems(tabId).length > 0) {
+        expandedSidebarModules.add(tabId);
+      }
+      renderWorkspaceSidebarModules();
 
       document.querySelectorAll('.ws-nav-btn').forEach(btn => {
         btn.classList.remove('bg-indigo-50', 'text-indigo-700');
@@ -3871,40 +4502,274 @@
     // -----------------------------------------------------------------------
     // 8. APP STORE / MODULE BUILDER TAB
     // -----------------------------------------------------------------------
-    function renderAppStoreTab(container) {
-      const plan = PLANS[appState.selectedPlan];
-      container.innerHTML = `
-        <div>
-          <h1 class="font-display font-extrabold text-2xl text-slate-900">Dhis / Daar Modules-kaaga</h1>
-          <p class="text-sm text-slate-500">Xirmadaada hadda: <strong>${plan.name}</strong> (${plan.maxModules === 99 ? 'Unlimited Modules' : `Ugu badnaan ${plan.maxModules} Module`}).</p>
-        </div>
+    window._appStoreSearch = window._appStoreSearch || '';
+    window._appStoreFilter = window._appStoreFilter || 'all';
 
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          ${MODULES_CATALOG.map(mod => {
-            const isEnabled = appState.enabledModules.includes(mod.id);
-            return `
-              <div class="bg-white rounded-2xl p-5 border ${isEnabled ? 'border-emerald-400 ring-2 ring-emerald-500/10' : 'border-slate-200'} shadow-sm flex flex-col justify-between">
-                <div>
-                  <div class="flex items-center justify-between mb-3">
-                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                      <i class="fa-solid ${mod.icon}"></i>
-                    </div>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isEnabled ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
-                      ${isEnabled ? 'Furan yahay ✓' : 'Xiran'}
-                    </span>
-                  </div>
-                  <h3 class="font-bold text-base text-slate-900">${mod.name}</h3>
-                  <p class="text-xs text-slate-500 mt-1">${mod.shortDesc}</p>
+    function getOdooAppTheme(modId, isCustom) {
+      if (isCustom) {
+        return {
+          icon: 'bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 text-white shadow-amber-500/30',
+          bar: 'bg-gradient-to-r from-amber-400 to-orange-500',
+          hoverBorder: 'hover:border-amber-300',
+          btn: 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-amber-500/20',
+          tint: 'from-amber-50/60 via-white to-white'
+        };
+      }
+      const themes = {
+        business: {
+          icon: 'bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-700 text-white shadow-indigo-500/30',
+          bar: 'bg-gradient-to-r from-indigo-500 to-violet-600',
+          hoverBorder: 'hover:border-indigo-300',
+          btn: 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-indigo-500/20',
+          tint: 'from-indigo-50/60 via-white to-white'
+        },
+        vendors: {
+          icon: 'bg-gradient-to-br from-amber-500 via-orange-500 to-amber-700 text-white shadow-orange-500/30',
+          bar: 'bg-gradient-to-r from-amber-500 to-orange-600',
+          hoverBorder: 'hover:border-orange-300',
+          btn: 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-orange-500/20',
+          tint: 'from-orange-50/60 via-white to-white'
+        },
+        accounting: {
+          icon: 'bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 text-white shadow-emerald-500/30',
+          bar: 'bg-gradient-to-r from-emerald-500 to-teal-600',
+          hoverBorder: 'hover:border-emerald-300',
+          btn: 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-500/20',
+          tint: 'from-emerald-50/60 via-white to-white'
+        },
+        procurement: {
+          icon: 'bg-gradient-to-br from-orange-500 via-rose-500 to-red-600 text-white shadow-rose-500/30',
+          bar: 'bg-gradient-to-r from-orange-500 to-rose-600',
+          hoverBorder: 'hover:border-rose-300',
+          btn: 'bg-gradient-to-r from-orange-500 to-rose-600 hover:from-orange-600 hover:to-rose-700 text-white shadow-rose-500/20',
+          tint: 'from-rose-50/60 via-white to-white'
+        },
+        hr: {
+          icon: 'bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-700 text-white shadow-purple-500/30',
+          bar: 'bg-gradient-to-r from-violet-500 to-fuchsia-600',
+          hoverBorder: 'hover:border-purple-300',
+          btn: 'bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-purple-500/20',
+          tint: 'from-purple-50/60 via-white to-white'
+        },
+        education: {
+          icon: 'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white shadow-sky-500/30',
+          bar: 'bg-gradient-to-r from-sky-500 to-blue-600',
+          hoverBorder: 'hover:border-sky-300',
+          btn: 'bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white shadow-sky-500/20',
+          tint: 'from-sky-50/60 via-white to-white'
+        },
+        documentation: {
+          icon: 'bg-gradient-to-br from-slate-600 via-slate-700 to-slate-900 text-white shadow-slate-500/30',
+          bar: 'bg-gradient-to-r from-slate-600 to-slate-900',
+          hoverBorder: 'hover:border-slate-400',
+          btn: 'bg-gradient-to-r from-slate-700 to-slate-900 hover:from-slate-800 hover:to-black text-white shadow-slate-500/20',
+          tint: 'from-slate-100/70 via-white to-white'
+        },
+        production: {
+          icon: 'bg-gradient-to-br from-rose-600 via-pink-600 to-fuchsia-700 text-white shadow-pink-500/30',
+          bar: 'bg-gradient-to-r from-rose-500 to-pink-600',
+          hoverBorder: 'hover:border-pink-300',
+          btn: 'bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white shadow-pink-500/20',
+          tint: 'from-pink-50/60 via-white to-white'
+        }
+      };
+      return themes[modId] || themes.business;
+    }
+
+    function getOdooAppCategory(modId) {
+      if (['accounting', 'procurement', 'vendors'].includes(modId)) return 'finance';
+      if (['business', 'hr', 'documentation', 'education', 'production'].includes(modId)) return 'operations';
+      return 'custom';
+    }
+
+    function setAppStoreFilter(filterKey) {
+      window._appStoreFilter = filterKey || 'all';
+      renderAppStoreTab(document.getElementById('ws-content-area'));
+    }
+
+    function handleAppStoreSearch(val) {
+      window._appStoreSearch = val || '';
+      const q = (val || '').trim().toLowerCase();
+      document.querySelectorAll('.odoo-app-card').forEach(card => {
+        const hay = card.getAttribute('data-search') || '';
+        card.classList.toggle('hidden', !!q && !hay.includes(q));
+      });
+      const clearBtn = document.getElementById('odoo-app-search-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !val);
+    }
+
+    function clearAppStoreSearch() {
+      const input = document.getElementById('odoo-app-search');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      handleAppStoreSearch('');
+    }
+
+    function renderAppStoreTab(container) {
+      const plan = PLANS[appState.selectedPlan] || PLANS.normal;
+      const filter = window._appStoreFilter || 'all';
+      const q = window._appStoreSearch || '';
+
+      const customList = (appState.customModules || []).map(cm => ({
+        id: cm.id,
+        name: cm.name,
+        subtitle: cm.subtitle || 'Custom Built Module',
+        icon: cm.icon || 'fa-layer-group',
+        tierLabel: 'Custom',
+        shortDesc: cm.shortDesc || 'Module si gaar ah loo dhisay.',
+        isCustom: true,
+        isEnabled: true
+      }));
+
+      const allApps = [
+        ...MODULES_CATALOG.map(mod => ({
+          ...mod,
+          isCustom: false,
+          isEnabled: appState.enabledModules.includes(mod.id)
+        })),
+        ...customList
+      ];
+
+      const filteredApps = allApps.filter(app => {
+        if (filter === 'active') return app.isEnabled;
+        if (filter === 'finance') return !app.isCustom && getOdooAppCategory(app.id) === 'finance';
+        if (filter === 'operations') return !app.isCustom && getOdooAppCategory(app.id) === 'operations';
+        if (filter === 'custom') return app.isCustom;
+        return true;
+      });
+
+      const filters = [
+        { key: 'all', label: 'Dhammaan' },
+        { key: 'active', label: `Active (${allApps.filter(a => a.isEnabled).length})` },
+        { key: 'finance', label: 'Maaliyad & Iib' },
+        { key: 'operations', label: 'Maamul & Hawlo' },
+        { key: 'custom', label: `Custom (${customList.length})` }
+      ];
+
+      const limitText = plan.maxModules === 99
+        ? `${appState.enabledModules.length}/∞`
+        : `${appState.enabledModules.length}/${plan.maxModules}`;
+
+      container.innerHTML = `
+        <div class="space-y-5">
+          <!-- Executive Odoo-style Apps Top Banner -->
+          <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl border border-slate-800 shadow-lg p-5 sm:p-6 space-y-4 text-white">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <h1 class="font-display font-extrabold text-xl sm:text-2xl tracking-tight text-white">Apps / Modules</h1>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                    ${plan.name} • ${limitText}
+                  </span>
                 </div>
-                <div class="mt-5 flex items-center gap-2">
-                  <button type="button" onclick="toggleWorkspaceModule('${mod.id}')" class="flex-1 py-2 rounded-xl text-xs font-bold ${isEnabled ? 'bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700' : 'bg-indigo-600 hover:bg-indigo-700 text-white'} transition-all">
-                    ${isEnabled ? 'Demi (Disable)' : '+ Daar Module-kan'}
-                  </button>
-                  ${isEnabled ? `<button type="button" onclick="switchWorkspaceTab('${mod.id}')" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">Fur</button>` : ''}
-                </div>
+                <p class="text-xs text-slate-300 mt-1">Daar, dami, ama si toos ah u fur module kasta sidii Odoo Apps.</p>
               </div>
-            `;
-          }).join('')}
+              <div class="relative w-full sm:w-72">
+                <i class="fa-solid fa-magnifying-glass text-indigo-300 text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  type="text"
+                  id="odoo-app-search"
+                  value="${q.replace(/"/g, '&quot;')}"
+                  oninput="handleAppStoreSearch(this.value)"
+                  placeholder="Raadi Apps / Modules..."
+                  class="w-full pl-9 pr-8 py-2.5 rounded-xl border border-white/15 bg-white/10 focus:bg-white/15 text-xs sm:text-sm font-medium text-white placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400 backdrop-blur-sm transition-all"
+                >
+                <button
+                  type="button"
+                  id="odoo-app-search-clear"
+                  onclick="clearAppStoreSearch()"
+                  class="${q ? '' : 'hidden'} absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md text-slate-300 hover:text-white hover:bg-white/15 flex items-center justify-center transition-all"
+                >
+                  <i class="fa-solid fa-xmark text-[10px]"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
+              ${filters.map(f => `
+                <button
+                  type="button"
+                  onclick="setAppStoreFilter('${f.key}')"
+                  class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${filter === f.key ? 'bg-gradient-to-r from-indigo-500 to-emerald-500 text-white shadow-md shadow-indigo-900/40' : 'bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white'}"
+                >
+                  ${f.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Polished Odoo-style App Cards Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            ${filteredApps.length > 0 ? filteredApps.map(mod => {
+              const theme = getOdooAppTheme(mod.id, mod.isCustom);
+              const searchKey = `${mod.name} ${mod.subtitle || ''} ${mod.shortDesc || ''}`.toLowerCase().replace(/"/g, '');
+              const hiddenBySearch = q.trim() && !searchKey.includes(q.trim().toLowerCase());
+              return `
+                <div
+                  class="odoo-app-card ${hiddenBySearch ? 'hidden' : ''} group relative overflow-hidden bg-gradient-to-b ${theme.tint} rounded-2xl border border-slate-200/90 ${theme.hoverBorder} shadow-sm hover:shadow-xl hover:-translate-y-0.5 flex flex-col justify-between transition-all duration-200"
+                  data-search="${searchKey}"
+                >
+                  <div class="h-1.5 w-full ${theme.bar}"></div>
+                  <div class="p-4 flex-1 flex flex-col justify-between">
+                    <div class="flex items-start gap-3.5">
+                      <div class="w-14 h-14 rounded-2xl ${theme.icon} shadow-lg flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform duration-200">
+                        <i class="fa-solid ${mod.icon || 'fa-cubes'}"></i>
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <h3 class="font-display font-bold text-sm text-slate-900 truncate" title="${mod.name}">${mod.name}</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-snug">${mod.subtitle || mod.shortDesc || ''}</p>
+                        <div class="mt-2.5 flex items-center gap-1.5">
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${mod.isEnabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}">
+                            <span class="w-1.5 h-1.5 rounded-full ${mod.isEnabled ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+                            ${mod.isEnabled ? 'Active' : 'Inactive'}
+                          </span>
+                          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-slate-500 border border-slate-200/90">
+                            ${mod.tierLabel || 'Normal+'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-200/60 flex items-center gap-2">
+                      ${mod.isEnabled ? `
+                        <button
+                          type="button"
+                          onclick="switchWorkspaceTab('${mod.id}')"
+                          class="flex-1 py-2 px-3 rounded-xl ${theme.btn} text-xs font-bold shadow-sm transition-all"
+                        >
+                          Open
+                        </button>
+                        ${!mod.isCustom ? `
+                          <button
+                            type="button"
+                            onclick="toggleWorkspaceModule('${mod.id}')"
+                            title="Dami"
+                            class="py-2 px-3 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-xs font-bold transition-all"
+                          >
+                            Dami
+                          </button>
+                        ` : ''}
+                      ` : `
+                        <button
+                          type="button"
+                          onclick="toggleWorkspaceModule('${mod.id}')"
+                          class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold shadow-sm transition-all"
+                        >
+                          + Activate
+                        </button>
+                      `}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('') : `
+              <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">
+                Module ku jira qaybtan lama helin.
+              </div>
+            `}
+          </div>
         </div>
       `;
     }
@@ -3951,93 +4816,48 @@
       };
       const resolvedIconCls = colorMap[iconBgClass] || colorMap.indigo;
 
-      const menuHtml = menuItems.map(item => {
+      let activeSubLabel = '';
+      for (const item of menuItems) {
         if (item.children && item.children.length > 0) {
-          const isAnyChildActive = item.children.some(c => c.key === activeKey);
-          const activeChild = item.children.find(c => c.key === activeKey);
-          return `
-            <div class="relative">
-              <button
-                type="button"
-                id="${item.btnId || 'mod-menu-dropdown-btn'}"
-                onclick="${item.onToggle}"
-                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${isAnyChildActive ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-slate-700 hover:bg-slate-100'}"
-              >
-                <i class="fa-solid ${item.icon || 'fa-folder-open'} text-xs"></i>
-                <span>${item.label}${activeChild ? `: ${activeChild.shortLabel || activeChild.label}` : ''}</span>
-                <i class="fa-solid fa-chevron-down text-[10px] opacity-80"></i>
-              </button>
-              <div
-                id="${item.menuId || 'mod-menu-dropdown-list'}"
-                class="${item.isOpen ? '' : 'hidden'} absolute left-0 top-full mt-2 z-30 w-64 bg-white rounded-2xl border border-slate-200 shadow-2xl p-2 space-y-1"
-              >
-                ${item.children.map(ch => `
-                  <button
-                    type="button"
-                    onclick="${ch.onClick}"
-                    class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-all ${ch.key === activeKey ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'text-slate-700 hover:bg-slate-50'}"
-                  >
-                    <span class="flex items-center gap-2.5">
-                      <i class="fa-solid ${ch.icon || 'fa-file-lines'} w-3.5 ${ch.key === activeKey ? 'text-indigo-600' : 'text-slate-400'}"></i>
-                      <span>${ch.label}</span>
-                    </span>
-                    ${ch.key === activeKey ? '<i class="fa-solid fa-check text-indigo-600 text-[10px]"></i>' : ''}
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          `;
+          const ch = item.children.find(c => c.key === activeKey);
+          if (ch) {
+            activeSubLabel = ch.shortLabel || ch.label;
+            break;
+          }
+        } else if (item.key === activeKey) {
+          activeSubLabel = item.label;
+          break;
         }
-
-        const isActive = item.key === activeKey;
-        return `
-          <button
-            type="button"
-            onclick="${item.onClick}"
-            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${isActive ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-slate-700 hover:bg-slate-100'}"
-          >
-            <i class="fa-solid ${item.icon || 'fa-circle'} text-xs ${isActive ? 'text-white' : 'text-slate-400'}"></i>
-            <span>${item.label}</span>
-            ${item.badge !== undefined && item.badge !== null ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${item.badge}</span>` : ''}
-          </button>
-        `;
-      }).join('');
+      }
 
       return `
-        <div class="space-y-5">
-          <!-- Standalone Module Page Header -->
-          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 no-print">
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div class="flex items-start sm:items-center gap-3.5">
-                <div class="w-12 h-12 rounded-2xl ${resolvedIconCls} flex items-center justify-center text-xl shadow-lg shrink-0">
+        <div class="space-y-4">
+          <!-- Clean Compact Module Page Header (Navigation moved to Sidebar Dropdowns) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 no-print">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="flex items-start sm:items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl ${resolvedIconCls} flex items-center justify-center text-lg shadow-md shrink-0">
                   <i class="fa-solid ${icon}"></i>
                 </div>
                 <div>
                   <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">${title}</h1>
-                    ${badgeText ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">${badgeText}</span>` : ''}
+                    <h1 class="font-display font-extrabold text-lg sm:text-xl text-slate-900">${title}</h1>
+                    ${activeSubLabel ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${activeSubLabel}</span>` : (badgeText ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">${badgeText}</span>` : '')}
                   </div>
-                  <p class="text-xs sm:text-sm text-slate-500 mt-0.5">${subtitle}</p>
+                  <p class="text-xs text-slate-500 mt-0.5">${subtitle}</p>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2 self-start md:self-center">
                 ${headerActionsHtml}
-                <button type="button" onclick="printActiveModuleView()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow transition-all">
+                <button type="button" onclick="printActiveModuleView()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow transition-all">
                   <i class="fa-solid fa-print"></i>
                   <span>Print / PDF</span>
                 </button>
-                <button type="button" onclick="switchWorkspaceTab('overview')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-all">
+                <button type="button" onclick="switchWorkspaceTab('overview')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-all">
                   <i class="fa-solid fa-arrow-left text-[11px]"></i>
                   <span>Dashboard</span>
                 </button>
               </div>
-            </div>
-
-            <!-- Dedicated Module Internal Menu -->
-            <div class="mt-5 pt-4 border-t border-slate-100">
-              <nav class="flex flex-wrap items-center gap-2" aria-label="${title} Menu">
-                ${menuHtml}
-              </nav>
             </div>
           </div>
 
@@ -4327,8 +5147,9 @@
 
     function renderAccountingTab(container) {
       const fs = computeFinancialStatements();
-      const sub = appState.activeAccountingSubTab;
-      const isJournalTabActive = sub === 'journal';
+      const rawSub = appState.activeAccountingSubTab || 'journal_list';
+      const sub = rawSub === 'journal' ? 'journal_list' : rawSub;
+      const isJournalTabActive = sub === 'journal_add';
       const canEditAcc = canCurrentUserEdit('accounting');
       const isDoubleEntryFormActive = isJournalTabActive && canEditAcc;
 
@@ -4455,8 +5276,9 @@
         ` : ''}
 
         <div>
-          ${sub === 'journal' ? renderJournalView(fs) : ''}
+          ${sub === 'journal_list' ? renderJournalView(fs) : ''}
           ${sub === 'ledgers' ? renderLedgersView(fs) : ''}
+          ${sub === 'receivables_ar' ? renderReceivablesARView(fs) : ''}
           ${sub === 'trial_balance' ? renderTrialBalanceView(fs) : ''}
           ${sub === 'income_statement' ? renderIncomeStatementView(fs) : ''}
           ${sub === 'balance_sheet' ? renderBalanceSheetView(fs) : ''}
@@ -4474,17 +5296,29 @@
         activeKey: sub,
         menuItems: [
           {
-            key: 'journal',
-            label: 'General Journal',
-            icon: 'fa-book-journal-whills',
+            key: 'journal_add',
+            label: 'Diiwaan Gelin Journal',
+            icon: 'fa-plus-circle',
+            onClick: "setAccountingSubTab('journal_add')"
+          },
+          {
+            key: 'journal_list',
+            label: 'Fiiri Dhaqdhaqaaqa',
+            icon: 'fa-list-check',
             badge: (appState.journalEntries || []).length,
-            onClick: "setAccountingSubTab('journal')"
+            onClick: "setAccountingSubTab('journal_list')"
           },
           {
             key: 'ledgers',
             label: 'Ledgers',
             icon: 'fa-layer-group',
             onClick: "setAccountingSubTab('ledgers')"
+          },
+          {
+            key: 'receivables_ar',
+            label: 'Deynta Macaamiisha (AR)',
+            icon: 'fa-hand-holding-dollar',
+            onClick: "setAccountingSubTab('receivables_ar')"
           },
           {
             key: 'business_reports',
@@ -4641,6 +5475,132 @@
                 </tr>
               </tfoot>
             </table>
+          </div>
+        </div>
+      `;
+    }
+
+    window._arSearchQuery = window._arSearchQuery || '';
+
+    function buildReceivablesARRowsHtml(summaries, hasQuery) {
+      if (summaries.length === 0) {
+        return `<tr><td colspan="5" class="px-5 py-8 text-center text-xs text-slate-400">${hasQuery ? 'Macmiil u dhigma raadintaada lama helin.' : 'Weli macmiil laguma diiwaangelin workspace-kan.'}</td></tr>`;
+      }
+      return summaries.map(({ client: c, sum }) => {
+        const arBal = Math.max(0, sum.netBalance);
+        const isOwing = arBal > 0;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3.5 font-bold text-slate-900">${c.name || '-'}</td>
+            <td class="px-5 py-3.5 text-xs font-mono text-slate-600">${c.phone || '-'}</td>
+            <td class="px-5 py-3.5 text-right font-semibold text-slate-700">${formatMoney(Number(c.value) || 0)}</td>
+            <td class="px-5 py-3.5 text-right font-display font-bold ${isOwing ? 'text-amber-600' : 'text-emerald-600'}">${formatMoney(arBal)}</td>
+            <td class="px-5 py-3.5 text-center">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isOwing ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">
+                ${isOwing ? 'Deyn Leh' : 'Sifir'}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterReceivablesAR(query) {
+      window._arSearchQuery = query || '';
+      const q = (query || '').trim().toLowerCase();
+      const clients = appState.clients || [];
+      const summaries = clients.map(c => ({ client: c, sum: getJournalPartyBalanceSummary('client', c) }));
+      const filtered = q
+        ? summaries.filter(({ client: c }) => [c.name, c.contact, c.phone].join(' ').toLowerCase().includes(q))
+        : summaries;
+
+      const tbody = document.getElementById('ar-tbody');
+      if (tbody) tbody.innerHTML = buildReceivablesARRowsHtml(filtered, Boolean(q));
+
+      const clearBtn = document.getElementById('ar-search-clear-btn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !query);
+    }
+
+    function clearReceivablesARSearch() {
+      const input = document.getElementById('ar-search-input');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      filterReceivablesAR('');
+    }
+
+    function renderReceivablesARView(fs) {
+      const clients = appState.clients || [];
+      const summaries = clients.map(c => ({ client: c, sum: getJournalPartyBalanceSummary('client', c) }));
+      const owingCount = summaries.filter(x => x.sum.netBalance > 0).length;
+      const totalClientAR = summaries.reduce((s, x) => s + Math.max(0, x.sum.netBalance), 0);
+      const ledgerARAcc = (fs && fs.balances && fs.balances['1020']) ? fs.balances['1020'] : { netBalance: 0 };
+      const q = window._arSearchQuery || '';
+      const filtered = q.trim()
+        ? summaries.filter(({ client: c }) => [c.name, c.contact, c.phone].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+        : summaries;
+
+      return `
+        <div class="space-y-4">
+          <div class="grid sm:grid-cols-3 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-slate-400">Macaamiisha Deyn Leh</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-slate-900">${owingCount} <span class="text-sm font-semibold text-slate-400">/ ${clients.length}</span></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-slate-400">Deynta Macaamiisha (AR)</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-amber-600">${formatMoney(totalClientAR)}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-slate-400">Ledger 1020 Balance</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-indigo-600">${formatMoney(ledgerARAcc.netBalance || 0)}</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display font-bold text-lg text-slate-900">Deynta Macaamiisha (Accounts Receivable — AR)</h2>
+                <p class="text-xs text-slate-500">${appState.user.org} • Lacagaha macaamiisha ku maqan</p>
+              </div>
+              <div class="relative w-full sm:w-64 no-print">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  type="text"
+                  id="ar-search-input"
+                  value="${q.replace(/"/g, '&quot;')}"
+                  oninput="filterReceivablesAR(this.value)"
+                  placeholder="Raadi macmiil ama telefoon..."
+                  class="w-full pl-8 pr-8 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                >
+                <button
+                  type="button"
+                  id="ar-search-clear-btn"
+                  onclick="clearReceivablesARSearch()"
+                  title="Nadiifi"
+                  class="${q ? '' : 'hidden'} absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition-all"
+                >
+                  <i class="fa-solid fa-xmark text-[10px]"></i>
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <tr>
+                    <th class="px-5 py-3">Macmiilka</th>
+                    <th class="px-5 py-3">Telefoonka</th>
+                    <th class="px-5 py-3 text-right">Qiimaha Heshiiska ($)</th>
+                    <th class="px-5 py-3 text-right">Deyn Ku Maqan ($)</th>
+                    <th class="px-5 py-3 text-center">Xaaladda</th>
+                  </tr>
+                </thead>
+                <tbody id="ar-tbody" class="divide-y divide-slate-100">
+                  ${buildReceivablesARRowsHtml(filtered, Boolean(q.trim()))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       `;
@@ -5048,7 +6008,7 @@
       );
 
       if (list.length === 0) {
-        box.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">Vendor lama helin. Ku dar qaybta <strong>Iibka & Soo Iibsashada</strong>.</div>`;
+        box.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">Vendor lama helin. Ku dar qaybta <strong>Ka Soo Iibsiga (Alaab Qeybiyeyaasha)</strong>.</div>`;
       } else {
         box.innerHTML = list.map(v => {
           const sum = getJournalPartyBalanceSummary('vendor', v);
@@ -5135,19 +6095,140 @@
       renderAccountingTab(document.getElementById('ws-content-area'));
     }
 
+    window._journalSearchQuery = window._journalSearchQuery || '';
+
+    function getFilteredJournalEntries(fs, query = '') {
+      const entries = appState.journalEntries || [];
+      const q = (query || '').trim().toLowerCase();
+      if (!q) return entries;
+      return entries.filter(je => {
+        const drAcc = fs.balances[je.debitCode];
+        const crAcc = fs.balances[je.creditCode];
+        const haystack = [
+          je.id,
+          je.date,
+          je.desc,
+          je.source,
+          je.debitCode,
+          drAcc ? drAcc.name : '',
+          je.creditCode,
+          crAcc ? crAcc.name : '',
+          je.amount,
+          formatMoney(je.amount)
+        ].join(' ').toLowerCase();
+        return haystack.includes(q);
+      });
+    }
+
+    function buildJournalRowsHtml(entries, fs, canEditAcc, canDeleteAcc, hasQuery) {
+      if (entries.length === 0) {
+        return `<tr><td colspan="5" class="px-5 py-8 text-center text-xs text-slate-400">${hasQuery ? 'Dhaqdhaqaaq u dhigma raadintaada lama helin.' : 'Weli xisaab laguma diiwaangelin workspace-kan.'}</td></tr>`;
+      }
+      return entries.map(je => {
+        const drAcc = fs.balances[je.debitCode];
+        const crAcc = fs.balances[je.creditCode];
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              <div class="font-mono text-xs font-bold text-indigo-600">${je.id}</div>
+              <div class="text-xs text-slate-400">${je.date}</div>
+            </td>
+            <td class="px-5 py-3.5">
+              <div class="font-semibold text-slate-800">${je.desc}</div>
+              <div class="text-[11px] text-slate-400">Isha: ${je.source}</div>
+            </td>
+            <td class="px-5 py-3.5 text-xs">
+              <div class="text-emerald-700 font-semibold">Dr: ${je.debitCode} ${drAcc ? drAcc.name.split('(')[0] : ''}</div>
+              <div class="text-indigo-700 font-semibold">Cr: ${je.creditCode} ${crAcc ? crAcc.name.split('(')[0] : ''}</div>
+            </td>
+            <td class="px-5 py-3.5 text-right font-display font-bold text-slate-900">${formatMoney(je.amount)}</td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap no-print">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="openEditJournalEntryModal('${je.id}')" ${!canEditAcc ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canEditAcc ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                  <span>Edit</span>
+                </button>
+                <button type="button" onclick="deleteJournalEntry('${je.id}')" ${!canDeleteAcc ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canDeleteAcc ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-trash-can"></i>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterJournalEntries(query) {
+      window._journalSearchQuery = query || '';
+      const fs = computeFinancialStatements();
+      const canEditAcc = isCurrentUserSuperOrAdmin();
+      const currentUser = getCurrentAccessUser();
+      const canDeleteAcc = currentUser && (currentUser.role === 'Super Admin' || (currentUser.actions && currentUser.actions.delete));
+      const hasQuery = Boolean((query || '').trim());
+      const filtered = getFilteredJournalEntries(fs, query);
+
+      const tbody = document.getElementById('journal-tbody');
+      if (tbody) tbody.innerHTML = buildJournalRowsHtml(filtered, fs, canEditAcc, canDeleteAcc, hasQuery);
+
+      const badge = document.getElementById('journal-count-badge');
+      if (badge) {
+        const total = (appState.journalEntries || []).length;
+        badge.textContent = hasQuery ? `${filtered.length} / ${total} Entries` : `${total} Entries`;
+      }
+
+      const clearBtn = document.getElementById('journal-search-clear-btn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !query);
+    }
+
+    function clearJournalSearch() {
+      const input = document.getElementById('journal-search-input');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      filterJournalEntries('');
+    }
+
     function renderJournalView(fs) {
       const canEditAcc = isCurrentUserSuperOrAdmin();
       const currentUser = getCurrentAccessUser();
       const canDeleteAcc = currentUser && (currentUser.role === 'Super Admin' || (currentUser.actions && currentUser.actions.delete));
+      const q = window._journalSearchQuery || '';
+      const hasQuery = Boolean(q.trim());
+      const filtered = getFilteredJournalEntries(fs, q);
+      const total = (appState.journalEntries || []).length;
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+          <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="font-display font-bold text-lg text-slate-900">General Journal (Diiwaanka Dhaqdhaqaaqa)</h2>
               <p class="text-xs text-slate-500">${appState.user.org} • Ka sax ama tirtir qoraallada khaldama</p>
             </div>
-            <span class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">${appState.journalEntries.length} Entries</span>
+            <div class="flex items-center gap-2.5 w-full sm:w-auto no-print">
+              <div class="relative flex-1 sm:w-64">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  type="text"
+                  id="journal-search-input"
+                  value="${q.replace(/"/g, '&quot;')}"
+                  oninput="filterJournalEntries(this.value)"
+                  placeholder="Raadi ID, sharaxaad, account..."
+                  class="w-full pl-8 pr-8 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                >
+                <button
+                  type="button"
+                  id="journal-search-clear-btn"
+                  onclick="clearJournalSearch()"
+                  title="Nadiifi"
+                  class="${q ? '' : 'hidden'} absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition-all"
+                >
+                  <i class="fa-solid fa-xmark text-[10px]"></i>
+                </button>
+              </div>
+              <span id="journal-count-badge" class="shrink-0 text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-700">${hasQuery ? `${filtered.length} / ${total}` : total} Entries</span>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
@@ -5160,40 +6241,8 @@
                   <th class="px-5 py-3 text-right no-print">Ficil (Edit / Delete)</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${appState.journalEntries.length > 0 ? appState.journalEntries.map(je => {
-                  const drAcc = fs.balances[je.debitCode];
-                  const crAcc = fs.balances[je.creditCode];
-                  return `
-                    <tr class="hover:bg-slate-50">
-                      <td class="px-5 py-3.5 whitespace-nowrap">
-                        <div class="font-mono text-xs font-bold text-indigo-600">${je.id}</div>
-                        <div class="text-xs text-slate-400">${je.date}</div>
-                      </td>
-                      <td class="px-5 py-3.5">
-                        <div class="font-semibold text-slate-800">${je.desc}</div>
-                        <div class="text-[11px] text-slate-400">Isha: ${je.source}</div>
-                      </td>
-                      <td class="px-5 py-3.5 text-xs">
-                        <div class="text-emerald-700 font-semibold">Dr: ${je.debitCode} ${drAcc ? drAcc.name.split('(')[0] : ''}</div>
-                        <div class="text-indigo-700 font-semibold">Cr: ${je.creditCode} ${crAcc ? crAcc.name.split('(')[0] : ''}</div>
-                      </td>
-                      <td class="px-5 py-3.5 text-right font-display font-bold text-slate-900">${formatMoney(je.amount)}</td>
-                      <td class="px-5 py-3.5 text-right whitespace-nowrap no-print">
-                        <div class="inline-flex items-center gap-1.5">
-                          <button type="button" onclick="openEditJournalEntryModal('${je.id}')" ${!canEditAcc ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canEditAcc ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold flex items-center gap-1">
-                            <i class="fa-solid fa-pen-to-square"></i>
-                            <span>Edit</span>
-                          </button>
-                          <button type="button" onclick="deleteJournalEntry('${je.id}')" ${!canDeleteAcc ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canDeleteAcc ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold flex items-center gap-1">
-                            <i class="fa-solid fa-trash-can"></i>
-                            <span>Delete</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  `;
-                }).join('') : `<tr><td colspan="5" class="px-5 py-8 text-center text-xs text-slate-400">Weli xisaab laguma diiwaangelin workspace-kan.</td></tr>`}
+              <tbody id="journal-tbody" class="divide-y divide-slate-100">
+                ${buildJournalRowsHtml(filtered, fs, canEditAcc, canDeleteAcc, hasQuery)}
               </tbody>
             </table>
           </div>
@@ -7956,7 +9005,7 @@
       container.innerHTML = renderModuleShell({
         icon: 'fa-truck-field',
         iconBgClass: 'amber',
-        title: 'Vendors (Alaab-qeybiyeyaasha)',
+        title: 'Ka Soo Iibsiga (Alaab Qeybiyeyaasha)',
         subtitle: 'Bog u gaar ah maamulka suppliers-ka, diiwaangelinta, dalabyada iyo deymaha (Accounts Payable).',
         badgeText: 'Standalone Module',
         headerActionsHtml: `
@@ -13485,6 +14534,7 @@
       renderModulesShowcase();
       setBillingCycle(appState.billingCycle || 'monthly', true);
       selectPlan(appState.selectedPlan || 'super', true);
+      switchLandingPage(getLandingPageFromHash(), false);
 
       // Haddii furayaal Firebase ah hore loogu kaydiyay, si otomaatig ah ugu xir marka SDK diyaar noqdo
       const savedFb = getSavedFirebaseConfig();
@@ -14613,5 +15663,641 @@ xmlns="http://www.w3.org/TR/REC-html40">
       persistAllDataImmediately();
     });
   </script>
+
+  <!-- ===================================================================== -->
+  <!-- XOGMAAL MULTI-LANGUAGE (i18n) ENGINE — FULL PLATFORM COVERAGE         -->
+  <!-- Supports: Soomaali (so), English (en), Arabic (ar),                   -->
+  <!--           Français (fr), Español (es), Deutsch (de)                   -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      const SUPPORTED_LANGS = ['so', 'en', 'ar', 'fr', 'es', 'de'];
+      const STORAGE_KEY = 'xogmaal_lang';
+
+      // Exact phrase map: normalized Somali source -> { en, ar, fr, es, de }
+      const DICT = {
+        // --- Landing Header & Footer ---
+        'Adeegyada / Modules': { en: 'Services / Modules', ar: 'الخدمات والوحدات', fr: 'Services / Modules', es: 'Servicios / Módulos', de: 'Dienste / Module' },
+        'Xirmooyinka (Plans)': { en: 'Pricing Plans', ar: 'الباقات والخطط', fr: 'Forfaits (Plans)', es: 'Planes', de: 'Tarife (Pläne)' },
+        'Maamulka Guud ee Platform-ka': { en: 'Platform Admin', ar: 'إدارة المنصة العامة', fr: 'Admin Plateforme', es: 'Admin Plataforma', de: 'Plattform-Admin' },
+        'Xogta Waa Xafidan Tahay': { en: 'Data Protected', ar: 'البيانات محفوظة', fr: 'Données protégées', es: 'Datos protegidos', de: 'Daten geschützt' },
+        'Log In': { en: 'Log In', ar: 'تسجيل الدخول', fr: 'Connexion', es: 'Iniciar sesión', de: 'Anmelden' },
+        'Sign Up': { en: 'Sign Up', ar: 'إنشاء حساب', fr: 'Inscription', es: 'Registrarse', de: 'Registrieren' },
+        'Gal Bogga Shaqada (Log In)': { en: 'Open Workspace (Log In)', ar: 'الدخول لمساحة العمل', fr: 'Ouvrir l’espace (Connexion)', es: 'Entrar al espacio (Login)', de: 'Workspace öffnen (Login)' },
+        'Isdiiwaan Gelin / Sign Up': { en: 'Sign Up / Register', ar: 'تسجيل حساب جديد', fr: 'Inscription / Sign Up', es: 'Registrarse', de: 'Registrieren' },
+        '© 2026 Xuquuqda oo dhan way xifdisan tahay.': { en: '© 2026 All rights reserved.', ar: '© 2026 جميع الحقوق محفوظة.', fr: '© 2026 Tous droits réservés.', es: '© 2026 Todos los derechos reservados.', de: '© 2026 Alle Rechte vorbehalten.' },
+
+        // --- Hero Page (Page 1) ---
+        'Hal Madal oo laga dhex dhisan karo baahi kasta — Local + Firebase Cloud Sync': {
+          en: 'One modular platform for every need — Local + Firebase Cloud Sync',
+          ar: 'منصة واحدة لبناء كل احتياجاتك — مزامنة محلية وسحابية Firebase',
+          fr: 'Une plateforme modulaire pour chaque besoin — Local + Firebase Cloud',
+          es: 'Una plataforma modular para cada necesidad — Local + Firebase Cloud',
+          de: 'Eine modulare Plattform für jeden Bedarf — Lokal + Firebase Cloud'
+        },
+        'Ku dhis nidaamka': { en: 'Build your', ar: 'ابنِ نظام', fr: 'Construisez votre', es: 'Construye tu sistema de', de: 'Baue dein System für' },
+        'Ganacsigaaga': { en: 'Business', ar: 'أعمالك', fr: 'Entreprise', es: 'Negocio', de: 'Unternehmen' },
+        'ama': { en: 'or', ar: 'أو', fr: 'ou', es: 'o', de: 'oder' },
+        'Baahidaada Qofeed': { en: 'Personal Needs', ar: 'احتياجاتك الشخصية', fr: 'Besoins personnels', es: 'Necesidades personales', de: 'Persönliche Ziele' },
+        'hal meel.': { en: 'in one place.', ar: 'في مكان واحد.', fr: 'en un seul endroit.', es: 'en un solo lugar.', de: 'an einem Ort.' },
+        'waa barnaamij weyn (*Modular All-in-One SaaS Platform*) oo kuu ogolaanaya inaad ka dhex dhisato qalabka aad u baahan tahay:': {
+          en: 'is a Modular All-in-One SaaS Platform that lets you build the exact tools you need:',
+          ar: 'هي منصة SaaS معيارية شاملة تتيح لك بناء الأدوات التي تحتاجها:',
+          fr: 'est une plateforme SaaS modulaire tout-en-un pour créer vos outils :',
+          es: 'es una plataforma SaaS modular todo en uno para crear tus herramientas:',
+          de: 'ist eine modulare All-in-One-SaaS-Plattform für genau deine Tools:'
+        },
+        'Ganacsi, Xisaabaad (Income Statement, Balance Sheet & Trial Balance), HR, Iib & Soo Iibsi (POS), Waxbarasho, iyo Waxsoosaar': {
+          en: 'Business, Accounting (Income Statement, Balance Sheet & Trial Balance), HR, Sales & POS, Education, and Production',
+          ar: 'الأعمال، المحاسبة (قائمة الدخل، الميزانية، ميزان المراجعة)، الموارد البشرية، نقاط البيع، التعليم، والإنتاج',
+          fr: 'Entreprise, Comptabilité (Résultat, Bilan, Balance), RH, POS, Éducation et Production',
+          es: 'Negocios, Contabilidad (Resultados, Balance, Comprobación), RRHH, POS, Educación y Producción',
+          de: 'Business, Buchhaltung (GuV, Bilanz, Summenliste), HR, Kasse (POS), Bildung & Produktion'
+        },
+        'Qof kasta & Shirkad kasta bog u gaar ah': { en: 'A private workspace for every user & company', ar: 'مساحة عمل خاصة لكل شخص وشركة', fr: 'Un espace dédié pour chaque entreprise', es: 'Un espacio privado para cada empresa', de: 'Ein eigener Bereich für jede Firma' },
+        'Markaad isdiiwaan geliso ama wax ku qorto gudaha Xogmaal, xogtaadu si toos ah ayay ugu keydsamaysaa': {
+          en: 'When you sign up or add data in Xogmaal, your records are saved automatically to',
+          ar: 'عند التسجيل أو إدخال البيانات في Xogmaal، تُحفظ بياناتك تلقائياً في',
+          fr: 'Lorsque vous saisissez des données dans Xogmaal, tout est enregistré dans',
+          es: 'Al registrarte o guardar datos en Xogmaal, todo se guarda automáticamente en',
+          de: 'Alle Eingaben in Xogmaal werden automatisch gespeichert in'
+        },
+        ', sidoo kalena waad ku xiri kartaa': { en: ', and you can also connect', ar: '، كما يمكنك الربط مع', fr: ', et vous pouvez connecter', es: ', y también conectar', de: ', und zusätzlich verbinden mit' },
+        'hal gujis.': { en: 'in one click.', ar: 'بنقرة واحدة.', fr: 'en un clic.', es: 'en un clic.', de: 'mit einem Klick.' },
+        'POS & Bakhaar': { en: 'POS & Inventory', ar: 'نقطة البيع والمخزون', fr: 'POS & Stock', es: 'POS e inventario', de: 'POS & Lager' },
+        'Iib hal-hal & dhoowr + Print': { en: 'Single & bulk sales + Print', ar: 'بيع فردي وجملة + طباعة', fr: 'Vente unité & gros + Impression', es: 'Venta individual y mayor + Imprimir', de: 'Einzel- & Großverkauf + Druck' },
+        'TB, P&L & Balance Sheet': { en: 'TB, P&L & Balance Sheet', ar: 'ميزان المراجعة والدخل والميزانية', fr: 'Balance, Résultat & Bilan', es: 'Comprobación, P&G y Balance', de: 'Summenliste, GuV & Bilanz' },
+
+        // --- Modules Showcase Page (Page 2) ---
+        'Waxa uu Xogmaal u qaban karo Qofka & Ganacsiga': {
+          en: 'What Xogmaal Can Do for People & Businesses',
+          ar: 'ماذا تقدم Xogmaal للأفراد والشركات',
+          fr: 'Ce que Xogmaal offre aux particuliers et entreprises',
+          es: 'Lo que Xogmaal ofrece a personas y empresas',
+          de: 'Was Xogmaal für Privatpersonen & Unternehmen bietet'
+        },
+        'Guji qayb kasta si aad u akhrisato faahfaahinta waxa uu kuu qaban karo.': {
+          en: 'Click any module to read how it helps your workflow.',
+          ar: 'اضغط على أي وحدة لقراءة تفاصيل خدماتها.',
+          fr: 'Cliquez sur un module pour voir ses fonctionnalités.',
+          es: 'Haz clic en cada módulo para ver sus detalles.',
+          de: 'Klicke auf ein Modul, um alle Details zu sehen.'
+        },
+        'Diiwaanka, Heshiisyada & Deymaha Macaamiisha': { en: 'Directory, Deals & Customer Receivables', ar: 'السجل والعقود وذمم العملاء', fr: 'Annuaire, Contrats & Créances', es: 'Directorio, Contratos y Deudas', de: 'Verzeichnis, Verträge & Forderungen' },
+        'Suppliers, Dalabyada & Deymaha (AP)': { en: 'Suppliers, Orders & Payables (AP)', ar: 'الموردون والطلبات والالتزامات', fr: 'Fournisseurs, Commandes & Dettes', es: 'Proveedores, Pedidos y Pagos', de: 'Lieferanten, Bestellungen & Schulden' },
+        'Trial Balance, Income Statement & Balance Sheet': { en: 'Trial Balance, Income Statement & Balance Sheet', ar: 'ميزان المراجعة وقائمة الدخل والميزانية', fr: 'Balance, Compte de résultat & Bilan', es: 'Balance, Estado de resultados y General', de: 'Summenliste, GuV & Bilanz' },
+        'Bakhaarka Alaabta, POS & Qalabka': { en: 'Inventory, POS & Equipment', ar: 'المخزون ونقاط البيع والمعدات', fr: 'Stock, POS & Équipement', es: 'Inventario, POS y equipo', de: 'Lager, Kasse (POS) & Ausrüstung' },
+        'Shaqaalaha, Mushaharka & Joogitaanka': { en: 'Staff, Payroll & Attendance', ar: 'الموظفون والرواتب والحضور', fr: 'Employés, Paie & Présence', es: 'Personal, Nómina y Asistencia', de: 'Personal, Lohn & Anwesenheit' },
+        'Koorsooyin, Arday & Horumar Qofeed': { en: 'Courses, Students & Progress', ar: 'الدورات والطلاب والتقدم', fr: 'Cours, Étudiants & Progrès', es: 'Cursos, Estudiantes y Progreso', de: 'Kurse, Schüler & Fortschritt' },
+        'Guji si aad u akhrisato →': { en: 'Click to read →', ar: 'اضغط للتفاصيل ←', fr: 'Lire la suite →', es: 'Leer más →', de: 'Details lesen →' },
+
+        // --- Pricing Plans Page (Page 3) ---
+        'Xirmooyinka (Subscriptions) & Isdiiwaan Gelinta': { en: 'Subscriptions & Registration', ar: 'الباقات والاشتراكات والتسجيل', fr: 'Abonnements & Inscription', es: 'Suscripciones y registro', de: 'Abonnements & Registrierung' },
+        'Adeegyada / Modules & Xirmooyinka (Plans)': { en: 'Modules & Pricing Plans', ar: 'الوحدات والباقات', fr: 'Modules & Forfaits', es: 'Módulos y planes', de: 'Module & Tarife' },
+        'Bille (Monthly)': { en: 'Monthly', ar: 'شهري', fr: 'Mensuel', es: 'Mensual', de: 'Monatlich' },
+        'Sanadle (Yearly)': { en: 'Yearly', ar: 'سنوي', fr: 'Annuel', es: 'Anual', de: 'Jährlich' },
+        'Bille': { en: 'Monthly', ar: 'شهري', fr: 'Mensuel', es: 'Mensual', de: 'Monatlich' },
+        'Sanadle': { en: 'Yearly', ar: 'سنوي', fr: 'Annuel', es: 'Anual', de: 'Jährlich' },
+        'Heerka 1-aad': { en: 'Tier 1', ar: 'المستوى 1', fr: 'Niveau 1', es: 'Nivel 1', de: 'Stufe 1' },
+        'Heerka 2-aad': { en: 'Tier 2', ar: 'المستوى 2', fr: 'Niveau 2', es: 'Nivel 2', de: 'Stufe 2' },
+        'Heerka 3-aad': { en: 'Tier 3', ar: 'المستوى 3', fr: 'Niveau 3', es: 'Nivel 3', de: 'Stufe 3' },
+        '/ bishii': { en: '/ month', ar: '/ شهرياً', fr: '/ mois', es: '/ mes', de: '/ Monat' },
+        '2 Module': { en: '2 Modules', ar: 'وحدتين', fr: '2 Modules', es: '2 Módulos', de: '2 Module' },
+        '5 Module': { en: '5 Modules', ar: '5 وحدات', fr: '5 Modules', es: '5 Módulos', de: '5 Module' },
+        'Dhammaan Modules-ka': { en: 'All Modules', ar: 'جميع الوحدات', fr: 'Tous les modules', es: 'Todos los módulos', de: 'Alle Module' },
+        'Ilaa': { en: 'Up to', ar: 'حتى', fr: 'Jusqu’à', es: 'Hasta', de: 'Bis zu' },
+        'Workspace gaar ah oo xogtiisu xafidan tahay': { en: 'Private workspace with protected data', ar: 'مساحة عمل خاصة ببيانات محفوظة', fr: 'Espace privé sécurisé', es: 'Espacio privado seguro', de: 'Privater, geschützter Workspace' },
+        'Income Statement & Trial Balance': { en: 'Income Statement & Trial Balance', ar: 'قائمة الدخل وميزان المراجعة', fr: 'Compte de résultat & Balance', es: 'Estado de resultados y Balance', de: 'GuV & Summenliste' },
+        'Dooro Normal': { en: 'Select Normal', ar: 'اختر Normal', fr: 'Choisir Normal', es: 'Elegir Normal', de: 'Normal wählen' },
+        'Dooro Advance': { en: 'Select Advance', ar: 'اختر Advance', fr: 'Choisir Advance', es: 'Elegir Advance', de: 'Advance wählen' },
+        'La Doortay: Super Advance ✓': { en: 'Selected: Super Advance ✓', ar: 'المختار: Super Advance ✓', fr: 'Choisi : Super Advance ✓', es: 'Elegido: Super Advance ✓', de: 'Gewählt: Super Advance ✓' },
+        'Xirmada aad dooratay:': { en: 'Selected plan:', ar: 'الباقة المختارة:', fr: 'Forfait choisi :', es: 'Plan elegido:', de: 'Gewählter Tarif:' },
+        'Diyaar ma u tahay inaad furato Workspace madhan oo kuu gaar ah?': {
+          en: 'Ready to launch your own private Workspace?',
+          ar: 'هل أنت مستعد لفتح مساحة عمل خاصة بك؟',
+          fr: 'Prêt à ouvrir votre espace privé ?',
+          es: '¿Listo para abrir tu espacio privado?',
+          de: 'Bereit für deinen eigenen Workspace?'
+        },
+        'Guji badhanka Isdiiwaan Gelinta si aad u abuurto Username & Password kuu gaar ah.': {
+          en: 'Click Sign Up to create your own Username & Password.',
+          ar: 'اضغط على تسجيل لإنشاء اسم المستخدم وكلمة المرور.',
+          fr: 'Cliquez sur Inscription pour créer vos identifiants.',
+          es: 'Haz clic en Registrarse para crear tu usuario y contraseña.',
+          de: 'Klicke auf Registrieren für deinen Benutzernamen & Passwort.'
+        },
+
+        // --- Auth Modal ---
+        'Sign Up (Isdiiwaan Geli)': { en: 'Sign Up (Create Account)', ar: 'إنشاء حساب جديد', fr: 'Inscription (Créer un compte)', es: 'Registrarse (Crear cuenta)', de: 'Registrieren (Konto erstellen)' },
+        '1. Dooro ama Raadi Shirkadda (Company / Workspace) *': {
+          en: '1. Search or Select Company / Workspace *',
+          ar: '1. ابحث أو اختر الشركة / مساحة العمل *',
+          fr: '1. Rechercher ou choisir l’entreprise *',
+          es: '1. Busca o elige la empresa *',
+          de: '1. Unternehmen suchen oder wählen *'
+        },
+        '2. Dooro Heerka Gelitaanka (Admin / Sub-Admin / User) *': {
+          en: '2. Select Access Tier (Admin / Sub-Admin / User) *',
+          ar: '2. اختر مستوى الدخول (مدير / نائب / مستخدم) *',
+          fr: '2. Choisir le niveau d’accès *',
+          es: '2. Elige el nivel de acceso *',
+          de: '2. Zugriffsebene wählen *'
+        },
+        'User (Shaqaale)': { en: 'User (Staff)', ar: 'مستخدم (موظف)', fr: 'Utilisateur', es: 'Usuario', de: 'Benutzer' },
+
+        // --- Workspace Top Bar ---
+        'Auto-Saved ✓': { en: 'Auto-Saved ✓', ar: 'حفظ تلقائي ✓', fr: 'Enregistré ✓', es: 'Guardado ✓', de: 'Gespeichert ✓' },
+        'Admin Switch:': { en: 'Admin Switch:', ar: 'تبديل المدير:', fr: 'Admin :', es: 'Admin:', de: 'Admin:' },
+        'Bedel Xirmada': { en: 'Change Plan', ar: 'تغيير الباقة', fr: 'Changer forfait', es: 'Cambiar plan', de: 'Tarif ändern' },
+        'Xirmada:': { en: 'Plan:', ar: 'الباقة:', fr: 'Forfait :', es: 'Plan:', de: 'Tarif:' },
+        'Ka Bax Shirkadda': { en: 'Exit Company', ar: 'الخروج من الشركة', fr: 'Quitter société', es: 'Salir empresa', de: 'Firma verlassen' },
+        'Bogga Hore': { en: 'Home Page', ar: 'الصفحة الرئيسية', fr: 'Accueil', es: 'Inicio', de: 'Startseite' },
+
+        // --- Sidebar Headings & Core Nav ---
+        'Xarunta Maamulka': { en: 'Control Center', ar: 'مركز التحكم', fr: 'Centre de contrôle', es: 'Centro de control', de: 'Steuerzentrale' },
+        'Qaybahaaga Furan (Apps)': { en: 'Active Apps & Modules', ar: 'التطبيقات والوحدات', fr: 'Modules actifs', es: 'Módulos activos', de: 'Aktive Module' },
+        'Guudmar (Dashboard)': { en: 'Dashboard', ar: 'لوحة التحكم', fr: 'Tableau de bord', es: 'Panel principal', de: 'Dashboard' },
+        'Custom Built': { en: 'Custom Built', ar: 'وحدات مخصصة', fr: 'Sur mesure', es: 'Personalizados', de: 'Eigenbau' },
+        '+ Dhiso Module Cusub': { en: '+ Build New Module', ar: '+ بناء وحدة جديدة', fr: '+ Nouveau module', es: '+ Crear módulo', de: '+ Neues Modul' },
+        'Dhiso Module Cusub': { en: 'Build New Module', ar: 'بناء وحدة جديدة', fr: 'Créer un module', es: 'Crear módulo', de: 'Modul erstellen' },
+        'Dhis / Daar Modules': { en: 'Enable / Manage Modules', ar: 'إدارة وتفعيل الوحدات', fr: 'Gérer les modules', es: 'Gestionar módulos', de: 'Module verwalten' },
+        'Access & Roles': { en: 'Access & Roles', ar: 'الصلاحيات والأدوار', fr: 'Accès & Rôles', es: 'Acceso y roles', de: 'Zugriff & Rollen' },
+        'Xogtaada oo dhan si toos ah ayay u kaydsan tahay xitaa haddii webka la xiro.': {
+          en: 'All your data is saved automatically even if you close the app.',
+          ar: 'تُحفظ جميع بياناتك تلقائياً حتى لو أغلقت الموقع.',
+          fr: 'Vos données sont sauvegardées automatiquement.',
+          es: 'Todos tus datos se guardan automáticamente.',
+          de: 'Alle Daten werden automatisch gespeichert.'
+        },
+
+        // --- Module Names ---
+        'Macaamiisha (Customers)': { en: 'Customers (CRM)', ar: 'العملاء (CRM)', fr: 'Clients (CRM)', es: 'Clientes (CRM)', de: 'Kunden (CRM)' },
+        'Ka Soo Iibsiga (Alaab Qeybiyeyaasha)': { en: 'Purchasing (Suppliers)', ar: 'المشتريات (الموردون)', fr: 'Achats (Fournisseurs)', es: 'Compras (Proveedores)', de: 'Einkauf (Lieferanten)' },
+        'Xisaabaad & Maaliyad': { en: 'Accounting & Finance', ar: 'المحاسبة والمالية', fr: 'Comptabilité & Finance', es: 'Contabilidad y finanzas', de: 'Buchhaltung & Finanzen' },
+        'Iska Iibinta (Badeecadda)': { en: 'Product Sales', ar: 'مبيعات البضائع', fr: 'Vente de produits', es: 'Venta de productos', de: 'Warenverkauf' },
+        'Shaqada & Shaqaalaha (HR)': { en: 'HR & Payroll', ar: 'الموارد البشرية والرواتب', fr: 'RH & Paie', es: 'RRHH y nómina', de: 'Personal & Lohn' },
+        'Waxbarasho & Tababar': { en: 'Education & Training', ar: 'التعليم والتدريب', fr: 'Formation & Éducation', es: 'Educación y formación', de: 'Bildung & Training' },
+        'Dukumiintiyada (Docs & Word)': { en: 'Documents (Docs)', ar: 'المستندات والملفات', fr: 'Documents (Docs)', es: 'Documentos (Docs)', de: 'Dokumente (Docs)' },
+        'Waxsoosaar & Mashaariic': { en: 'Production & Projects', ar: 'الإنتاج والمشاريع', fr: 'Production & Projets', es: 'Producción y proyectos', de: 'Produktion & Projekte' },
+
+        // --- Sub-menu Items ---
+        'Ku Dar Macmiil': { en: 'Add Customer', ar: 'إضافة عميل', fr: 'Ajouter client', es: 'Añadir cliente', de: 'Kunde hinzufügen' },
+        '+ Ku Dar Macmiil Cusub': { en: '+ Add New Customer', ar: '+ إضافة عميل جديد', fr: '+ Nouveau client', es: '+ Nuevo cliente', de: '+ Neuer Kunde' },
+        'Warbixinta Macaamiisha': { en: 'Customer Reports', ar: 'تقارير العملاء', fr: 'Rapports clients', es: 'Informes de clientes', de: 'Kundenberichte' },
+        'Liiska Macaamiisha': { en: 'Customer List', ar: 'قائمة العملاء', fr: 'Liste des clients', es: 'Lista de clientes', de: 'Kundenliste' },
+        'Dokumentiska': { en: 'Documents', ar: 'المستندات', fr: 'Documents', es: 'Documentos', de: 'Dokumente' },
+        'Liiska Vendors-ka': { en: 'Vendor List', ar: 'قائمة الموردين', fr: 'Liste fournisseurs', es: 'Lista de proveedores', de: 'Lieferantenliste' },
+        'Ku Dar Vendor': { en: 'Add Vendor', ar: 'إضافة مورد', fr: 'Ajouter fournisseur', es: 'Añadir proveedor', de: 'Lieferant hinzufügen' },
+        'Soo Iibsashada & Orders': { en: 'Purchases & Orders', ar: 'المشتريات والطلبات', fr: 'Achats & Commandes', es: 'Compras y pedidos', de: 'Einkauf & Bestellungen' },
+        'Dalabyada & Deymaha (AP)': { en: 'Orders & Payables (AP)', ar: 'الطلبات والالتزامات (AP)', fr: 'Commandes & Dettes (AP)', es: 'Pedidos y por pagar (AP)', de: 'Verbindlichkeiten (AP)' },
+        'Deynta Macaamiisha (AR)': { en: 'Customer Receivables (AR)', ar: 'ذمم العملاء (AR)', fr: 'Créances clients (AR)', es: 'Cuentas por cobrar (AR)', de: 'Forderungen (AR)' },
+        'General Journal': { en: 'General Journal', ar: 'دفتر اليومية العام', fr: 'Journal général', es: 'Diario general', de: 'Grundbuch (Journal)' },
+        'Diiwaan Gelin Journal': { en: 'New Journal Entry', ar: 'تسجيل قيد جديد', fr: 'Nouvelle écriture', es: 'Nuevo asiento', de: 'Neuer Buchungssatz' },
+        'Fiiri Dhaqdhaqaaqa': { en: 'View Transactions', ar: 'عرض القيود والحركات', fr: 'Voir les écritures', es: 'Ver movimientos', de: 'Buchungen ansehen' },
+        'Ledgers': { en: 'Ledgers', ar: 'دفتر الأستاذ', fr: 'Grands livres', es: 'Mayores', de: 'Hauptbücher' },
+        'Trial Balance': { en: 'Trial Balance', ar: 'ميزان المراجعة', fr: 'Balance générale', es: 'Balance de comprobación', de: 'Summen- & Saldenliste' },
+        'Income Statement': { en: 'Income Statement', ar: 'قائمة الدخل', fr: 'Compte de résultat', es: 'Estado de resultados', de: 'GuV-Rechnung' },
+        'Balance Sheet': { en: 'Balance Sheet', ar: 'الميزانية العمومية', fr: 'Bilan comptable', es: 'Balance general', de: 'Bilanz' },
+        'Chart of Accounts': { en: 'Chart of Accounts', ar: 'دليل الحسابات', fr: 'Plan comptable', es: 'Plan de cuentas', de: 'Kontenplan' },
+        'POS & Dambiisha Iibka': { en: 'POS & Sales Cart', ar: 'نقطة البيع والسلة', fr: 'POS & Panier', es: 'POS y carrito', de: 'Kasse (POS)' },
+        'Bakhaarka (Inventory)': { en: 'Inventory / Stock', ar: 'المخزون والمستودع', fr: 'Inventaire / Stock', es: 'Inventario / Stock', de: 'Lagerbestand' },
+        'Diiwaanka Iibka': { en: 'Sales History', ar: 'سجل المبيعات', fr: 'Historique ventes', es: 'Historial de ventas', de: 'Verkaufshistorie' },
+        'Liiska Shaqaalaha': { en: 'Employee List', ar: 'قائمة الموظفين', fr: 'Liste des employés', es: 'Lista de empleados', de: 'Mitarbeiterliste' },
+        'Ku Dar Shaqaale': { en: 'Add Employee', ar: 'إضافة موظف', fr: 'Ajouter employé', es: 'Añadir empleado', de: 'Mitarbeiter hinzufügen' },
+        'Mushaharka (Payroll)': { en: 'Payroll', ar: 'الرواتب', fr: 'Paie', es: 'Nómina', de: 'Lohnabrechnung' },
+        'Tababarka Shaqaalaha': { en: 'Staff Training', ar: 'تدريب الموظفين', fr: 'Formation du personnel', es: 'Capacitación', de: 'Mitarbeiterschulung' },
+        'Koorsooyinka': { en: 'Courses', ar: 'الدورات التدريبية', fr: 'Cours', es: 'Cursos', de: 'Kurse' },
+        'Dhammaan Dukumiintiyada': { en: 'All Documents', ar: 'جميع المستندات', fr: 'Tous les documents', es: 'Todos los documentos', de: 'Alle Dokumente' },
+        'Qor Dukumiinti (Word)': { en: 'Write Document', ar: 'كتابة مستند', fr: 'Rédiger document', es: 'Escribir documento', de: 'Dokument schreiben' },
+        'Upload Fayl': { en: 'Upload File', ar: 'رفع ملف', fr: 'Importer fichier', es: 'Subir archivo', de: 'Datei hochladen' },
+        'Warshad Waxsoosaar': { en: 'Factory Production', ar: 'المصنع والإنتاج', fr: 'Usine / Production', es: 'Fábrica', de: 'Fabrikproduktion' },
+        'Beeraha & Dalagga': { en: 'Farms & Crops', ar: 'الزراعة والمحاصيل', fr: 'Agriculture', es: 'Agricultura', de: 'Landwirtschaft' },
+        'Mashaariicda': { en: 'Projects', ar: 'المشاريع', fr: 'Projets', es: 'Proyectos', de: 'Projekte' },
+        'Ku Dar Mashruuc': { en: 'Add Project', ar: 'إضافة مشروع', fr: 'Ajouter projet', es: 'Añadir proyecto', de: 'Projekt hinzufügen' },
+        'Xogta (Records)': { en: 'Records', ar: 'السجلات', fr: 'Enregistrements', es: 'Registros', de: 'Einträge' },
+        'Ku Dar Xog': { en: 'Add Record', ar: 'إضافة سجل', fr: 'Ajouter entrée', es: 'Añadir registro', de: 'Eintrag hinzufügen' },
+
+        // --- Module Headers, Forms, Tables & Badges ---
+        'Xisaabaadka (Accounting)': { en: 'Accounting', ar: 'المحاسبة', fr: 'Comptabilité', es: 'Contabilidad', de: 'Buchhaltung' },
+        'General Journal, Ledgers, iyo Business Reports (Trial Balance, Income Statement & Balance Sheet).': {
+          en: 'General Journal, Ledgers, and Business Reports (Trial Balance, Income Statement & Balance Sheet).',
+          ar: 'دفتر اليومية، الأستاذ، والتقارير المالية.',
+          fr: 'Journal général, grands livres et rapports financiers.',
+          es: 'Diario general, mayores e informes financieros.',
+          de: 'Grundbuch, Hauptbücher und Finanzberichte.'
+        },
+        'General Journal (Diiwaanka Dhaqdhaqaaqa)': { en: 'General Journal (Transaction Register)', ar: 'دفتر اليومية (سجل الحركات)', fr: 'Journal général (Registre)', es: 'Diario general (Registro)', de: 'Grundbuch (Buchungsregister)' },
+        'Diiwaangeli Dhaqdhaqaaq Cusub (Double-Entry Journal)': { en: 'New Transaction (Double-Entry Journal)', ar: 'تسجيل حركة جديدة (القيد المزدوج)', fr: 'Nouvelle écriture (Partie double)', es: 'Nueva transacción (Partida doble)', de: 'Neue Buchung (Doppelte Buchführung)' },
+        'Debit = Credit (Is-dheellitir toos ah)': { en: 'Debit = Credit (Auto-balanced)', ar: 'المدين = الدائن (توازن تلقائي)', fr: 'Débit = Crédit (Équilibré)', es: 'Débito = Crédito (Equilibrado)', de: 'Soll = Haben (Automatisch)' },
+        'Deynta Macaamiisha (Accounts Receivable — AR)': { en: 'Customer Receivables (AR)', ar: 'ذمم العملاء (AR)', fr: 'Créances clients (AR)', es: 'Cuentas por cobrar (AR)', de: 'Forderungen (AR)' },
+        'Macaamiisha Deyn Leh': { en: 'Customers Owing', ar: 'العملاء المدينون', fr: 'Clients débiteurs', es: 'Clientes con deuda', de: 'Offene Kunden' },
+        'Deynta Macaamiisha (AR)': { en: 'Receivables (AR)', ar: 'ذمم العملاء (AR)', fr: 'Créances (AR)', es: 'Por cobrar (AR)', de: 'Forderungen (AR)' },
+        'Ledger 1020 Balance': { en: 'Ledger 1020 Balance', ar: 'رصيد دفتر 1020', fr: 'Solde grand livre 1020', es: 'Saldo mayor 1020', de: 'Saldo Konto 1020' },
+        'ID & Taariikh': { en: 'ID & Date', ar: 'الرقم والتاريخ', fr: 'ID & Date', es: 'ID y Fecha', de: 'ID & Datum' },
+        'Sharaxaadda': { en: 'Description', ar: 'الوصف', fr: 'Description', es: 'Descripción', de: 'Beschreibung' },
+        'Debit / Credit Accounts': { en: 'Debit / Credit Accounts', ar: 'الحسابات (مدين / دائن)', fr: 'Comptes Débit / Crédit', es: 'Cuentas Débito / Crédito', de: 'Soll- / Haben-Konten' },
+        'Cadadka ($)': { en: 'Amount ($)', ar: 'المبلغ ($)', fr: 'Montant ($)', es: 'Monto ($)', de: 'Betrag ($)' },
+        'Ficil (Edit / Delete)': { en: 'Actions', ar: 'إجراءات', fr: 'Actions', es: 'Acciones', de: 'Aktionen' },
+        'Macmiilka': { en: 'Customer', ar: 'العميل', fr: 'Client', es: 'Cliente', de: 'Kunde' },
+        'Telefoonka': { en: 'Phone', ar: 'الهاتف', fr: 'Téléphone', es: 'Teléfono', de: 'Telefon' },
+        'Qiimaha Heshiiska ($)': { en: 'Contract Value ($)', ar: 'قيمة العقد ($)', fr: 'Valeur contrat ($)', es: 'Valor contrato ($)', de: 'Vertragswert ($)' },
+        'Deyn Ku Maqan ($)': { en: 'Amount Due ($)', ar: 'المبلغ المستحق ($)', fr: 'Solde dû ($)', es: 'Saldo pendiente ($)', de: 'Offener Betrag ($)' },
+        'Xaaladda': { en: 'Status', ar: 'الحالة', fr: 'Statut', es: 'Estado', de: 'Status' },
+        'Wadarta Macaamiisha': { en: 'Total Customers', ar: 'إجمالي العملاء', fr: 'Total clients', es: 'Total clientes', de: 'Gesamt Kunden' },
+        'Qiimaha Guud ee Heshiisyada': { en: 'Total Deals Value', ar: 'إجمالي قيمة العقود', fr: 'Total des contrats', es: 'Valor total contratos', de: 'Gesamtvertragswert' },
+        'Deynta Maqan (AR Balance)': { en: 'Outstanding AR Balance', ar: 'إجمالي الذمم المستحقة', fr: 'Solde créances (AR)', es: 'Saldo por cobrar (AR)', de: 'Offene Forderungen' },
+        'Warbixinta Xisaabta Macaamiisha': { en: 'Customer Account Statement', ar: 'كشف حساب العملاء', fr: 'Relevé des comptes clients', es: 'Resumen cuentas clientes', de: 'Kundenkonto-Übersicht' },
+        'Diiwaangeli Macmiil Cusub': { en: 'Register New Customer', ar: 'تسجيل عميل جديد', fr: 'Nouveau client', es: 'Registrar nuevo cliente', de: 'Neuen Kunden anlegen' },
+        'Deyn Leh': { en: 'Owing', ar: 'مدين', fr: 'Débiteur', es: 'Con deuda', de: 'Offen' },
+        'Sifir': { en: 'Paid', ar: 'خالص', fr: 'Soldé', es: 'Saldado', de: 'Bezahlt' },
+        'Print / PDF': { en: 'Print / PDF', ar: 'طباعة / PDF', fr: 'Imprimer / PDF', es: 'Imprimir / PDF', de: 'Drucken / PDF' },
+        'Dashboard': { en: 'Dashboard', ar: 'لوحة التحكم', fr: 'Tableau de bord', es: 'Panel', de: 'Dashboard' },
+        'Keydi': { en: 'Save', ar: 'حفظ', fr: 'Enregistrer', es: 'Guardar', de: 'Speichern' },
+        'Edit': { en: 'Edit', ar: 'تعديل', fr: 'Modifier', es: 'Editar', de: 'Bearbeiten' },
+        'Delete': { en: 'Delete', ar: 'حذف', fr: 'Supprimer', es: 'Eliminar', de: 'Löschen' },
+        'Standalone Module': { en: 'Standalone Module', ar: 'وحدة مستقلة', fr: 'Module autonome', es: 'Módulo independiente', de: 'Eigenständiges Modul' },
+        'Shirkad magacaas leh lama helin.': { en: 'No matching company found.', ar: 'لم يتم العثور على شركة.', fr: 'Aucune entreprise trouvée.', es: 'No se encontró la empresa.', de: 'Keine Firma gefunden.' },
+        'Dhaqdhaqaaq u dhigma raadintaada lama helin.': { en: 'No matching transactions found.', ar: 'لا توجد حركات مطابقة.', fr: 'Aucune écriture trouvée.', es: 'No se encontraron movimientos.', de: 'Keine Buchungen gefunden.' },
+        'Weli xisaab laguma diiwaangelin workspace-kan.': { en: 'No journal entries recorded yet.', ar: 'لا توجد قيود مسجلة بعد.', fr: 'Aucune écriture enregistrée.', es: 'Aún no hay asientos.', de: 'Noch keine Buchungen.' },
+        'Macmiil u dhigma raadintaada lama helin.': { en: 'No matching customer found.', ar: 'لم يتم العثور على عميل.', fr: 'Aucun client trouvé.', es: 'No se encontró cliente.', de: 'Kein Kunde gefunden.' }
+      };
+
+      const PLACEHOLDERS = {
+        'Qor magaca shirkadda si aad u raadiso...': {
+          en: 'Type company name to search...',
+          ar: 'اكتب اسم الشركة للبحث...',
+          fr: 'Tapez le nom de l’entreprise...',
+          es: 'Escribe el nombre de la empresa...',
+          de: 'Firmennamen eingeben...'
+        },
+        'Raadi ID, sharaxaad, account...': {
+          en: 'Search ID, description, account...',
+          ar: 'ابحث بالرقم، الوصف، الحساب...',
+          fr: 'Rechercher ID, libellé, compte...',
+          es: 'Buscar ID, descripción, cuenta...',
+          de: 'Suche nach ID, Text, Konto...'
+        },
+        'Raadi macmiil ama telefoon...': {
+          en: 'Search customer or phone...',
+          ar: 'ابحث عن عميل أو هاتف...',
+          fr: 'Rechercher client ou téléphone...',
+          es: 'Buscar cliente o teléfono...',
+          de: 'Kunde oder Telefon suchen...'
+        },
+        'Raadi macmiil: magaca, qofka xiriirka ama telefoonka...': {
+          en: 'Search customer name, contact, or phone...',
+          ar: 'ابحث باسم العميل أو الهاتف...',
+          fr: 'Rechercher un client...',
+          es: 'Buscar cliente...',
+          de: 'Kunde suchen...'
+        }
+      };
+
+      let currentLang = 'so';
+      let observer = null;
+      let isTranslating = false;
+      let batchTimer = null;
+      let pendingItems = new Map(); // normText -> { nodes: Set<Text>, phEls: Set<Element> }
+      let activeRequests = 0;
+
+      const CACHE_PREFIX = 'xogmaal_tr_cache_v1_';
+      const memCache = {};
+
+      function loadCache(lang) {
+        if (memCache[lang]) return memCache[lang];
+        try {
+          const raw = localStorage.getItem(CACHE_PREFIX + lang);
+          memCache[lang] = raw ? JSON.parse(raw) : {};
+        } catch (e) {
+          memCache[lang] = {};
+        }
+        return memCache[lang];
+      }
+
+      function saveCache(lang) {
+        try {
+          localStorage.setItem(CACHE_PREFIX + lang, JSON.stringify(memCache[lang] || {}));
+        } catch (e) {}
+      }
+
+      function normalizeWs(str) {
+        return String(str || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function shouldSkipTranslation(text) {
+        if (!text || text.length < 2) return true;
+        // Skip pure numbers, currencies, dates, percentages, symbols, emails, URLs, codes
+        if (/^[\d\s.,$€£%+\-–—/:()•*✓×→←∞#@]+$/.test(text)) return true;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return true;
+        if (/^https?:\/\//i.test(text) || /^app\.xogmaal\.so/i.test(text)) return true;
+        if (/^[A-Z]{2,5}-\d+$/.test(text)) return true;
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return true;
+        // Skip language names inside selector or brand name alone
+        if (text === 'Xogmaal' || text === 'OS Platform' || text === 'Soomaali' || text === 'English' || text === 'العربية' || text === 'Français' || text === 'Español' || text === 'Deutsch') return true;
+        return false;
+      }
+
+      function showTranslatingIndicator(show) {
+        let el = document.getElementById('xg-i18n-indicator');
+        if (!show) {
+          if (el) el.classList.add('hidden');
+          return;
+        }
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'xg-i18n-indicator';
+          el.className = 'fixed bottom-4 right-4 z-[9999] px-3.5 py-2 rounded-xl bg-slate-900/90 text-white text-xs font-bold shadow-lg border border-slate-700 flex items-center gap-2 backdrop-blur-sm no-print';
+          el.innerHTML = '<i class="fa-solid fa-language text-emerald-400 animate-pulse"></i><span id="xg-i18n-indicator-text">Translating...</span>';
+          document.body.appendChild(el);
+        }
+        const labels = {
+          en: 'Translating page...',
+          ar: 'جاري ترجمة الصفحة...',
+          fr: 'Traduction en cours...',
+          es: 'Traduciendo página...',
+          de: 'Seite wird übersetzt...'
+        };
+        const txt = document.getElementById('xg-i18n-indicator-text');
+        if (txt) txt.textContent = labels[currentLang] || 'Translating...';
+        el.classList.remove('hidden');
+      }
+
+      function applyTextWithPreservedWhitespace(node, origRaw, translated) {
+        const leadMatch = origRaw.match(/^\s*/);
+        const tailMatch = origRaw.match(/\s*$/);
+        const lead = leadMatch ? leadMatch[0] : '';
+        const tail = tailMatch ? tailMatch[0] : '';
+        const nextVal = lead + translated + tail;
+        if (node.nodeValue !== nextVal) node.nodeValue = nextVal;
+      }
+
+      function queueForAutoTranslate(normText, node, phEl) {
+        if (!pendingItems.has(normText)) {
+          pendingItems.set(normText, { nodes: new Set(), phEls: new Set() });
+        }
+        const bucket = pendingItems.get(normText);
+        if (node) bucket.nodes.add(node);
+        if (phEl) bucket.phEls.add(phEl);
+
+        if (batchTimer) clearTimeout(batchTimer);
+        batchTimer = setTimeout(() => flushAutoTranslateQueue(), 80);
+      }
+
+      async function fetchTranslationBatch(texts, targetLang) {
+        const SEP = '\n<<<XGSEP>>>\n';
+        const joined = texts.join(SEP);
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(joined)}`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const fullTranslated = (data && Array.isArray(data[0]))
+          ? data[0].map(part => part[0] || '').join('')
+          : '';
+        const parts = fullTranslated.split(/\s*<<<XGSEP>>>\s*/);
+        if (parts.length !== texts.length) {
+          // Fallback: translate individually in parallel if separator merged
+          return Promise.all(texts.map(async t => {
+            try {
+              const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(t)}`);
+              const d = await r.json();
+              return (d && Array.isArray(d[0])) ? d[0].map(p => p[0] || '').join('').trim() : t;
+            } catch (e) {
+              return t;
+            }
+          }));
+        }
+        return parts.map(p => p.trim());
+      }
+
+      async function flushAutoTranslateQueue() {
+        const lang = currentLang;
+        if (lang === 'so' || pendingItems.size === 0) return;
+
+        const cache = loadCache(lang);
+        const snapshot = new Map(pendingItems);
+        pendingItems.clear();
+
+        // Filter out already cached entries first
+        const toFetch = [];
+        for (const [text, bucket] of snapshot.entries()) {
+          if (cache[text]) {
+            isTranslating = true;
+            try {
+              bucket.nodes.forEach(n => {
+                if (n.isConnected && typeof n.__xgOrig === 'string') {
+                  applyTextWithPreservedWhitespace(n, n.__xgOrig, cache[text]);
+                }
+              });
+              bucket.phEls.forEach(el => {
+                if (el.isConnected) el.setAttribute('placeholder', cache[text]);
+              });
+            } finally {
+              isTranslating = false;
+            }
+          } else {
+            toFetch.push(text);
+          }
+        }
+
+        if (toFetch.length === 0) return;
+
+        // Chunk into batches of ~1800 chars per request so URLs stay safe
+        const chunks = [];
+        let cur = [];
+        let curLen = 0;
+        for (const t of toFetch) {
+          if (cur.length >= 25 || curLen + t.length + 14 > 1800) {
+            if (cur.length > 0) chunks.push(cur);
+            cur = [];
+            curLen = 0;
+          }
+          cur.push(t);
+          curLen += t.length + 14;
+        }
+        if (cur.length > 0) chunks.push(cur);
+
+        activeRequests += chunks.length;
+        showTranslatingIndicator(true);
+
+        await Promise.all(chunks.map(async chunk => {
+          try {
+            const translatedList = await fetchTranslationBatch(chunk, lang);
+            if (currentLang !== lang) return;
+            isTranslating = true;
+            try {
+              chunk.forEach((origText, idx) => {
+                const tr = translatedList[idx];
+                if (!tr) return;
+                cache[origText] = tr;
+                const bucket = snapshot.get(origText);
+                if (!bucket) return;
+                bucket.nodes.forEach(n => {
+                  if (n.isConnected && typeof n.__xgOrig === 'string') {
+                    applyTextWithPreservedWhitespace(n, n.__xgOrig, tr);
+                  }
+                });
+                bucket.phEls.forEach(el => {
+                  if (el.isConnected) el.setAttribute('placeholder', tr);
+                });
+              });
+              saveCache(lang);
+            } finally {
+              isTranslating = false;
+            }
+          } catch (err) {
+            // Silent fail if offline; dictionary layer stays active
+          } finally {
+            activeRequests = Math.max(0, activeRequests - 1);
+            if (activeRequests === 0) showTranslatingIndicator(false);
+          }
+        }));
+      }
+
+      function translateTextNode(node, lang) {
+        if (!node || node.nodeType !== 3) return;
+        const parent = node.parentElement;
+        if (!parent) return;
+        const tag = parent.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'OPTION' || tag === 'TEXTAREA' || tag === 'CODE') return;
+        if (parent.closest && parent.closest('#xg-i18n-indicator')) return;
+
+        if (typeof node.__xgOrig !== 'string') {
+          node.__xgOrig = node.nodeValue;
+        }
+        const origRaw = node.__xgOrig;
+        const norm = normalizeWs(origRaw);
+        if (!norm) return;
+
+        if (lang === 'so') {
+          if (node.nodeValue !== origRaw) node.nodeValue = origRaw;
+          return;
+        }
+
+        if (shouldSkipTranslation(norm)) return;
+
+        // Layer 1: Instant curated dictionary
+        const entry = DICT[norm];
+        if (entry && entry[lang]) {
+          applyTextWithPreservedWhitespace(node, origRaw, entry[lang]);
+          return;
+        }
+
+        // Layer 2: Cached live translation
+        const cache = loadCache(lang);
+        if (cache[norm]) {
+          applyTextWithPreservedWhitespace(node, origRaw, cache[norm]);
+          return;
+        }
+
+        // Layer 3: Queue for live auto-translation
+        queueForAutoTranslate(norm, node, null);
+      }
+
+      function translatePlaceholders(root, lang) {
+        if (!root || !root.querySelectorAll) return;
+        const cache = loadCache(lang);
+        root.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(el => {
+          if (typeof el.__xgOrigPh !== 'string') {
+            el.__xgOrigPh = el.getAttribute('placeholder') || '';
+          }
+          const orig = el.__xgOrigPh;
+          if (lang === 'so') {
+            if (el.getAttribute('placeholder') !== orig) el.setAttribute('placeholder', orig);
+            return;
+          }
+          if (!orig || shouldSkipTranslation(orig)) return;
+          const entry = PLACEHOLDERS[orig];
+          if (entry && entry[lang]) {
+            if (el.getAttribute('placeholder') !== entry[lang]) el.setAttribute('placeholder', entry[lang]);
+            return;
+          }
+          if (cache[orig]) {
+            if (el.getAttribute('placeholder') !== cache[orig]) el.setAttribute('placeholder', cache[orig]);
+            return;
+          }
+          queueForAutoTranslate(orig, null, el);
+        });
+      }
+
+      function applyLanguageToSubtree(root, lang) {
+        if (!root || isTranslating) return;
+        isTranslating = true;
+        try {
+          if (root.nodeType === 3) {
+            translateTextNode(root, lang);
+            return;
+          }
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+          let n;
+          while ((n = walker.nextNode())) {
+            translateTextNode(n, lang);
+          }
+          translatePlaceholders(root, lang);
+        } finally {
+          isTranslating = false;
+        }
+      }
+
+      function syncSelectors(lang) {
+        ['landing-lang-select', 'ws-lang-select'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && el.value !== lang) el.value = lang;
+        });
+      }
+
+      window.setXogmaalLanguage = function (langCode) {
+        const lang = SUPPORTED_LANGS.includes(langCode) ? langCode : 'so';
+        currentLang = lang;
+        pendingItems.clear();
+        if (batchTimer) { clearTimeout(batchTimer); batchTimer = null; }
+        showTranslatingIndicator(false);
+
+        try { localStorage.setItem(STORAGE_KEY, lang); } catch (e) {}
+
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+        syncSelectors(lang);
+        applyLanguageToSubtree(document.body, lang);
+      };
+
+      window.getXogmaalLanguage = function () {
+        return currentLang;
+      };
+
+      function initI18n() {
+        let saved = 'so';
+        try {
+          const ls = localStorage.getItem(STORAGE_KEY);
+          if (ls && SUPPORTED_LANGS.includes(ls)) saved = ls;
+        } catch (e) {}
+
+        if (!observer && typeof MutationObserver !== 'undefined') {
+          observer = new MutationObserver(mutations => {
+            if (currentLang === 'so' || isTranslating) return;
+            for (const m of mutations) {
+              if (m.type === 'childList') {
+                m.addedNodes.forEach(node => {
+                  if (node.nodeType === 1 || node.nodeType === 3) {
+                    applyLanguageToSubtree(node, currentLang);
+                  }
+                });
+              }
+            }
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+        }
+
+        window.setXogmaalLanguage(saved);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initI18n);
+      } else {
+        initI18n();
+      }
+    })();
+  </script>
+
 </body>
 </html>
