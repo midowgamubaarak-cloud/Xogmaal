@@ -329,6 +329,82 @@
     </div>
   </div>
 
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: KU XIR ORACLE CLOUD API (ALWAYS FREE VM / REST SYNC)           -->
+  <!-- ===================================================================== -->
+  <div id="oracle-config-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-5 no-print">
+    <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden fade-in flex flex-col max-h-[94vh]">
+      <div class="p-5 sm:p-6 border-b border-slate-200 flex items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white shrink-0">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-rose-500 text-white flex items-center justify-center text-xl font-extrabold shadow">
+            <i class="fa-solid fa-server"></i>
+          </div>
+          <div>
+            <h3 class="font-display font-extrabold text-lg sm:text-xl tracking-tight">Ku Xir Oracle Cloud API</h3>
+            <p class="text-xs text-slate-300">Geli endpoint-ka REST API ee server-kaaga Oracle Cloud (Always Free VM / Autonomous DB)</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeOracleConfigModal()" class="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+        <form id="oracle-config-form" onsubmit="saveAndConnectOracle(event)" class="space-y-4">
+          <div class="space-y-4">
+            <div>
+              <label for="oracle-input-apiUrl" class="block text-xs font-extrabold text-slate-700 mb-1.5">1. API Sync URL <span class="text-rose-600">*</span></label>
+              <input type="url" id="oracle-input-apiUrl" required placeholder="https://api.xogmaal.com/api/sync" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            </div>
+            <div>
+              <label for="oracle-input-apiToken" class="block text-xs font-extrabold text-slate-700 mb-1.5">2. Bearer Token / API Key (Ikhtiyaari)</label>
+              <input type="password" id="oracle-input-apiToken" placeholder="Geli token-ka sirta ah ee server-kaaga API..." autocomplete="off" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="oracle-input-stateKey" class="block text-xs font-extrabold text-slate-700 mb-1.5">3. Workspace / State Key</label>
+                <input type="text" id="oracle-input-stateKey" placeholder="global_state_v1" value="global_state_v1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              </div>
+              <div>
+                <label for="oracle-input-pollSec" class="block text-xs font-extrabold text-slate-700 mb-1.5">4. Refresh / Sync Interval (ilbiriqsi)</label>
+                <input type="number" id="oracle-input-pollSec" min="0" max="300" step="1" value="20" placeholder="20 (0 = jooji auto-pull)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 leading-relaxed space-y-1">
+            <div><strong><i class="fa-solid fa-shield-halved text-rose-600 mr-1"></i>Ammaanka:</strong> Xogmaal weligaa si toos ah ha ugu xirin password-ka database-ka Oracle; ku xir REST API-gaaga (<code>GET</code> / <code>POST</code>) oo leh HTTPS iyo CORS sax ah.</div>
+            <div class="text-slate-500"><strong>Qaabka Payload-ka:</strong> <code>POST</code> waxaa loo diraa <code>{ key, payload, updatedAt, lastModifiedAt, lastModifiedBy }</code>; <code>GET ?key=...</code> waxaa laga filayaa isla JSON-kaas.</div>
+          </div>
+          <div id="oracle-modal-status-msg" class="hidden p-3.5 rounded-xl text-xs font-bold"></div>
+
+          <div class="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button type="button" id="oracle-disconnect-btn" onclick="disconnectOracleCloud()" class="hidden px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition flex items-center gap-2">
+                <i class="fa-solid fa-link-slash"></i>
+                <span>Ka Jar Oracle</span>
+              </button>
+              <button type="button" id="oracle-test-btn" onclick="testOracleConnection()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-2">
+                <i class="fa-solid fa-plug-circle-check"></i>
+                <span>Hubi Xiriirka</span>
+              </button>
+            </div>
+            <div class="flex items-center gap-2.5 ml-auto">
+              <button type="button" onclick="closeOracleConfigModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
+                Xir
+              </button>
+              <button type="submit" id="oracle-connect-submit-btn" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold transition flex items-center gap-2 shadow-lg shadow-rose-500/20">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span>Kaydi & Ku Xir Oracle</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================================================================== -->
   <!-- MODAL: LOGIN & SIGN UP                                                -->
   <!-- ===================================================================== -->
@@ -956,6 +1032,8 @@
     const XOGMAAL_LOCAL_STORAGE_KEY = 'XOGMAAL_PERMANENT_DB_V3';
     const XOGMAAL_SESSION_OPEN_KEY = 'XOGMAAL_WORKSPACE_OPEN_V3';
     const XOGMAAL_FB_CONFIG_KEY = 'XOGMAAL_FIREBASE_CLOUD_CONFIG_V1';
+    const XOGMAAL_ORACLE_CONFIG_KEY = 'XOGMAAL_ORACLE_CLOUD_CONFIG_V1';
+    const XOGMAAL_CLOUD_PROVIDER_KEY = 'XOGMAAL_ACTIVE_CLOUD_PROVIDER_V1';
     const XOGMAAL_SNAPSHOTS_KEY = 'XOGMAAL_RESTORE_SNAPSHOTS_V1';
     const XOGMAAL_IDB_NAME = 'XogmaalPersistentDatabase';
     const XOGMAAL_IDB_STORE = 'app_snapshots';
@@ -993,6 +1071,20 @@
       pendingPayload: null,
       lastCloudSync: null,
       projectId: ''
+    };
+    let oracleLiveState = {
+      connected: false,
+      errorMessage: '',
+      apiUrl: '',
+      apiToken: '',
+      stateKey: 'global_state_v1',
+      pollSec: 20,
+      pollTimer: null,
+      isApplyingRemote: false,
+      isPushing: false,
+      pendingPayload: null,
+      lastAppliedSignature: '',
+      lastCloudSync: null
     };
 
     function openXogmaalIndexedDB() {
@@ -1049,7 +1141,8 @@
       business: ['clients'],
       hr: ['employees'],
       education: ['coursesAndProjects'],
-      production: ['coursesAndProjects', 'productionBatches']
+      production: ['coursesAndProjects', 'productionBatches'],
+      cooperative: ['cooperativeMembers']
     };
 
     function createEmptyCloneData(templateType) {
@@ -1231,7 +1324,8 @@
         vendors: appState.vendors || [],
         coursesAndProjects: appState.coursesAndProjects || [],
         productionBatches: appState.productionBatches || [],
-        documents: appState.documents || []
+        documents: appState.documents || [],
+        cooperativeMembers: appState.cooperativeMembers || []
       };
       });
     }
@@ -1239,7 +1333,7 @@
     function persistAllDataImmediately(skipCloudPush = false, isDataMutation = false) {
       if (isRestoringFromStorage) return;
       try {
-        if (isDataMutation && !firebaseLiveState.isApplyingRemote) {
+        if (isDataMutation && !firebaseLiveState.isApplyingRemote && !oracleLiveState.isApplyingRemote) {
           appState.lastModifiedAt = Date.now();
           appState.lastModifiedBy = XOGMAAL_CLIENT_ID;
           appState.syncRevision = (Number(appState.syncRevision) || 0) + 1;
@@ -1258,9 +1352,14 @@
           appState.rtdbConfig.lastSyncAt = new Date().toLocaleTimeString();
         }
         const statusTextEl = document.getElementById('ws-rtdb-status-text');
+        const activeProvider = typeof getActiveCloudProvider === 'function' ? getActiveCloudProvider() : 'firebase';
         if (statusTextEl) {
           const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          if (firebaseLiveState.connected) {
+          if (activeProvider === 'oracle' && oracleLiveState.connected) {
+            statusTextEl.textContent = oracleLiveState.errorMessage
+              ? 'Oracle Error ⚠️'
+              : `Oracle Syncing ${timeStr}`;
+          } else if (activeProvider === 'firebase' && firebaseLiveState.connected) {
             statusTextEl.textContent = firebaseLiveState.permissionError
               ? 'Rules Error 🔒'
               : (firebaseLiveState.engine === 'rtdb' ? `RTDB Syncing ${timeStr}` : `Cloud Synced ${timeStr} ✓`);
@@ -1269,8 +1368,12 @@
           }
         }
 
-        if (!skipCloudPush && firebaseLiveState.connected && !firebaseLiveState.isApplyingRemote) {
-          pushToFirebaseCloud(fullState);
+        if (!skipCloudPush && !firebaseLiveState.isApplyingRemote && !oracleLiveState.isApplyingRemote) {
+          if (activeProvider === 'oracle' && oracleLiveState.connected) {
+            pushToOracleCloud(fullState);
+          } else if (activeProvider === 'firebase' && firebaseLiveState.connected) {
+            pushToFirebaseCloud(fullState);
+          }
         }
       } catch (err) {
         console.warn('Auto-save error:', err);
@@ -1337,6 +1440,9 @@
           if (appState.selectedPlan === 'super' && !appState.enabledModules.includes('documentation')) {
             appState.enabledModules.push('documentation');
           }
+          if (!appState.enabledModules.includes('cooperative')) {
+            appState.enabledModules.push('cooperative');
+          }
         }
         if (Array.isArray(saved.customModules)) {
           appState.customModules = saved.customModules;
@@ -1376,6 +1482,9 @@
         }
         if (Array.isArray(saved.documents)) {
           appState.documents = saved.documents;
+        }
+        if (Array.isArray(saved.cooperativeMembers)) {
+          appState.cooperativeMembers = saved.cooperativeMembers;
         }
         return true;
       } finally {
@@ -1548,6 +1657,21 @@
           'Xisaabinta kharashka mashruuc kasta',
           'Jadwalka waqtiga (Timelines & Milestones)'
         ]
+      },
+      {
+        id: 'cooperative',
+        name: 'Iskaashatada',
+        subtitle: 'Xubnaha, Shares-ka, Dhaxlaha & Marqaatiyaasha',
+        icon: 'fa-people-group',
+        color: 'teal',
+        minTier: 'normal',
+        tierLabel: 'Normal+',
+        shortDesc: 'Maamul xubnaha iskaashatada, lacagta saamiyada (shares), cidda dhaxleysa, marqaatiyaasha, iyo heshiisyada.',
+        features: [
+          'Diiwaangelinta xubnaha cusub iyo macluumaadka dhaxlaha',
+          'Xisaabinta wadarta lacagta shares-ka iyo saamiga (%) xubin kasta',
+          'Diiwaanka marqaatiyaasha iyo ku-xirnaanta Dukumiintiyada heshiiska'
+        ]
       }
     ];
 
@@ -1568,6 +1692,7 @@
           education: true,
           production: true,
           documentation: true,
+          cooperative: true,
           access_roles: true
         },
         actions: { view: true, create: true, edit: true, delete: true, approve: true }
@@ -1585,6 +1710,7 @@
           education: true,
           production: true,
           documentation: true,
+          cooperative: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1602,6 +1728,7 @@
           education: false,
           production: false,
           documentation: true,
+          cooperative: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1619,6 +1746,7 @@
           education: true,
           production: false,
           documentation: true,
+          cooperative: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1636,6 +1764,7 @@
           education: false,
           production: false,
           documentation: true,
+          cooperative: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: false }
@@ -1653,6 +1782,7 @@
           education: true,
           production: false,
           documentation: true,
+          cooperative: true,
           access_roles: false
         },
         actions: { view: true, create: false, edit: false, delete: false, approve: false }
@@ -1720,7 +1850,8 @@
         clients: [],
         vendors: [],
         coursesAndProjects: [],
-        documents: []
+        documents: [],
+        cooperativeMembers: []
       };
     }
 
@@ -1735,7 +1866,7 @@
         selectedPlan: 'super',
         activeWorkspaceTab: 'overview',
         activeAccountingSubTab: 'journal',
-        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation'],
+        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'cooperative'],
         customModules: [
           {
             id: 'custom_fleet',
@@ -2084,6 +2215,8 @@
       vendors: [...DEMO_SEED_DATA.vendors],
       coursesAndProjects: [...DEMO_SEED_DATA.coursesAndProjects],
       documents: JSON.parse(JSON.stringify(DEMO_SEED_DATA.documents || [])),
+      cooperativeMembers: [],
+      activeCooperativeSubTab: 'list',
       activeDocSubTab: 'list',
       activeDocumentId: null
     };
@@ -2169,7 +2302,8 @@
         vendors: (appState.vendors || []).map(v => ({ ...v })),
         coursesAndProjects: appState.coursesAndProjects.map(cp => ({ ...cp })),
         productionBatches: (appState.productionBatches || []).map(pb => ({ ...pb })),
-        documents: (appState.documents || []).map(d => ({ ...d }))
+        documents: (appState.documents || []).map(d => ({ ...d })),
+        cooperativeMembers: (appState.cooperativeMembers || []).map(m => ({ ...m, witnesses: Array.isArray(m.witnesses) ? m.witnesses.map(w => ({ ...w })) : [] }))
       };
       });
     }
@@ -2222,6 +2356,7 @@
       appState.coursesAndProjects = (data.coursesAndProjects || []).map(cp => ({ ...cp }));
       appState.productionBatches = (data.productionBatches || []).map(pb => ({ ...pb }));
       appState.documents = (data.documents || []).map(d => ({ ...d }));
+      appState.cooperativeMembers = (data.cooperativeMembers || []).map(m => ({ ...m, witnesses: Array.isArray(m.witnesses) ? m.witnesses.map(w => ({ ...w })) : [] }));
       scheduleAutoSave();
     }
 
@@ -3516,6 +3651,10 @@
           { key: 'farm', label: 'Beeraha & Dalagga', icon: 'fa-wheat-awn' },
           { key: 'list', label: 'Mashaariicda', icon: 'fa-diagram-project' },
           { key: 'add', label: 'Ku Dar Mashruuc', icon: 'fa-plus-circle' }
+        ],
+        cooperative: [
+          { key: 'register', label: 'Diiwaangeli Xubin Cusub', icon: 'fa-user-plus' },
+          { key: 'list', label: 'Diiwaanka Iskaashatada', icon: 'fa-users-viewfinder' }
         ]
       };
       return map[moduleId] || [];
@@ -3530,6 +3669,7 @@
       if (moduleId === 'education') return appState.activeEduSubTab || 'list';
       if (moduleId === 'production') return appState.activeProdSubTab || 'list';
       if (moduleId === 'documentation') return appState.activeDocSubTab || 'list';
+      if (moduleId === 'cooperative') return appState.activeCooperativeSubTab || 'list';
       if (String(moduleId).startsWith('custom_')) return appState.activeCustomSubTab || 'records';
       return '';
     }
@@ -3597,6 +3737,8 @@
         appState.activeProdSubTab = subKey;
       } else if (moduleId === 'documentation') {
         appState.activeDocSubTab = subKey;
+      } else if (moduleId === 'cooperative') {
+        appState.activeCooperativeSubTab = subKey;
       } else if (String(moduleId).startsWith('custom_')) {
         appState.activeCustomSubTab = subKey;
       }
@@ -3825,6 +3967,7 @@
       else if (tabId === 'business') renderBusinessCRMTab(container);
       else if (tabId === 'vendors') renderVendorsTab(container);
       else if (tabId === 'documentation') renderDocumentationTab(container);
+      else if (tabId === 'cooperative') renderCooperativeTab(container);
       else if (tabId === 'custom_builder') renderCustomBuilderTab(container);
       else if (tabId.startsWith('custom_')) renderCustomModuleInstanceTab(container, tabId);
 
@@ -4571,6 +4714,13 @@
           hoverBorder: 'hover:border-pink-300',
           btn: 'bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white shadow-pink-500/20',
           tint: 'from-pink-50/60 via-white to-white'
+        },
+        cooperative: {
+          icon: 'bg-gradient-to-br from-teal-500 via-emerald-600 to-cyan-700 text-white shadow-teal-500/30',
+          bar: 'bg-gradient-to-r from-teal-500 to-emerald-600',
+          hoverBorder: 'hover:border-teal-300',
+          btn: 'bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white shadow-teal-500/20',
+          tint: 'from-teal-50/60 via-white to-white'
         }
       };
       return themes[modId] || themes.business;
@@ -4578,7 +4728,7 @@
 
     function getOdooAppCategory(modId) {
       if (['accounting', 'procurement', 'vendors'].includes(modId)) return 'finance';
-      if (['business', 'hr', 'documentation', 'education', 'production'].includes(modId)) return 'operations';
+      if (['business', 'hr', 'documentation', 'education', 'production', 'cooperative'].includes(modId)) return 'operations';
       return 'custom';
     }
 
@@ -9255,6 +9405,108 @@
       return items;
     }
 
+    function getExtraCostItemsFromBatch(b) {
+      return Array.isArray(b?.extraCostItems) ? b.extraCostItems.filter(x => x && (Number(x.amount) > 0 || (x.desc || '').trim())) : [];
+    }
+
+    function renderExtraCostRowHtml(batchType, data = {}) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const dateVal = escapeProdAttr(data.date || todayStr);
+      const descVal = escapeProdAttr(data.desc || '');
+      const amtVal = data.amount !== undefined && data.amount !== null && data.amount !== '' && Number(data.amount) !== 0 ? String(data.amount) : (data.amount === 0 ? '0' : '');
+      return `
+        <div class="pb-extra-cost-row grid sm:grid-cols-12 gap-2 items-center p-2.5 rounded-xl border border-slate-200 bg-slate-50/80">
+          <div class="sm:col-span-3">
+            <input type="date" class="pb-ec-date w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-700" value="${dateVal}" />
+          </div>
+          <div class="sm:col-span-5">
+            <input type="text" class="pb-ec-desc w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm" value="${descVal}" placeholder="Tusaale: Abuur, Fal &amp; Waraab, Goosasho..." />
+          </div>
+          <div class="sm:col-span-3">
+            <input type="number" step="any" min="0" class="pb-ec-amt w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono font-semibold text-slate-900" value="${amtVal}" placeholder="Lacagta ($)" oninput="syncExtraCostTotalFromRows('${batchType}')" />
+          </div>
+          <div class="sm:col-span-1 flex justify-end">
+            <button type="button" onclick="removeExtraCostRow(this, '${batchType}')" class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors" title="Ka saar kharashkan">
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function syncExtraCostTotalFromRows(batchType) {
+      const container = document.getElementById(`pb-extra-cost-list-${batchType}`);
+      const totalInput = document.getElementById(`pb-extra-cost-${batchType}`);
+      const hintEl = document.getElementById(`pb-extra-cost-hint-${batchType}`);
+      if (!totalInput) return;
+      const rows = container ? container.querySelectorAll('.pb-extra-cost-row') : [];
+      if (rows.length > 0) {
+        let sum = 0;
+        rows.forEach(row => {
+          sum += Number(row.querySelector('.pb-ec-amt')?.value) || 0;
+        });
+        totalInput.value = Number(sum.toFixed(2));
+        totalInput.readOnly = true;
+        totalInput.classList.add('bg-emerald-50', 'border-emerald-300', 'font-bold', 'text-emerald-900');
+        if (hintEl) hintEl.textContent = `Wadarta (${rows.length} kharash)`;
+      } else {
+        totalInput.readOnly = false;
+        totalInput.classList.remove('bg-emerald-50', 'border-emerald-300', 'font-bold', 'text-emerald-900');
+        if (hintEl) hintEl.textContent = '';
+      }
+      recalcProductionBatchPreview(batchType);
+    }
+
+    function addExtraCostRow(batchType) {
+      const container = document.getElementById(`pb-extra-cost-list-${batchType}`);
+      const totalInput = document.getElementById(`pb-extra-cost-${batchType}`);
+      if (!container) return;
+      const existingRows = container.querySelectorAll('.pb-extra-cost-row').length;
+      const batchDate = document.getElementById(`pb-date-${batchType}`)?.value || new Date().toISOString().slice(0, 10);
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      // Migrate any manually entered amount into Row #1 so nothing is lost
+      if (existingRows === 0 && totalInput && (Number(totalInput.value) || 0) > 0) {
+        const w1 = document.createElement('div');
+        w1.innerHTML = renderExtraCostRowHtml(batchType, {
+          date: batchDate,
+          desc: 'Kharashkii hore',
+          amount: Number(totalInput.value)
+        });
+        if (w1.firstElementChild) container.appendChild(w1.firstElementChild);
+      }
+
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = renderExtraCostRowHtml(batchType, { date: todayStr, desc: '', amount: '' });
+      const row = wrapper.firstElementChild;
+      if (row) container.appendChild(row);
+      syncExtraCostTotalFromRows(batchType);
+      const descEl = row?.querySelector('.pb-ec-desc');
+      if (descEl) descEl.focus();
+    }
+
+    function removeExtraCostRow(btn, batchType) {
+      const row = btn.closest('.pb-extra-cost-row');
+      if (row) row.remove();
+      syncExtraCostTotalFromRows(batchType);
+    }
+
+    function collectExtraCostItemsFromForm(batchType) {
+      const container = document.getElementById(`pb-extra-cost-list-${batchType}`);
+      if (!container) return [];
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const items = [];
+      container.querySelectorAll('.pb-extra-cost-row').forEach(row => {
+        const date = (row.querySelector('.pb-ec-date')?.value || todayStr).trim();
+        const desc = (row.querySelector('.pb-ec-desc')?.value || '').trim();
+        const amount = Number(row.querySelector('.pb-ec-amt')?.value) || 0;
+        if (amount > 0 || desc) {
+          items.push({ date, desc: desc || 'Kharash', amount: Number(amount.toFixed(2)) });
+        }
+      });
+      return items;
+    }
+
     function recalcProductionBatchPreview(batchType) {
       const isFactory = batchType === 'factory';
       const sku = (document.getElementById(`pb-input-sku-${batchType}`)?.value || '').trim();
@@ -9357,6 +9609,8 @@
       const totalMainQty = batches.reduce((s, b) => s + (Number(b.mainQty) || 0), 0);
       const totalByQty = batches.reduce((s, b) => s + (Number(b.byQty) || 0) + getExtraByproductsFromBatch(b).reduce((es, eb) => es + (Number(eb.qty) || 0), 0), 0);
       const totalEstVal = batches.reduce((s, b) => s + (Number(b.mainValue) || 0) + (Number(b.byValue) || 0) + getExtraByproductsFromBatch(b).reduce((es, eb) => es + (Number(eb.value) || 0), 0), 0);
+      const hasFarmBatchOutput = (b) => Boolean((b && b.mainName && (Number(b.mainQty) || 0) > 0) || (b && b.byName && (Number(b.byQty) || 0) > 0) || getExtraByproductsFromBatch(b).some(eb => eb && eb.name && (Number(eb.qty) || 0) > 0));
+      const pendingFarmCount = !isFactory ? batches.filter(b => !hasFarmBatchOutput(b)).length : 0;
       const todayStr = new Date().toISOString().slice(0, 10);
       const inventoryItems = isFactory ? getCentralInventoryForProduction() : [];
 
@@ -9369,19 +9623,21 @@
       const preInputUnit = isEditing ? escapeProdAttr(editingBatch.inputUnit || (isFactory ? 'Kg' : 'Hektar')) : (isFactory ? 'Kg' : 'Hektar');
       const preInputCost = isEditing ? String(editingBatch.inputCost ?? '') : '';
       const preMainName = isEditing ? escapeProdAttr(editingBatch.mainName) : '';
-      const preMainQty = isEditing ? String(editingBatch.mainQty ?? '') : '';
+      const preMainQty = isEditing ? ((Number(editingBatch.mainQty) > 0 || isFactory) ? String(editingBatch.mainQty ?? '') : '') : '';
       const preMainPrice = isEditing
         ? (editingBatch.mainPrice !== undefined && editingBatch.mainPrice !== '' ? String(editingBatch.mainPrice) : ((Number(editingBatch.mainQty) > 0 && Number(editingBatch.mainValue) > 0) ? String(Number((Number(editingBatch.mainValue) / Number(editingBatch.mainQty)).toFixed(2))) : ''))
         : '';
       const preMainUnit = isEditing ? escapeProdAttr(editingBatch.mainUnit || (isFactory ? 'Litar' : 'Kiish')) : (isFactory ? 'Litar' : 'Kiish');
       const preMainVal = isEditing && editingBatch.mainValue !== undefined && editingBatch.mainValue !== 0 ? String(editingBatch.mainValue) : (isEditing && editingBatch.mainValue === 0 ? '0' : '');
       const preByName = isEditing ? escapeProdAttr(editingBatch.byName) : '';
-      const preByQty = isEditing ? String(editingBatch.byQty ?? '') : '';
+      const preByQty = isEditing ? ((Number(editingBatch.byQty) > 0 || isFactory) ? String(editingBatch.byQty ?? '') : '') : '';
       const preByPrice = isEditing
         ? (editingBatch.byPrice !== undefined && editingBatch.byPrice !== '' ? String(editingBatch.byPrice) : ((Number(editingBatch.byQty) > 0 && Number(editingBatch.byValue) > 0) ? String(Number((Number(editingBatch.byValue) / Number(editingBatch.byQty)).toFixed(2))) : ''))
         : '';
       const preByUnit = isEditing ? escapeProdAttr(editingBatch.byUnit || (isFactory ? 'Kg' : 'Xirmo')) : (isFactory ? 'Kg' : 'Xirmo');
       const preByVal = isEditing && editingBatch.byValue !== undefined && editingBatch.byValue !== 0 ? String(editingBatch.byValue) : (isEditing && editingBatch.byValue === 0 ? '0' : '');
+      const preExtraCostItems = isEditing ? getExtraCostItemsFromBatch(editingBatch) : [];
+      const preHasExtraCostRows = !isFactory && preExtraCostItems.length > 0;
       const preExtraCost = isEditing ? String(editingBatch.extraCost ?? 0) : '0';
       const preChannel = isEditing ? (editingBatch.paymentChannel || 'cash') : 'cash';
       const lockRawInputs = isEditing && !!preInputSku;
@@ -9400,8 +9656,9 @@
           <!-- KPI Summary Row -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="text-[11px] font-bold text-slate-500 uppercase">${isFactory ? 'Warshadeynta (Batches)' : 'Goosashada (Batches)'}</div>
+              <div class="text-[11px] font-bold text-slate-500 uppercase">${isFactory ? 'Warshadeynta (Batches)' : 'Beeraha / Dalagga'}</div>
               <div class="font-display font-extrabold text-2xl text-slate-900 mt-1">${batches.length}</div>
+              ${pendingFarmCount > 0 ? `<div class="text-[10px] font-bold text-amber-700 mt-0.5">${pendingFarmCount} sugaya goosasho</div>` : ''}
             </div>
             <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm">
               <div class="text-[11px] font-bold text-emerald-700 uppercase">${isFactory ? 'Alaabta Rasmiga ah' : 'Dalagga Rasmiga ah'}</div>
@@ -9463,7 +9720,7 @@
                     ? (isFactory ? 'Sax Warshadeyntii Hore (Raw → Main + Byproduct)' : 'Sax Dalaggii Beereed ee Hore (Beerid → Main + Byproduct)')
                     : (isFactory ? 'Diiwaan Geli Warshadeyn Cusub (Raw → Main + Byproduct)' : 'Diiwaan Geli Dalag Beereed Cusub (Beerid → Main + Byproduct)')}</span>
                 </h2>
-                <p class="text-xs text-slate-500 mt-0.5">${isFactory ? 'Ka dooro alaabta ceeriin bakhaarka (sida Sisinta) si uu u soo qaato qiimaha saxda ah → Saliid + Maakal.' : 'Tusaale: Beerta Badarka → Badar (Productiga rasmiga ah) + Bal (Byproduct).'}</p>
+                <p class="text-xs text-slate-500 mt-0.5">${isFactory ? 'Ka dooro alaabta ceeriin bakhaarka (sida Sisinta) si uu u soo qaato qiimaha saxda ah → Saliid + Maakal.' : 'Bilowga keydi magaca beerta, taariikhda, iyo abuurka keliya — Main Product &amp; Byproduct waa ikhtiyaari ilaa la goosto.'}</p>
               </div>
               <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">Auto-Journal (Dr 1030 / Cr 1010-2010)</span>
             </div>
@@ -9520,12 +9777,13 @@
                 <div class="text-xs font-extrabold text-emerald-900 uppercase tracking-wide flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
                   <span>2. ${isFactory ? 'Productiga Rasmiga ah (Main)' : 'Dalagga Rasmiga ah (Main)'}</span>
+                  ${!isFactory ? `<span class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-emerald-700 border border-emerald-200 normal-case tracking-normal">Ikhtiyaari bilowga</span>` : ''}
                 </div>
                 <div class="grid grid-cols-3 gap-2.5">
-                  <input type="text" id="pb-main-name-${batchType}" required value="${preMainName}" placeholder="${isFactory ? 'Tusaale: Saliid Sisin' : 'Tusaale: Badar'}" class="col-span-3 px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
-                  <input type="number" id="pb-main-qty-${batchType}" step="any" min="0" required value="${preMainQty}" placeholder="Tirada (Qty)" oninput="updateProductionBatchExpectedValue('${batchType}', 'main')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
+                  <input type="text" id="pb-main-name-${batchType}" ${isFactory ? 'required' : ''} value="${preMainName}" placeholder="${isFactory ? 'Tusaale: Saliid Sisin' : 'Tusaale: Badar (waad ku dari kartaa hadhow)'}" class="col-span-3 px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
+                  <input type="number" id="pb-main-qty-${batchType}" step="any" min="0" ${isFactory ? 'required' : ''} value="${preMainQty}" placeholder="Tirada (Qty)" oninput="updateProductionBatchExpectedValue('${batchType}', 'main')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
                   <input type="number" id="pb-main-price-${batchType}" step="any" min="0" value="${preMainPrice}" placeholder="Qiimaha iibka ($)" oninput="updateProductionBatchExpectedValue('${batchType}', 'main')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
-                  <input type="text" id="pb-main-unit-${batchType}" required value="${preMainUnit}" placeholder="Halbeeg" oninput="recalcProductionBatchPreview('${batchType}')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
+                  <input type="text" id="pb-main-unit-${batchType}" ${isFactory ? 'required' : ''} value="${preMainUnit}" placeholder="Halbeeg" oninput="recalcProductionBatchPreview('${batchType}')" class="px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs sm:text-sm" />
                   <input type="number" id="pb-main-val-${batchType}" step="any" min="0" value="${preMainVal}" placeholder="Qiimaha la filayo ($)" oninput="recalcProductionBatchPreview('${batchType}')" class="col-span-3 px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/70 font-semibold text-emerald-900 text-xs sm:text-sm" />
                 </div>
               </div>
@@ -9542,10 +9800,10 @@
                   </button>
                 </div>
                 <div class="grid grid-cols-3 gap-2.5">
-                  <input type="text" id="pb-by-name-${batchType}" required value="${preByName}" placeholder="${isFactory ? 'Tusaale: Maakal' : 'Tusaale: Bal'}" class="col-span-3 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
-                  <input type="number" id="pb-by-qty-${batchType}" step="any" min="0" required value="${preByQty}" placeholder="Tirada (Qty)" oninput="updateProductionBatchExpectedValue('${batchType}', 'by')" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
+                  <input type="text" id="pb-by-name-${batchType}" ${isFactory ? 'required' : ''} value="${preByName}" placeholder="${isFactory ? 'Tusaale: Maakal' : 'Tusaale: Bal (ikhtiyaari bilowga)'}" class="col-span-3 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
+                  <input type="number" id="pb-by-qty-${batchType}" step="any" min="0" ${isFactory ? 'required' : ''} value="${preByQty}" placeholder="Tirada (Qty)" oninput="updateProductionBatchExpectedValue('${batchType}', 'by')" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
                   <input type="number" id="pb-by-price-${batchType}" step="any" min="0" value="${preByPrice}" placeholder="Qiimaha iibka ($)" oninput="updateProductionBatchExpectedValue('${batchType}', 'by')" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
-                  <input type="text" id="pb-by-unit-${batchType}" required value="${preByUnit}" placeholder="Halbeeg" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
+                  <input type="text" id="pb-by-unit-${batchType}" ${isFactory ? 'required' : ''} value="${preByUnit}" placeholder="Halbeeg" class="px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm" />
                   <input type="number" id="pb-by-val-${batchType}" step="any" min="0" value="${preByVal}" placeholder="Qiimaha la filayo ($)" oninput="recalcProductionBatchPreview('${batchType}')" class="col-span-3 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/70 font-semibold text-amber-900 text-xs sm:text-sm" />
                 </div>
                 <div id="pb-extra-by-container-${batchType}" class="space-y-2.5">${isEditing ? getExtraByproductsFromBatch(editingBatch).map((eb, i) => renderExtraByproductRowHtml(batchType, isFactory, `Byproduct #${i + 2}`, eb)).join('') : ''}</div>
@@ -9554,10 +9812,15 @@
 
             ${isFactory ? `<div id="pb-live-summary-${batchType}" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200"></div>` : ''}
 
+            ${!isFactory ? `<div id="pb-extra-cost-list-${batchType}" class="space-y-2">${preExtraCostItems.map(ec => renderExtraCostRowHtml(batchType, ec)).join('')}</div>` : ''}
+
             <div class="grid sm:grid-cols-3 gap-3 items-end">
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">${isFactory ? 'Kharashka Warshadeynta / Shaqaalaha ($)' : 'Kharashka Faleenka / Waraabka ($)'}</label>
-                <input type="number" id="pb-extra-cost-${batchType}" step="any" min="0" value="${preExtraCost}" oninput="recalcProductionBatchPreview('${batchType}')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label class="text-xs font-bold text-slate-700">${isFactory ? 'Kharashka Warshadeynta / Shaqaalaha ($)' : 'Kharashka Kale ($)'} <span id="pb-extra-cost-hint-${batchType}" class="text-[10px] font-semibold text-emerald-700">${preHasExtraCostRows ? `Wadarta (${preExtraCostItems.length} kharash)` : ''}</span></label>
+                  ${!isFactory ? `<button type="button" onclick="addExtraCostRow('${batchType}')" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors shrink-0"><i class="fa-solid fa-plus text-[10px]"></i><span>Ku Dar Kharash</span></button>` : ''}
+                </div>
+                <input type="number" id="pb-extra-cost-${batchType}" step="any" min="0" value="${preExtraCost}" ${preHasExtraCostRows ? 'readonly' : ''} oninput="recalcProductionBatchPreview('${batchType}')" class="w-full px-3.5 py-2.5 rounded-xl border ${preHasExtraCostRows ? 'bg-emerald-50 border-emerald-300 font-bold text-emerald-900' : 'border-slate-300'} text-sm" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">${isFactory ? 'Habka Lacag Bixinta (Kharashka dheeraadka ah)' : 'Habka Lacag Bixinta'}</label>
@@ -9590,7 +9853,7 @@
                   <th class="px-4 py-3">Byproduct</th>
                   <th class="px-4 py-3 text-right">Kharash ($)</th>
                   <th class="px-4 py-3">Journal</th>
-                  <th class="px-4 py-3 text-right no-print">Edit (Admin)</th>
+                  <th class="px-4 py-3 text-right no-print">${isFactory ? 'Edit (Admin)' : 'Ficil / Goosasho'}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -9598,26 +9861,40 @@
                   const totalCost = (Number(b.inputCost) || 0) + (Number(b.extraCost) || 0);
                   const estMainUnit = (Number(b.mainQty) > 0 && Number(b.mainValue) > 0) ? (Number(b.mainValue) / Number(b.mainQty)) : 0;
                   const rowBeingEdited = isEditing && editingBatch.id === b.id;
+                  const hasMainOut = Boolean(b.mainName && (Number(b.mainQty) || 0) > 0);
+                  const hasByOut = Boolean(b.byName && (Number(b.byQty) || 0) > 0);
+                  const extraByList = getExtraByproductsFromBatch(b);
+                  const isHarvested = isFactory || hasFarmBatchOutput(b);
+                  const canEditRow = isFactory ? isCurrentUserSuperOrAdmin() : (canEditItem || isCurrentUserSuperOrAdmin());
                   return `
                     <tr class="${rowBeingEdited ? 'bg-indigo-50/80 ring-1 ring-inset ring-indigo-300' : 'hover:bg-slate-50'}">
                       <td class="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">${b.date || '—'}</td>
-                      <td class="px-4 py-3 font-bold text-slate-900">${b.title}${rowBeingEdited ? ` <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-indigo-600 text-white uppercase">Editing</span>` : ''}</td>
+                      <td class="px-4 py-3 font-bold text-slate-900">
+                        <div>${b.title}${rowBeingEdited ? ` <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-indigo-600 text-white uppercase">Editing</span>` : ''}</div>
+                        ${!isFactory ? `<div class="mt-1"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isHarvested ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}"><span class="w-1.5 h-1.5 rounded-full ${isHarvested ? 'bg-emerald-500' : 'bg-amber-500'}"></span>${isHarvested ? 'La Goostay' : 'Sugaya Goosasho'}</span></div>` : ''}
+                      </td>
                       <td class="px-4 py-3 text-slate-700">
                         ${b.inputName} <span class="text-xs font-semibold text-slate-500">(${b.inputQty} ${b.inputUnit})</span>
                         ${b.inputSku ? `<div class="text-[10px] font-mono text-rose-700 mt-0.5">RAW: ${b.inputSku}${b.inputUnitCost !== undefined ? ` • $${Number(b.inputUnitCost).toFixed(2)}/u` : ''}</div>` : ''}
                       </td>
-                      <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${b.mainName}: ${b.mainQty} ${b.mainUnit}</span>${b.mainSku ? `<div class="text-[10px] font-mono text-emerald-700 mt-0.5">INV: ${b.mainSku}${estMainUnit > 0 ? ` • Iib: $${estMainUnit.toFixed(2)}/${b.mainUnit}` : ''}</div>` : ''}</td>
+                      <td class="px-4 py-3">${hasMainOut
+                        ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${b.mainName}: ${b.mainQty} ${b.mainUnit}</span>${b.mainSku ? `<div class="text-[10px] font-mono text-emerald-700 mt-0.5">INV: ${b.mainSku}${estMainUnit > 0 ? ` • Iib: $${estMainUnit.toFixed(2)}/${b.mainUnit}` : ''}</div>` : ''}`
+                        : `<span class="text-xs italic text-slate-400">Weli lama goosan</span>`}</td>
                       <td class="px-4 py-3 space-y-1">
-                        <div><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">${b.byName}: ${b.byQty} ${b.byUnit}</span>${b.bySku ? `<div class="text-[10px] font-mono text-amber-700 mt-0.5">INV: ${b.bySku}</div>` : ''}</div>
-                        ${getExtraByproductsFromBatch(b).map(eb => `<div><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50/80 text-amber-800 border border-amber-200">${eb.name}: ${eb.qty} ${eb.unit}</span>${eb.sku ? `<div class="text-[10px] font-mono text-amber-700 mt-0.5">INV: ${eb.sku}</div>` : ''}</div>`).join('')}
+                        ${hasByOut ? `<div><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">${b.byName}: ${b.byQty} ${b.byUnit}</span>${b.bySku ? `<div class="text-[10px] font-mono text-amber-700 mt-0.5">INV: ${b.bySku}</div>` : ''}</div>` : ''}
+                        ${extraByList.map(eb => `<div><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50/80 text-amber-800 border border-amber-200">${eb.name}: ${eb.qty} ${eb.unit}</span>${eb.sku ? `<div class="text-[10px] font-mono text-amber-700 mt-0.5">INV: ${eb.sku}</div>` : ''}</div>`).join('')}
+                        ${(!hasByOut && extraByList.length === 0) ? `<span class="text-xs italic text-slate-400">—</span>` : ''}
                       </td>
-                      <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">$${totalCost.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+                      <td class="px-4 py-3 text-right">
+                        <div class="font-mono font-bold text-slate-900">$${totalCost.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+                        ${(!isFactory && getExtraCostItemsFromBatch(b).length > 0) ? `<div class="text-[10px] text-slate-500 mt-0.5 space-y-0.5">${getExtraCostItemsFromBatch(b).map(ec => `<div>${escapeProdAttr(ec.desc)}: <span class="font-mono font-semibold text-slate-700">$${Number(ec.amount || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span></div>`).join('')}</div>` : ''}
+                      </td>
                       <td class="px-4 py-3 font-mono text-xs font-bold text-indigo-600">${b.journalId || '—'}${b.extraJournalId ? `<div class="text-[10px] text-slate-500">${b.extraJournalId}</div>` : ''}</td>
                       <td class="px-4 py-3 text-right no-print whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
-                          <button type="button" onclick="openEditProductionBatchModal('${b.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
-                            <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
-                            <span>${rowBeingEdited ? 'Furan' : 'Edit'}</span>
+                          <button type="button" onclick="openEditProductionBatchModal('${b.id}', ${!isFactory && !isHarvested ? 'true' : 'false'})" ${!canEditRow ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canEditRow ? (!isFactory && !isHarvested ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200' : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200') : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                            <i class="fa-solid ${canEditRow ? (!isFactory && !isHarvested ? 'fa-plus' : 'fa-pen-to-square') : 'fa-lock'}"></i>
+                            <span>${rowBeingEdited ? 'Furan' : (!isFactory && !isHarvested ? 'Ku Dar Miraha' : 'Edit')}</span>
                           </button>
                           <button type="button" onclick="confirmDeleteProductionBatch('${b.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir">
                             <i class="fa-solid fa-trash-can"></i>
@@ -9805,9 +10082,17 @@
       const byUnit = document.getElementById(`pb-by-unit-${batchType}`).value.trim();
       const rawByValue = document.getElementById(`pb-by-val-${batchType}`).value;
       const byValue = rawByValue !== '' ? (Number(rawByValue) || 0) : (byQty > 0 && byPrice > 0 ? Number((byQty * byPrice).toFixed(2)) : 0);
-      const extraCost = Number(document.getElementById(`pb-extra-cost-${batchType}`).value) || 0;
+      const extraCostItems = !isFactory ? collectExtraCostItemsFromForm(batchType) : [];
+      const extraCost = extraCostItems.length > 0
+        ? Number(extraCostItems.reduce((s, it) => s + (Number(it.amount) || 0), 0).toFixed(2))
+        : (Number(document.getElementById(`pb-extra-cost-${batchType}`).value) || 0);
       const paymentChannel = document.getElementById(`pb-channel-${batchType}`).value || 'cash';
-      if (!title || !inputName || !mainName || !byName) return;
+      if (!title || !inputName) return;
+      if (isFactory && (!mainName || !byName)) return;
+      const hasMainOutput = Boolean(mainName && mainQty > 0);
+      const hasByOutput = Boolean(byName && byQty > 0);
+      const extraByproducts = collectExtraByproductsFromForm(batchType);
+      const hasOutput = hasMainOutput || hasByOutput || extraByproducts.length > 0;
 
       const invTarget = (appState._mainDataBackup && Array.isArray(appState._mainDataBackup.inventory))
         ? appState._mainDataBackup.inventory
@@ -9869,18 +10154,25 @@
         }
       } else if (totalCost > 0) {
         journalId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+        const outParts = [];
+        if (hasMainOutput) outParts.push(`${mainQty} ${mainUnit} ${mainName}`);
+        if (hasByOutput) outParts.push(`${byQty} ${byUnit} ${byName} [Byproduct]`);
+        const ecSummary = extraCostItems.length > 0
+          ? ` • Kharash: ${extraCostItems.map(ec => `${ec.desc} $${ec.amount}`).join(', ')}`
+          : '';
+        const jeDesc = hasOutput
+          ? `${isFactory ? 'Warshadeyn' : 'Dalag Beereed'}: ${title} (${inputQty} ${inputUnit} ${inputName} → ${outParts.join(' + ') || 'Miro la goostay'})${ecSummary}`
+          : `Dalag Beereed (Beerid — Sugaya Goosasho): ${title} (${inputQty} ${inputUnit} ${inputName})${ecSummary}`;
         appState.journalEntries.unshift({
           id: journalId,
           date,
-          desc: `${isFactory ? 'Warshadeyn' : 'Dalag Beereed'}: ${title} (${inputQty} ${inputUnit} ${inputName} → ${mainQty} ${mainUnit} ${mainName} + ${byQty} ${byUnit} ${byName} [Byproduct])`,
+          desc: jeDesc,
           debitCode: '1030',
           creditCode: paymentChannel === 'credit' ? '2010' : '1010',
           amount: totalCost,
           source: isFactory ? 'Warshad Waxsoosaar' : 'Beeraha & Dalagga'
         });
       }
-
-      const extraByproducts = collectExtraByproductsFromForm(batchType);
       const extraByTotalVal = extraByproducts.reduce((s, eb) => s + (Number(eb.value) || 0), 0);
       const totalEstVal = mainValue + byValue + extraByTotalVal;
       const mainCostShare = totalEstVal > 0 ? totalCost * (mainValue / totalEstVal) : totalCost;
@@ -9920,6 +10212,7 @@
       appState.productionBatches.unshift({
         id: `PB-${Date.now()}`,
         type: batchType,
+        status: !isFactory ? (hasOutput ? 'harvested' : 'planted') : 'completed',
         date,
         title,
         inputName, inputQty, inputUnit, inputCost,
@@ -9928,6 +10221,7 @@
         byName, byQty, byPrice, byUnit, byValue, bySku,
         ...(savedExtraByproducts.length > 0 ? { extraByproducts: savedExtraByproducts } : {}),
         extraCost,
+        ...(extraCostItems.length > 0 ? { extraCostItems } : {}),
         paymentChannel,
         journalId,
         ...(extraJournalId ? { extraJournalId } : {})
@@ -9935,17 +10229,26 @@
 
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('add-production-batch');
+      const addAddedParts = [];
+      if (hasMainOutput) addAddedParts.push(`${mainName} (+${mainQty})`);
+      if (hasByOutput) addAddedParts.push(`${byName} (+${byQty})`);
       showToast(
-        `${isFactory ? 'Warshadeynta' : 'Dalagga'} "${title}" waa la keydiyay${usedFromInventory ? ` — ${inputQty} ${inputName} (${inputSku}) waa laga jaray Bakhaarka` : ''} — ${mainName} (+${mainQty}) & ${byName} (+${byQty}) waxaa lagu daray Bakhaarka${journalId ? ` • ${journalId}` : ''}!`,
+        (!isFactory && !hasOutput)
+          ? `Beeridda "${title}" waa la keydiyay (Sugaya Goosasho) — markii miraha la goosto waad ku dari kartaa${journalId ? ` • ${journalId}` : ''}!`
+          : `${isFactory ? 'Warshadeynta' : 'Dalagga'} "${title}" waa la keydiyay${usedFromInventory ? ` — ${inputQty} ${inputName} (${inputSku}) waa laga jaray Bakhaarka` : ''}${addAddedParts.length ? ` — ${addAddedParts.join(' & ')} waxaa lagu daray Bakhaarka` : ''}${journalId ? ` • ${journalId}` : ''}!`,
         'success'
       );
       renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
     }
 
     function applyUpdateProductionBatch(e, b) {
-      if (!enforceAdminOnlyEdit('keydiso isbeddelka waxsoosaarka')) return;
       const batchType = b.type || 'factory';
       const isFactory = batchType === 'factory';
+      if (isFactory) {
+        if (!enforceAdminOnlyEdit('keydiso isbeddelka waxsoosaarka')) return;
+      } else {
+        if (!enforceEditPermission('keydiso isbeddelka dalagga')) return;
+      }
 
       const title = document.getElementById(`pb-title-${batchType}`).value.trim();
       const date = document.getElementById(`pb-date-${batchType}`).value || b.date || new Date().toISOString().slice(0, 10);
@@ -9969,9 +10272,16 @@
       const byUnit = document.getElementById(`pb-by-unit-${batchType}`).value.trim();
       const rawByValue = document.getElementById(`pb-by-val-${batchType}`).value;
       const byValue = rawByValue !== '' ? (Number(rawByValue) || 0) : (byQty > 0 && byPrice > 0 ? Number((byQty * byPrice).toFixed(2)) : 0);
-      const extraCost = Number(document.getElementById(`pb-extra-cost-${batchType}`).value) || 0;
+      const extraCostItems = !isFactory ? collectExtraCostItemsFromForm(batchType) : [];
+      const extraCost = extraCostItems.length > 0
+        ? Number(extraCostItems.reduce((s, it) => s + (Number(it.amount) || 0), 0).toFixed(2))
+        : (Number(document.getElementById(`pb-extra-cost-${batchType}`).value) || 0);
       const paymentChannel = document.getElementById(`pb-channel-${batchType}`).value || 'cash';
-      if (!title || !inputName || !mainName || !byName) return;
+      if (!title || !inputName) return;
+      if (isFactory && (!mainName || !byName)) return;
+      const hasMainOutput = Boolean(mainName && mainQty > 0);
+      const hasByOutput = Boolean(byName && byQty > 0);
+      const wasPlanted = !isFactory && !(b.mainName && (Number(b.mainQty) || 0) > 0) && !(b.byName && (Number(b.byQty) || 0) > 0) && getExtraByproductsFromBatch(b).length === 0;
 
       const invTarget = (appState._mainDataBackup && Array.isArray(appState._mainDataBackup.inventory))
         ? appState._mainDataBackup.inventory
@@ -10116,10 +10426,20 @@
         }
       } else if (totalCost > 0) {
         newJournalId = oldPrimaryJeId || `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+        const hasAnyOutput = hasMainOutput || hasByOutput || savedExtraByproducts.length > 0;
+        const outParts = [];
+        if (hasMainOutput) outParts.push(`${mainQty} ${mainUnit} ${mainName}`);
+        if (hasByOutput) outParts.push(`${byQty} ${byUnit} ${byName} [Byproduct]`);
+        const ecSummary = extraCostItems.length > 0
+          ? ` • Kharash: ${extraCostItems.map(ec => `${ec.desc} $${ec.amount}`).join(', ')}`
+          : '';
+        const jeDesc = hasAnyOutput
+          ? `${isFactory ? 'Warshadeyn' : 'Dalag Beereed'}: ${title} (${inputQty} ${inputUnit} ${inputName} → ${outParts.join(' + ') || 'Miro la goostay'})${ecSummary}`
+          : `Dalag Beereed (Beerid — Sugaya Goosasho): ${title} (${inputQty} ${inputUnit} ${inputName})${ecSummary}`;
         appState.journalEntries.unshift({
           id: newJournalId,
           date,
-          desc: `${isFactory ? 'Warshadeyn' : 'Dalag Beereed'}: ${title} (${inputQty} ${inputUnit} ${inputName} → ${mainQty} ${mainUnit} ${mainName} + ${byQty} ${byUnit} ${byName} [Byproduct])`,
+          desc: jeDesc,
           debitCode: '1030',
           creditCode: paymentChannel === 'credit' ? '2010' : '1010',
           amount: totalCost,
@@ -10130,6 +10450,7 @@
       // 6. Save updated fields on batch record
       b.title = title;
       b.date = date;
+      b.status = !isFactory ? ((hasMainOutput || hasByOutput || savedExtraByproducts.length > 0) ? 'harvested' : 'planted') : 'completed';
       b.inputName = inputName;
       b.inputQty = inputQty;
       b.inputUnit = inputUnit;
@@ -10161,6 +10482,11 @@
         delete b.extraByproducts;
       }
       b.extraCost = extraCost;
+      if (extraCostItems.length > 0) {
+        b.extraCostItems = extraCostItems;
+      } else {
+        delete b.extraCostItems;
+      }
       b.paymentChannel = paymentChannel;
       b.journalId = newJournalId;
       if (newExtraJournalId) b.extraJournalId = newExtraJournalId;
@@ -10183,24 +10509,41 @@
       appState._editingProductionBatchId = null;
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('edit-production-batch');
-      showToast(`Diiwaanka "${b.title}" si buuxda ayaa loo cusbooneysiiyay (Inventory & Journal)!`, 'success');
+      const isNowHarvested = hasMainOutput || hasByOutput || savedExtraByproducts.length > 0;
+      showToast(
+        (wasPlanted && isNowHarvested)
+          ? `Miraha / Goosashada "${b.title}" waa lagu daray, bakhaarka iyo xisaabaadkana waa la cusbooneysiiyay!`
+          : `Diiwaanka "${b.title}" si buuxda ayaa loo cusbooneysiiyay (Inventory & Journal)!`,
+        'success'
+      );
       renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
     }
 
-    function openEditProductionBatchModal(batchId) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo diiwaanka waxsoosaarka')) return;
+    function openEditProductionBatchModal(batchId, focusOutput = false) {
       const b = (appState.productionBatches || []).find(x => x.id === batchId);
       if (!b) return;
+      const isFactory = (b.type || 'factory') === 'factory';
+      if (isFactory) {
+        if (!enforceAdminOnlyEdit('wax ka beddelo diiwaanka waxsoosaarka')) return;
+      } else {
+        if (!enforceEditPermission('wax ka beddelo diiwaanka dalagga')) return;
+      }
       appState._editingProductionBatchId = batchId;
       appState.activeProdSubTab = b.type || 'factory';
       renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
       setTimeout(() => {
-        const formEl = document.getElementById(`pb-form-${b.type || 'factory'}`);
+        const bType = b.type || 'factory';
+        const formEl = document.getElementById(`pb-form-${bType}`);
         if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        const titleEl = document.getElementById(`pb-title-${b.type || 'factory'}`);
-        if (titleEl) titleEl.focus();
+        const focusEl = document.getElementById(focusOutput ? `pb-main-name-${bType}` : `pb-title-${bType}`);
+        if (focusEl) focusEl.focus();
       }, 40);
-      showToast(`Waxaad hadda saxaysaa "${b.title}" — dhammaan xogtii hore waa lagu soo celiyay foomka.`, 'info');
+      showToast(
+        focusOutput
+          ? `Ku dar miraha / goosashada "${b.title}" — buuxi Main Product ama Byproduct kadibna guji Cusbooneysii.`
+          : `Waxaad hadda saxaysaa "${b.title}" — dhammaan xogtii hore waa lagu soo celiyay foomka.`,
+        'info'
+      );
     }
 
     // -----------------------------------------------------------------------
@@ -12701,6 +13044,23 @@
       renderAccessRolesTab(document.getElementById('ws-content-area'));
     }
 
+    function getCompanyPrimaryAdminUser(comp) {
+      if (!comp || !Array.isArray(appState.accessUsers)) return null;
+      const compUsers = appState.accessUsers.filter(u => u && u.companyId === comp.id);
+      if (compUsers.length === 0) return null;
+      return compUsers.find(u => ((u.accountTier || '').toLowerCase() === 'admin'))
+        || compUsers.find(u => ((u.role || '').toLowerCase().includes('admin')))
+        || compUsers[0];
+    }
+
+    function toggleRevealPlatformCompanyPassword(userId) {
+      if (!appState.revealedPasswords || typeof appState.revealedPasswords !== 'object') {
+        appState.revealedPasswords = {};
+      }
+      appState.revealedPasswords[userId] = !appState.revealedPasswords[userId];
+      renderPlatformAdminModalContent();
+    }
+
     function createAccessUserAccount(e) {
       e.preventDefault();
       if (!isCurrentUserSuperOrAdmin()) {
@@ -13017,7 +13377,7 @@
         return (appState.employees || []).map(e => ({ Magaca: e.name || '', Xilka: e.role || '', Xafiiska: e.dept || '', Mushaharka: e.salary || 0, Xaaladda: e.status || '' }));
       }
       if (key === 'production') {
-        return (appState.productionBatches || []).map(b => ({ Taariikh: b.date, Nooca: b.type, Magaca: b.title, Input: `${b.inputName} (${b.inputQty} ${b.inputUnit})`, InputCost: b.inputCost, ExtraCost: b.extraCost || 0, MainProduct: `${b.mainName} (${b.mainQty} ${b.mainUnit})`, MainValue: b.mainValue || 0, Byproduct: `${b.byName} (${b.byQty} ${b.byUnit})`, ByValue: b.byValue || 0, Journal: b.journalId || '' }));
+        return (appState.productionBatches || []).map(b => ({ Taariikh: b.date, Nooca: b.type, Xaalad: b.type === 'farm' ? ((b.mainName && Number(b.mainQty) > 0) || (b.byName && Number(b.byQty) > 0) ? 'La Goostay' : 'Sugaya Goosasho') : 'Dhammaystiran', Magaca: b.title, Input: `${b.inputName} (${b.inputQty} ${b.inputUnit})`, InputCost: b.inputCost, ExtraCost: b.extraCost || 0, MainProduct: (b.mainName && Number(b.mainQty) > 0) ? `${b.mainName} (${b.mainQty} ${b.mainUnit})` : 'Weli lama goosan', MainValue: b.mainValue || 0, Byproduct: (b.byName && Number(b.byQty) > 0) ? `${b.byName} (${b.byQty} ${b.byUnit})` : '—', ByValue: b.byValue || 0, Journal: b.journalId || '' }));
       }
       if (key === 'trainings') {
         return (appState.employeeTrainings || []).map(t => ({ Shaqaalaha: t.empName, Xilka: t.jobTitle || '', Xafiiska: t.department || '', Nooca: t.trainingType || '', Barnaamijka: t.programName, Shahaadada: t.certType, Mowduuca: t.topic || '', Bilow: t.startDate || '', Dhammaad: t.endDate || '', Xaaladda: t.status || '', Wadarta: t.totalCost || 0, Shirkadda: t.companyShare || 0, ShaqaalahaBixiyay: t.employeeShare || 0, Journal: t.journalId || '' }));
@@ -13294,6 +13654,9 @@
 
       const snapshots = getSnapshotsList();
       const fbConnected = firebaseLiveState.connected;
+      const oracleConnected = oracleLiveState.connected;
+      const activeProvider = getActiveCloudProvider();
+      const activeCloudConnected = (activeProvider === 'firebase' && fbConnected) || (activeProvider === 'oracle' && oracleConnected);
 
       content.innerHTML = `
         <!-- Top Header with Firebase Cloud Button -->
@@ -13330,37 +13693,68 @@
           </div>
         </div>
 
-        <!-- Firebase Cloud Connection Status Banner -->
-        <div class="p-4 rounded-2xl border ${fbConnected ? 'bg-emerald-50/80 border-emerald-300' : 'bg-amber-50/80 border-amber-300'} flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="flex items-start sm:items-center gap-3.5">
-            <div class="w-11 h-11 rounded-2xl ${fbConnected ? 'bg-emerald-600 text-white' : 'bg-amber-400 text-slate-950'} flex items-center justify-center text-lg shrink-0 shadow-sm">
-              <i class="fa-solid fa-cloud-arrow-up"></i>
-            </div>
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="font-bold text-sm text-slate-900">Firebase Cloud & Real-Time Database Sync</h3>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${fbConnected ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-950'}">
-                  ${fbConnected ? 'LIVE CLOUD SYNC ACTIVE ✓' : 'LOCAL STORAGE ONLY (KUMA XIRNA)'}
-                </span>
+        <!-- Cloud Sync Status & Provider Switcher Banner (Firebase + Oracle Cloud API + Local) -->
+        <div class="p-4 rounded-2xl border ${activeCloudConnected ? 'bg-emerald-50/80 border-emerald-300' : 'bg-amber-50/80 border-amber-300'} flex flex-col gap-3.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl ${activeCloudConnected ? 'bg-emerald-600 text-white' : (activeProvider === 'oracle' ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950')} flex items-center justify-center text-lg shrink-0 shadow-sm">
+                <i class="fa-solid ${activeProvider === 'oracle' ? 'fa-server' : (activeProvider === 'firebase' ? 'fa-fire' : 'fa-hard-drive')}"></i>
               </div>
-              <p class="text-xs text-slate-600 mt-0.5">
-                ${fbConnected
-                  ? `Mashruuca: <strong>${firebaseLiveState.projectId}</strong> — Dhammaan xogta shirkadaha, iibka POS, iyo xisaabaadka si toos ah ayay ugu kaydsamaan Firestore Cloud.`
-                  : 'Guji badhanka <strong>"Ku Xir Firebase Cloud"</strong> si aad u geliso apiKey, authDomain, databaseURL, projectId, storageBucket, messagingSenderId, appId, iyo measurementId.'}
-              </p>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="font-bold text-sm text-slate-900">Cloud Sync: Dooro Firebase ama Oracle Cloud API</h3>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${activeCloudConnected ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-950'}">
+                    ${activeProvider === 'oracle'
+                      ? (oracleConnected ? 'ORACLE LIVE ACTIVE ✓' : 'ORACLE (KUMA XIRNA)')
+                      : (activeProvider === 'firebase'
+                        ? (fbConnected ? 'FIREBASE LIVE ACTIVE ✓' : 'FIREBASE (KUMA XIRNA)')
+                        : 'LOCAL STORAGE ONLY')}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600 mt-0.5">
+                  ${activeProvider === 'oracle'
+                    ? (oracleConnected
+                      ? `Endpoint: <strong>${escapeOracleDisplayText(oracleLiveState.apiUrl)}</strong> — Key: <strong>${escapeOracleDisplayText(oracleLiveState.stateKey)}</strong>.`
+                      : 'Guji <strong>"Oracle API Config"</strong> si aad u geliso API Sync URL iyo Token-ka server-kaaga Oracle Cloud.')
+                    : (activeProvider === 'firebase'
+                      ? (fbConnected
+                        ? `Mashruuca: <strong>${firebaseLiveState.projectId}</strong> — Dhammaan xogta si toos ah ayay ugu kaydsamaan Firebase Cloud.`
+                        : 'Guji <strong>"Firebase Config"</strong> si aad u geliso furayaasha Firebase Web SDK.')
+                      : 'Xogta waxay ku kaydsan tahay LocalStorage + IndexedDB oo keliya. Dooro Firebase ama Oracle haddii aad rabto Cloud Sync.')}
+                </p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${activeCloudConnected ? `
+                <button type="button" onclick="forceCloudSyncNow()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5">
+                  <i class="fa-solid fa-arrows-rotate"></i>
+                  <span>Sync Hadda</span>
+                </button>
+              ` : ''}
+              <button type="button" onclick="openFirebaseConfigModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-amber-500 hover:text-slate-950 text-white text-xs font-bold flex items-center gap-1.5 transition-all">
+                <i class="fa-solid fa-fire"></i>
+                <span>Firebase Config</span>
+              </button>
+              <button type="button" onclick="openOracleConfigModal()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all">
+                <i class="fa-solid fa-server"></i>
+                <span>Oracle API Config</span>
+              </button>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            ${fbConnected ? `
-              <button type="button" onclick="forceCloudSyncNow()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5">
-                <i class="fa-solid fa-arrows-rotate"></i>
-                <span>Sync Hadda</span>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t ${activeCloudConnected ? 'border-emerald-200/80' : 'border-amber-200/80'}">
+            <span class="text-[11px] font-bold text-slate-600">Meelaha Sync-ka ee Shaqeynaya:</span>
+            <div class="inline-flex rounded-xl bg-white/90 p-1 border border-slate-200 shadow-sm gap-1">
+              <button type="button" onclick="setActiveCloudProvider('local')" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition ${activeProvider === 'local' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}">
+                <i class="fa-solid fa-hard-drive mr-1"></i>Local
               </button>
-            ` : ''}
-            <button type="button" onclick="openFirebaseConfigModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all">
-              <i class="fa-solid fa-sliders"></i>
-              <span>Fur Foomka Firebase</span>
-            </button>
+              <button type="button" onclick="setActiveCloudProvider('firebase')" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition ${activeProvider === 'firebase' ? 'bg-amber-400 text-slate-950' : 'text-slate-600 hover:bg-slate-100'}">
+                <i class="fa-solid fa-fire mr-1"></i>Firebase ${fbConnected ? '●' : ''}
+              </button>
+              <button type="button" onclick="setActiveCloudProvider('oracle')" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition ${activeProvider === 'oracle' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-100'}">
+                <i class="fa-solid fa-server mr-1"></i>Oracle API ${oracleConnected ? '●' : ''}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -13472,6 +13866,8 @@
                 const statusBadgeText = st !== 'active'
                   ? (st === 'suspended' ? 'SUSPENDED' : 'TERMINATED')
                   : (demoExp ? 'DEMO EXPIRED' : (isDemo ? 'DEMO ACTIVE' : 'ACTIVE'));
+                const compAdmin = getCompanyPrimaryAdminUser(c);
+                const compAdminPwShown = compAdmin ? !!appState.revealedPasswords[compAdmin.id] : false;
                 return `
                   <tr class="hover:bg-slate-50 ${isDemo ? 'bg-indigo-50/20' : ''}">
                     <td class="px-4 py-3.5">
@@ -13480,6 +13876,17 @@
                         ${isDemo ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">DEMO</span>` : ''}
                       </div>
                       <div class="text-[11px] text-slate-500">${c.ownerName || 'Admin'} • ID: <span class="font-mono">${c.id}</span></div>
+                      ${compAdmin ? `
+                        <div class="mt-1 inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] text-slate-700">
+                          <i class="fa-solid fa-key text-amber-500 text-[10px]"></i>
+                          <span class="font-mono font-bold text-slate-800">${escapeProdAttr(compAdmin.username || compAdmin.fullName || 'Admin')}</span>
+                          <span class="text-slate-400">/</span>
+                          <span class="font-mono font-bold ${compAdminPwShown ? 'text-indigo-700' : 'text-slate-600'}">${compAdminPwShown ? escapeProdAttr(compAdmin.password || '—') : '••••••••'}</span>
+                          <button type="button" onclick="toggleRevealPlatformCompanyPassword('${compAdmin.id}')" class="text-[10px] font-bold text-indigo-600 hover:underline ml-0.5">
+                            ${compAdminPwShown ? 'Qari' : 'Muuji'}
+                          </button>
+                        </div>
+                      ` : ''}
                     </td>
                     <td class="px-4 py-3.5">
                       <select onchange="changePlatformCompanyPlan('${c.id}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
@@ -14005,10 +14412,19 @@
     }
 
     function updateFirebaseStatusIndicators() {
+      const activeProvider = typeof getActiveCloudProvider === 'function' ? getActiveCloudProvider() : 'firebase';
       const landingBadge = document.getElementById('landing-storage-badge');
       const landingBadgeText = document.getElementById('landing-storage-badge-text');
       if (landingBadge && landingBadgeText) {
-        if (firebaseLiveState.connected) {
+        if (activeProvider === 'oracle' && oracleLiveState.connected) {
+          if (oracleLiveState.errorMessage) {
+            landingBadge.className = 'cursor-pointer hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-300 text-[11px] font-bold';
+            landingBadgeText.textContent = 'Oracle API Error ⚠️';
+          } else {
+            landingBadge.className = 'cursor-pointer hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-900 border border-rose-300 text-[11px] font-bold';
+            landingBadgeText.textContent = `Oracle Live ✓`;
+          }
+        } else if (activeProvider === 'firebase' && firebaseLiveState.connected) {
           if (firebaseLiveState.permissionError) {
             landingBadge.className = 'cursor-pointer hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-300 text-[11px] font-bold';
             landingBadgeText.textContent = `Firebase Rules Error 🔒`;
@@ -14025,17 +14441,28 @@
 
       const wsBadge = document.getElementById('ws-rtdb-status-badge');
       const wsText = document.getElementById('ws-rtdb-status-text');
-      if (wsBadge && wsText && firebaseLiveState.connected) {
-        if (firebaseLiveState.permissionError) {
-          wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
-          wsText.textContent = 'RTDB Rules Error 🔒';
-        } else if (firebaseLiveState.engine === 'rtdb') {
-          wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-          wsText.textContent = firebaseLiveState.rtdbOnline ? 'RTDB Live ✓' : 'RTDB Connecting...';
+      if (wsBadge && wsText) {
+        if (activeProvider === 'oracle' && oracleLiveState.connected) {
+          if (oracleLiveState.errorMessage) {
+            wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            wsText.textContent = 'Oracle Error ⚠️';
+          } else {
+            wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+            wsText.textContent = 'Oracle Live ✓';
+          }
+        } else if (activeProvider === 'firebase' && firebaseLiveState.connected) {
+          if (firebaseLiveState.permissionError) {
+            wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            wsText.textContent = 'RTDB Rules Error 🔒';
+          } else if (firebaseLiveState.engine === 'rtdb') {
+            wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+            wsText.textContent = firebaseLiveState.rtdbOnline ? 'RTDB Live ✓' : 'RTDB Connecting...';
+          }
+        } else {
+          wsBadge.className = 'cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          wsText.textContent = 'Local Saved';
         }
       }
-
-
     }
 
     function normalizeRtdbUrl(urlStr, projectId) {
@@ -14377,6 +14804,18 @@
     }
 
     async function forceCloudSyncNow() {
+      const activeProvider = getActiveCloudProvider();
+      if (activeProvider === 'oracle') {
+        if (!oracleLiveState.connected) {
+          openOracleConfigModal();
+          return;
+        }
+        const ok = await pushToOracleCloud();
+        if (ok) {
+          showToast('Xogta oo dhan waa la waafajiyay (Synced) Oracle Cloud API!', 'success');
+        }
+        return;
+      }
       if (!firebaseLiveState.connected) {
         openFirebaseConfigModal();
         return;
@@ -14410,7 +14849,12 @@
       submitBtn.innerHTML = originalHTML;
 
       if (ok) {
+        window.localStorage.setItem(XOGMAAL_CLOUD_PROVIDER_KEY, 'firebase');
+        updateFirebaseStatusIndicators();
         closeFirebaseConfigModal();
+        if (typeof renderPlatformAdminModalContent === 'function' && appState.platformAdmin?.authenticated) {
+          renderPlatformAdminModalContent();
+        }
       }
     }
 
@@ -14435,6 +14879,376 @@
       updateFirebaseStatusIndicators();
       closeFirebaseConfigModal();
       showToast('Firebase Cloud waa laga jaray. Nidaamku wuxuu ku shaqaynayaa Local Storage.', 'info');
+    }
+
+
+    // -----------------------------------------------------------------------
+    // 17B. ORACLE CLOUD API CONFIG MODAL & DUAL-PROVIDER SWITCHER
+    // -----------------------------------------------------------------------
+    function escapeOracleDisplayText(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function getSavedOracleConfig() {
+      try {
+        const raw = window.localStorage.getItem(XOGMAAL_ORACLE_CONFIG_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function getActiveCloudProvider() {
+      try {
+        const saved = window.localStorage.getItem(XOGMAAL_CLOUD_PROVIDER_KEY);
+        if (saved === 'firebase' || saved === 'oracle' || saved === 'local') return saved;
+        if (getSavedFirebaseConfig()?.apiKey) return 'firebase';
+        if (getSavedOracleConfig()?.apiUrl) return 'oracle';
+        return 'local';
+      } catch (e) {
+        return 'local';
+      }
+    }
+
+    function stopOraclePolling() {
+      if (oracleLiveState.pollTimer) {
+        clearInterval(oracleLiveState.pollTimer);
+        oracleLiveState.pollTimer = null;
+      }
+    }
+
+    function startOraclePolling(config) {
+      stopOraclePolling();
+      const pollSec = Math.max(0, Number(config?.pollSec) || 0);
+      if (!pollSec) return;
+      oracleLiveState.pollTimer = setInterval(() => {
+        if (getActiveCloudProvider() === 'oracle' && oracleLiveState.connected && !oracleLiveState.isPushing) {
+          pullFromOracleCloud(true);
+        }
+      }, pollSec * 1000);
+    }
+
+    async function setActiveCloudProvider(provider) {
+      if (!['local', 'firebase', 'oracle'].includes(provider)) return;
+      window.localStorage.setItem(XOGMAAL_CLOUD_PROVIDER_KEY, provider);
+
+      if (provider === 'oracle') {
+        const savedOracle = getSavedOracleConfig();
+        if (savedOracle && savedOracle.apiUrl) {
+          if (!oracleLiveState.connected) {
+            await connectToOracleWithConfig(savedOracle, false);
+          } else {
+            startOraclePolling(savedOracle);
+            showToast('Cloud Sync wuxuu u wareegay Oracle Cloud API.', 'success');
+          }
+        } else {
+          showToast('Fadlan geli xogta Oracle Cloud API si aad ugu xirto.', 'info');
+          openOracleConfigModal();
+        }
+      } else if (provider === 'firebase') {
+        stopOraclePolling();
+        const savedFb = getSavedFirebaseConfig();
+        if (savedFb && savedFb.apiKey && savedFb.projectId) {
+          if (!firebaseLiveState.connected) {
+            await connectToFirebaseWithConfig(savedFb, false);
+          } else {
+            showToast('Cloud Sync wuxuu u wareegay Firebase Cloud.', 'success');
+          }
+        } else {
+          showToast('Fadlan geli furayaasha Firebase si aad ugu xirto.', 'info');
+          openFirebaseConfigModal();
+        }
+      } else {
+        stopOraclePolling();
+        showToast('Cloud Sync waa la hakiyay — nidaamku wuxuu ku shaqaynayaa LocalStorage + IndexedDB.', 'info');
+      }
+
+      updateFirebaseStatusIndicators();
+      if (typeof renderPlatformAdminModalContent === 'function' && appState.platformAdmin?.authenticated) {
+        renderPlatformAdminModalContent();
+      }
+    }
+
+    function openOracleConfigModal() {
+      const saved = getSavedOracleConfig() || {};
+      const urlEl = document.getElementById('oracle-input-apiUrl');
+      const tokenEl = document.getElementById('oracle-input-apiToken');
+      const keyEl = document.getElementById('oracle-input-stateKey');
+      const pollEl = document.getElementById('oracle-input-pollSec');
+      if (urlEl) urlEl.value = saved.apiUrl || '';
+      if (tokenEl) tokenEl.value = saved.apiToken || '';
+      if (keyEl) keyEl.value = saved.stateKey || 'global_state_v1';
+      if (pollEl) pollEl.value = (typeof saved.pollSec === 'number') ? saved.pollSec : 20;
+
+      const disconnectBtn = document.getElementById('oracle-disconnect-btn');
+      if (disconnectBtn) {
+        if (saved && saved.apiUrl) disconnectBtn.classList.remove('hidden');
+        else disconnectBtn.classList.add('hidden');
+      }
+      const statusBox = document.getElementById('oracle-modal-status-msg');
+      if (statusBox) {
+        statusBox.classList.add('hidden');
+        statusBox.textContent = '';
+      }
+
+      const modal = document.getElementById('oracle-config-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeOracleConfigModal() {
+      const modal = document.getElementById('oracle-config-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function showOracleModalStatus(msg, isError = false) {
+      const box = document.getElementById('oracle-modal-status-msg');
+      if (!box) return;
+      box.classList.remove('hidden', 'bg-rose-50', 'text-rose-800', 'border-rose-200', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+      box.classList.add('border');
+      if (isError) {
+        box.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+      } else {
+        box.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+      }
+      box.textContent = msg;
+    }
+
+    function buildOracleHeaders(token) {
+      const headers = { 'Content-Type': 'application/json' };
+      const cleanToken = (token || '').trim();
+      if (cleanToken) headers['Authorization'] = `Bearer ${cleanToken}`;
+      return headers;
+    }
+
+    function normalizeOracleSyncUrl(rawUrl, stateKey) {
+      const base = (rawUrl || '').trim().replace(/\/+$/, '');
+      if (!base) return '';
+      const sep = base.includes('?') ? '&' : '?';
+      return `${base}${sep}key=${encodeURIComponent(stateKey || 'global_state_v1')}`;
+    }
+
+    async function testOracleConnection() {
+      const apiUrl = (document.getElementById('oracle-input-apiUrl')?.value || '').trim();
+      const apiToken = (document.getElementById('oracle-input-apiToken')?.value || '').trim();
+      const stateKey = (document.getElementById('oracle-input-stateKey')?.value || 'global_state_v1').trim() || 'global_state_v1';
+      if (!apiUrl) {
+        showOracleModalStatus('Fadlan geli API Sync URL marka hore.', true);
+        return;
+      }
+      const btn = document.getElementById('oracle-test-btn');
+      const oldHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Waa la hubinayaa...</span>';
+      }
+      try {
+        const res = await fetch(normalizeOracleSyncUrl(apiUrl, stateKey), {
+          method: 'GET',
+          headers: buildOracleHeaders(apiToken)
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} ${res.statusText}`);
+        }
+        showOracleModalStatus('Xiriirka Oracle Cloud API wuu guuleystay (HTTP ' + res.status + ')! ✓', false);
+      } catch (err) {
+        showOracleModalStatus('Laguma xiri karin Oracle API: ' + (err?.message || err), true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = oldHtml;
+        }
+      }
+    }
+
+    function applyIncomingOraclePayload(rawData) {
+      if (!rawData) return;
+      try {
+        const unwrapped = rawData.payload || rawData.data || rawData;
+        const incoming = typeof unwrapped === 'string' ? JSON.parse(unwrapped) : unwrapped;
+        if (!incoming || !Array.isArray(incoming.companies)) return;
+
+        const incomingTime = Number(incoming.lastModifiedAt) || (incoming.savedAt ? new Date(incoming.savedAt).getTime() : 0);
+        const currentTime = Number(appState.lastModifiedAt) || 0;
+        const incomingRev = Number(incoming.syncRevision) || 0;
+        const currentRev = Number(appState.syncRevision) || 0;
+        const sig = `${incomingTime}:${incomingRev}:${incoming.lastModifiedBy || ''}`;
+
+        if (oracleLiveState.lastAppliedSignature === sig) return;
+        if (incoming.lastModifiedBy === XOGMAAL_CLIENT_ID && incomingRev <= currentRev) return;
+
+        if (incomingTime > currentTime) {
+          oracleLiveState.lastAppliedSignature = sig;
+          oracleLiveState.isApplyingRemote = true;
+          try {
+            applyRestoredFullState(incoming);
+            persistAllDataImmediately(true, false);
+            refreshActiveUIAfterSync();
+            const wsText = document.getElementById('ws-rtdb-status-text');
+            if (wsText) {
+              const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+              wsText.textContent = `Oracle Updated ${t} ✓`;
+            }
+          } finally {
+            oracleLiveState.isApplyingRemote = false;
+          }
+        }
+      } catch (err) {
+        console.warn('Oracle payload parse error:', err);
+      }
+    }
+
+    async function pullFromOracleCloud(silent = true) {
+      if (!oracleLiveState.apiUrl) return false;
+      try {
+        const res = await fetch(normalizeOracleSyncUrl(oracleLiveState.apiUrl, oracleLiveState.stateKey), {
+          method: 'GET',
+          headers: buildOracleHeaders(oracleLiveState.apiToken)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        if (text && text.trim()) {
+          const parsed = JSON.parse(text);
+          if (parsed && (parsed.payload || parsed.data || Array.isArray(parsed.companies))) {
+            applyIncomingOraclePayload(parsed);
+          }
+        }
+        oracleLiveState.errorMessage = '';
+        return true;
+      } catch (err) {
+        oracleLiveState.errorMessage = err?.message || 'Fetch error';
+        if (!silent) showToast('Oracle Cloud GET error: ' + oracleLiveState.errorMessage, 'error');
+        updateFirebaseStatusIndicators();
+        return false;
+      }
+    }
+
+    async function pushToOracleCloud(snapshotObj = null) {
+      if (!oracleLiveState.connected || oracleLiveState.isApplyingRemote || !oracleLiveState.apiUrl) return false;
+      oracleLiveState.pendingPayload = snapshotObj || buildFullPersistentState();
+      if (oracleLiveState.isPushing) return true;
+
+      oracleLiveState.isPushing = true;
+      let allOk = true;
+      try {
+        while (oracleLiveState.pendingPayload) {
+          const payloadObj = oracleLiveState.pendingPayload;
+          oracleLiveState.pendingPayload = null;
+
+          const res = await fetch(oracleLiveState.apiUrl, {
+            method: 'POST',
+            headers: buildOracleHeaders(oracleLiveState.apiToken),
+            body: JSON.stringify({
+              key: oracleLiveState.stateKey,
+              payload: JSON.stringify(payloadObj),
+              updatedAt: new Date().toISOString(),
+              lastModifiedAt: Number(payloadObj.lastModifiedAt) || Date.now(),
+              lastModifiedBy: XOGMAAL_CLIENT_ID
+            })
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status} ${res.statusText}`);
+          }
+          oracleLiveState.errorMessage = '';
+          oracleLiveState.lastCloudSync = new Date().toISOString();
+          const statusTextEl = document.getElementById('ws-rtdb-status-text');
+          if (statusTextEl && getActiveCloudProvider() === 'oracle') {
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            statusTextEl.textContent = `Oracle Synced ${timeStr} ✓`;
+          }
+        }
+      } catch (err) {
+        allOk = false;
+        oracleLiveState.errorMessage = err?.message || 'Push error';
+        console.warn('Oracle Cloud push error:', err);
+        updateFirebaseStatusIndicators();
+        showToast('Oracle Cloud Sync error: ' + oracleLiveState.errorMessage, 'error');
+      } finally {
+        oracleLiveState.isPushing = false;
+      }
+      return allOk;
+    }
+
+    async function connectToOracleWithConfig(config, silent = false) {
+      if (!config || !config.apiUrl) return false;
+      oracleLiveState.apiUrl = config.apiUrl.trim().replace(/\/+$/, '');
+      oracleLiveState.apiToken = (config.apiToken || '').trim();
+      oracleLiveState.stateKey = (config.stateKey || 'global_state_v1').trim() || 'global_state_v1';
+      oracleLiveState.pollSec = Math.max(0, Number(config.pollSec) || 0);
+      oracleLiveState.errorMessage = '';
+
+      const ok = await pullFromOracleCloud(silent);
+      if (!ok) {
+        oracleLiveState.connected = false;
+        updateFirebaseStatusIndicators();
+        return false;
+      }
+
+      oracleLiveState.connected = true;
+      startOraclePolling(config);
+      updateFirebaseStatusIndicators();
+      if (!silent) {
+        showToast('Si guul ah ayaa loogu xiray Oracle Cloud API! ✓', 'success');
+      }
+      // Push local snapshot once so server holds latest state if remote was empty
+      await pushToOracleCloud();
+      return true;
+    }
+
+    async function saveAndConnectOracle(e) {
+      e.preventDefault();
+      const submitBtn = document.getElementById('oracle-connect-submit-btn');
+      const originalHTML = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Waa la xirayaa...</span>';
+
+      const config = {
+        apiUrl: document.getElementById('oracle-input-apiUrl').value.trim(),
+        apiToken: document.getElementById('oracle-input-apiToken').value.trim(),
+        stateKey: (document.getElementById('oracle-input-stateKey').value.trim() || 'global_state_v1'),
+        pollSec: Math.max(0, Number(document.getElementById('oracle-input-pollSec').value) || 0)
+      };
+
+      window.localStorage.setItem(XOGMAAL_ORACLE_CONFIG_KEY, JSON.stringify(config));
+      const ok = await connectToOracleWithConfig(config, false);
+
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalHTML;
+
+      if (ok) {
+        window.localStorage.setItem(XOGMAAL_CLOUD_PROVIDER_KEY, 'oracle');
+        updateFirebaseStatusIndicators();
+        closeOracleConfigModal();
+        if (typeof renderPlatformAdminModalContent === 'function' && appState.platformAdmin?.authenticated) {
+          renderPlatformAdminModalContent();
+        }
+      } else {
+        showOracleModalStatus('Xiriirka Oracle Cloud API wuu fashilmay. Hubi URL-ka, CORS, iyo Token-ka.', true);
+      }
+    }
+
+    function disconnectOracleCloud() {
+      stopOraclePolling();
+      window.localStorage.removeItem(XOGMAAL_ORACLE_CONFIG_KEY);
+      oracleLiveState.connected = false;
+      oracleLiveState.errorMessage = '';
+      oracleLiveState.apiUrl = '';
+      oracleLiveState.apiToken = '';
+      if (getActiveCloudProvider() === 'oracle') {
+        const nextProvider = getSavedFirebaseConfig()?.apiKey ? 'firebase' : 'local';
+        window.localStorage.setItem(XOGMAAL_CLOUD_PROVIDER_KEY, nextProvider);
+      }
+      updateFirebaseStatusIndicators();
+      closeOracleConfigModal();
+      if (typeof renderPlatformAdminModalContent === 'function' && appState.platformAdmin?.authenticated) {
+        renderPlatformAdminModalContent();
+      }
+      showToast('Oracle Cloud API waa laga jaray.', 'info');
     }
 
     // -----------------------------------------------------------------------
@@ -14536,9 +15350,13 @@
       selectPlan(appState.selectedPlan || 'super', true);
       switchLandingPage(getLandingPageFromHash(), false);
 
-      // Haddii furayaal Firebase ah hore loogu kaydiyay, si otomaatig ah ugu xir marka SDK diyaar noqdo
+      // Si otomaatig ah ugu xir provider-ka uu maamuluhu doortay (Firebase ama Oracle Cloud API)
+      const activeProvider = getActiveCloudProvider();
       const savedFb = getSavedFirebaseConfig();
-      if (savedFb && savedFb.apiKey && savedFb.projectId) {
+      const savedOracle = getSavedOracleConfig();
+      if (activeProvider === 'oracle' && savedOracle && savedOracle.apiUrl) {
+        setTimeout(() => connectToOracleWithConfig(savedOracle, true), 200);
+      } else if (activeProvider === 'firebase' && savedFb && savedFb.apiKey && savedFb.projectId) {
         const autoConnectFb = () => connectToFirebaseWithConfig(savedFb, true);
         if (window.XogmaalCloudSDK) {
           setTimeout(autoConnectFb, 150);
@@ -16297,6 +17115,749 @@ xmlns="http://www.w3.org/TR/REC-html40">
         initI18n();
       }
     })();
+
+    // -----------------------------------------------------------------------
+    // 14. COOPERATIVE MODULE (ISKAASHATADA)
+    // -----------------------------------------------------------------------
+    function ensureCooperativeAccounts() {
+      if (!Array.isArray(appState.accounts)) appState.accounts = [];
+      if (!appState.accounts.some(a => a && a.code === '1015')) {
+        appState.accounts.push({
+          code: '1015',
+          name: 'Mobile Money (EVC Plus / Zaad / Sahal)',
+          category: 'Asset',
+          subCategory: 'Current Assets',
+          normalSide: 'debit'
+        });
+      }
+      if (!appState.accounts.some(a => a && a.code === '3020')) {
+        appState.accounts.push({
+          code: '3020',
+          name: 'Cooperative Share Capital (Raasumaalka Iskaashatada)',
+          category: 'Equity',
+          subCategory: 'Equity',
+          normalSide: 'credit'
+        });
+      }
+    }
+
+    function getCooperativeDebitCode(paymentMethod) {
+      if (paymentMethod === 'mobile') return '1015';
+      if (paymentMethod === 'credit') return '1020';
+      return '1010';
+    }
+
+    function getCooperativePaymentLabel(paymentMethod) {
+      if (paymentMethod === 'mobile') return 'EVC Plus / Zaad / Sahal';
+      if (paymentMethod === 'credit') return 'Deyn / Ballan (AR)';
+      return 'Cash / Bank';
+    }
+
+    function generateUniqueCoopJournalId() {
+      const list = Array.isArray(appState.journalEntries) ? appState.journalEntries : [];
+      const used = new Set(list.map(j => j && j.id).filter(Boolean));
+      let next = list.length + 1;
+      let id = `JE-${String(next).padStart(3, '0')}`;
+      while (used.has(id)) {
+        next += 1;
+        id = `JE-${String(next).padStart(3, '0')}`;
+      }
+      return id;
+    }
+
+    function upsertCooperativeJournalEntry(member) {
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+      const oldJeId = member.journalId || '';
+      if (oldJeId) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== oldJeId);
+      }
+      const amt = Number(member.shareAmount) || 0;
+      if (amt <= 0) {
+        member.journalId = '';
+        return '';
+      }
+      ensureCooperativeAccounts();
+      const jeId = oldJeId || generateUniqueCoopJournalId();
+      const drCode = getCooperativeDebitCode(member.paymentMethod);
+      const payLabel = getCooperativePaymentLabel(member.paymentMethod);
+      appState.journalEntries.unshift({
+        id: jeId,
+        date: member.joinDate || new Date().toISOString().slice(0, 10),
+        desc: `Saami Iskaashato (${member.code || ''}): ${member.fullName}${Number(member.shareCount) > 0 ? ` — ${member.shareCount} saami` : ''} [${payLabel}]`,
+        debitCode: drCode,
+        creditCode: '3020',
+        amount: Number(amt.toFixed(2)),
+        source: 'Iskaashatada'
+      });
+      member.journalId = jeId;
+      return jeId;
+    }
+
+    function getCooperativeMembers() {
+      if (!Array.isArray(appState.cooperativeMembers)) appState.cooperativeMembers = [];
+      return appState.cooperativeMembers;
+    }
+
+    function coopEscapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getCooperativeStats() {
+      const members = getCooperativeMembers();
+      const totalMembers = members.length;
+      const activeMembers = members.filter(m => (m?.status || 'active') === 'active').length;
+      const totalShareAmount = members.reduce((s, m) => s + (Number(m?.shareAmount) || 0), 0);
+      const totalShareCount = members.reduce((s, m) => s + (Number(m?.shareCount) || 0), 0);
+      return { totalMembers, activeMembers, totalShareAmount, totalShareCount };
+    }
+
+    function setCooperativeSubTab(subTab) {
+      appState.activeCooperativeSubTab = subTab || 'list';
+      if (subTab === 'list') appState._editingCoopMemberId = null;
+      const container = document.getElementById('ws-content-area');
+      if (container) renderCooperativeTab(container);
+    }
+
+    function openCooperativeRegisterFresh() {
+      appState._editingCoopMemberId = null;
+      appState.activeCooperativeSubTab = 'register';
+      const container = document.getElementById('ws-content-area');
+      if (container) renderCooperativeTab(container);
+    }
+
+    function renderCoopWitnessRowHtml(idx, data = {}) {
+      const wName = coopEscapeHtml(data.name || '');
+      const wPhone = coopEscapeHtml(data.phone || '');
+      const wId = coopEscapeHtml(data.idNo || '');
+      return `
+        <div class="coop-witness-row p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="coop-witness-label text-[11px] font-extrabold text-teal-800 uppercase tracking-wide">Marqaati #${idx}</span>
+            <button type="button" onclick="removeCoopWitnessRow(this)" class="text-rose-500 hover:text-rose-700 text-xs font-bold inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-rose-50 transition-colors">
+              <i class="fa-solid fa-trash-can text-[11px]"></i>
+              <span>Ka saar</span>
+            </button>
+          </div>
+          <div class="grid sm:grid-cols-3 gap-2.5">
+            <input type="text" class="coop-w-name px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm" value="${wName}" placeholder="Magaca marqaatiga" />
+            <input type="text" class="coop-w-phone px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm" value="${wPhone}" placeholder="Telefoonka" />
+            <input type="text" class="coop-w-id px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm" value="${wId}" placeholder="Aqoonsiga / ID" />
+          </div>
+        </div>
+      `;
+    }
+
+    function renumberCoopWitnessRows() {
+      const box = document.getElementById('coop-witness-container');
+      if (!box) return;
+      box.querySelectorAll('.coop-witness-row').forEach((row, i) => {
+        const lbl = row.querySelector('.coop-witness-label');
+        if (lbl) lbl.textContent = `Marqaati #${i + 1}`;
+      });
+    }
+
+    function addCoopWitnessRow() {
+      const box = document.getElementById('coop-witness-container');
+      if (!box) return;
+      const count = box.querySelectorAll('.coop-witness-row').length;
+      const wrap = document.createElement('div');
+      wrap.innerHTML = renderCoopWitnessRowHtml(count + 1);
+      const row = wrap.firstElementChild;
+      if (row) box.appendChild(row);
+      const input = row?.querySelector('.coop-w-name');
+      if (input) input.focus();
+    }
+
+    function removeCoopWitnessRow(btn) {
+      const row = btn.closest('.coop-witness-row');
+      if (row) row.remove();
+      renumberCoopWitnessRows();
+    }
+
+    function collectCoopWitnessesFromForm() {
+      const box = document.getElementById('coop-witness-container');
+      if (!box) return [];
+      const list = [];
+      box.querySelectorAll('.coop-witness-row').forEach(row => {
+        const name = (row.querySelector('.coop-w-name')?.value || '').trim();
+        const phone = (row.querySelector('.coop-w-phone')?.value || '').trim();
+        const idNo = (row.querySelector('.coop-w-id')?.value || '').trim();
+        if (name || phone || idNo) list.push({ name, phone, idNo });
+      });
+      return list;
+    }
+
+    function updateCoopSharePreview() {
+      const el = document.getElementById('coop-share-pct-preview');
+      if (!el) return;
+      const amt = Number(document.getElementById('coop-share-amount')?.value) || 0;
+      const editingId = appState._editingCoopMemberId || '';
+      const otherTotal = getCooperativeMembers()
+        .filter(m => m && m.id !== editingId)
+        .reduce((s, m) => s + (Number(m.shareAmount) || 0), 0);
+      const newTotal = otherTotal + amt;
+      const pct = newTotal > 0 ? ((amt / newTotal) * 100) : 0;
+      el.textContent = amt > 0 ? `Saamiga la qiyaasayo: ${pct.toFixed(1)}% (Wadarta cusub: $${newTotal.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})})` : 'Geli lacagta share-ka si aad u aragto saamiga (%)';
+    }
+
+    function generateNextCoopMemberCode() {
+      const members = getCooperativeMembers();
+      let maxNum = 0;
+      members.forEach(m => {
+        const match = /^ISK-(\d+)$/i.exec(String(m?.code || ''));
+        if (match) maxNum = Math.max(maxNum, parseInt(match[1], 10) || 0);
+      });
+      return `ISK-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+
+    function saveCooperativeMember(e) {
+      e.preventDefault();
+      if (!enforceEditPermission('keydiso xubinta iskaashatada')) return;
+
+      const fullName = (document.getElementById('coop-name')?.value || '').trim();
+      const phone = (document.getElementById('coop-phone')?.value || '').trim();
+      const idNo = (document.getElementById('coop-id-no')?.value || '').trim();
+      const address = (document.getElementById('coop-address')?.value || '').trim();
+      const joinDate = (document.getElementById('coop-join-date')?.value || new Date().toISOString().slice(0, 10)).trim();
+      const status = (document.getElementById('coop-status')?.value || 'active').trim();
+
+      const heirName = (document.getElementById('coop-heir-name')?.value || '').trim();
+      const heirRel = (document.getElementById('coop-heir-rel')?.value || '').trim();
+      const heirPhone = (document.getElementById('coop-heir-phone')?.value || '').trim();
+      const heirId = (document.getElementById('coop-heir-id')?.value || '').trim();
+
+      const shareAmount = Number(document.getElementById('coop-share-amount')?.value) || 0;
+      const shareCount = Number(document.getElementById('coop-share-count')?.value) || 0;
+      const paymentMethod = (document.getElementById('coop-payment-method')?.value || 'cash').trim();
+
+      const agreementDocId = (document.getElementById('coop-agreement-doc')?.value || '').trim();
+      const notes = (document.getElementById('coop-notes')?.value || '').trim();
+      const witnesses = collectCoopWitnessesFromForm();
+
+      if (!fullName) {
+        showToast('Fadlan geli magaca buuxa ee xubinta.', 'warning');
+        return;
+      }
+
+      const members = getCooperativeMembers();
+      const editingId = appState._editingCoopMemberId;
+
+      if (editingId) {
+        const existing = members.find(m => m && m.id === editingId);
+        if (existing) {
+          existing.fullName = fullName;
+          existing.phone = phone;
+          existing.idNo = idNo;
+          existing.address = address;
+          existing.joinDate = joinDate;
+          existing.status = status;
+          existing.heirName = heirName;
+          existing.heirRel = heirRel;
+          existing.heirPhone = heirPhone;
+          existing.heirId = heirId;
+          existing.shareAmount = shareAmount;
+          existing.shareCount = shareCount;
+          existing.paymentMethod = paymentMethod;
+          existing.agreementDocId = agreementDocId;
+          existing.notes = notes;
+          existing.witnesses = witnesses;
+          existing.updatedAt = new Date().toISOString();
+          const jeId = upsertCooperativeJournalEntry(existing);
+          showToast(`Xogta xubinta "${fullName}" waa la cusbooneysiiyay${jeId ? ` • Journal: ${jeId}` : ''}!`, 'success');
+        }
+        appState._editingCoopMemberId = null;
+      } else {
+        const newMember = {
+          id: `COOP-${Date.now()}`,
+          code: generateNextCoopMemberCode(),
+          fullName, phone, idNo, address, joinDate, status,
+          heirName, heirRel, heirPhone, heirId,
+          shareAmount, shareCount, paymentMethod,
+          agreementDocId, notes, witnesses,
+          createdAt: new Date().toISOString()
+        };
+        const jeId = upsertCooperativeJournalEntry(newMember);
+        members.unshift(newMember);
+        showToast(`Xubinta cusub "${fullName}" (${newMember.code}) waa la diiwaangeliyay${jeId ? ` • Journal: ${jeId} (Dr ${getCooperativeDebitCode(paymentMethod)} / Cr 3020)` : ''}!`, 'success');
+      }
+
+      snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+      persistAllDataImmediately(false, true);
+      pushRealtimeDatabaseUpdate('save-cooperative-member');
+      appState.activeCooperativeSubTab = 'list';
+      renderCooperativeTab(document.getElementById('ws-content-area'));
+    }
+
+    function openEditCooperativeMember(memberId) {
+      if (!enforceEditPermission('wax ka beddelo xubinta iskaashatada')) return;
+      const m = getCooperativeMembers().find(x => x && x.id === memberId);
+      if (!m) return;
+      appState._editingCoopMemberId = memberId;
+      appState.activeCooperativeSubTab = 'register';
+      renderCooperativeTab(document.getElementById('ws-content-area'));
+      setTimeout(() => {
+        const el = document.getElementById('coop-name');
+        if (el) el.focus();
+      }, 40);
+    }
+
+    function confirmDeleteCooperativeMember(memberId) {
+      if (!enforceAdminOnlyEdit('tirtirto xubinta iskaashatada')) return;
+      const m = getCooperativeMembers().find(x => x && x.id === memberId);
+      if (!m) return;
+      openDeleteConfirmModal(
+        'Tirtir Xubin Iskaashato',
+        `Ma hubtaa inaad tirtirto <strong>${coopEscapeHtml(m.fullName)}</strong> (${coopEscapeHtml(m.code || '')})?`,
+        `deleteCooperativeMember('${memberId}')`
+      );
+    }
+
+    function deleteCooperativeMember(memberId) {
+      if (!enforceAdminOnlyEdit('tirtirto xubinta iskaashatada')) return;
+      const members = getCooperativeMembers();
+      const target = members.find(x => x && x.id === memberId);
+      if (target && target.journalId && Array.isArray(appState.journalEntries)) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== target.journalId);
+      }
+      appState.cooperativeMembers = members.filter(x => x && x.id !== memberId);
+      if (appState._editingCoopMemberId === memberId) appState._editingCoopMemberId = null;
+      snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+      persistAllDataImmediately(false, true);
+      pushRealtimeDatabaseUpdate('delete-cooperative-member');
+      showToast(`Xubinta "${target?.fullName || ''}" waa la tirtiray!`, 'success');
+      renderCooperativeTab(document.getElementById('ws-content-area'));
+    }
+
+    function viewCooperativeMemberDetails(memberId) {
+      const m = getCooperativeMembers().find(x => x && x.id === memberId);
+      if (!m) return;
+      const stats = getCooperativeStats();
+      const pct = stats.totalShareAmount > 0 ? (((Number(m.shareAmount) || 0) / stats.totalShareAmount) * 100) : 0;
+      const doc = (appState.documents || []).find(d => d && d.id === m.agreementDocId);
+      const witnesses = Array.isArray(m.witnesses) ? m.witnesses : [];
+      const payLabel = m.paymentMethod === 'mobile' ? 'Mobile Money (EVC / Zaad / Sahal)' : (m.paymentMethod === 'credit' ? 'Deyn / Ballan' : 'Cash / Bank');
+      const statusBadge = m.status === 'active'
+        ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Firfircoon</span>'
+        : (m.status === 'suspended'
+          ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">La Hakiyay</span>'
+          : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Ka Baxay</span>');
+
+      const existingModal = document.getElementById('coop-detail-modal');
+      if (existingModal) existingModal.remove();
+
+      const modal = document.createElement('div');
+      modal.id = 'coop-detail-modal';
+      modal.className = 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4';
+      modal.innerHTML = `
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+          <div class="px-6 py-4 bg-gradient-to-r from-teal-600 to-emerald-600 text-white flex items-center justify-between">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider opacity-90">${coopEscapeHtml(m.code || 'Xubin')}</div>
+              <h3 class="font-display font-extrabold text-lg">${coopEscapeHtml(m.fullName)}</h3>
+            </div>
+            <button type="button" onclick="document.getElementById('coop-detail-modal')?.remove()" class="w-8 h-8 rounded-lg bg-white/20 hover:bg-white/30 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="p-6 space-y-5 overflow-y-auto text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div class="text-xs text-slate-500">Taariikhda Ku Biirista: <strong class="text-slate-800">${coopEscapeHtml(m.joinDate || '—')}</strong></div>
+              ${statusBadge}
+            </div>
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="text-[11px] font-extrabold uppercase text-slate-500">Macluumaadka Xubinta</div>
+                <div>Telefoon: <strong>${coopEscapeHtml(m.phone || '—')}</strong></div>
+                <div>Aqoonsi / ID: <strong>${coopEscapeHtml(m.idNo || '—')}</strong></div>
+                <div>Cinwaan: <strong>${coopEscapeHtml(m.address || '—')}</strong></div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-teal-50/60 border border-teal-200 space-y-1">
+                <div class="text-[11px] font-extrabold uppercase text-teal-800">Saamiga (Shares)</div>
+                <div class="text-xl font-extrabold font-mono text-teal-800">$${(Number(m.shareAmount) || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+                <div class="text-xs text-teal-700">Saamiyo: <strong>${Number(m.shareCount) || 0}</strong> • Saamiga: <strong>${pct.toFixed(1)}%</strong></div>
+                <div class="text-xs text-slate-600">Habka: ${coopEscapeHtml(payLabel)}</div>
+                ${m.journalId ? `<div class="pt-1"><button type="button" onclick="document.getElementById('coop-detail-modal')?.remove(); openFinancialReportDirect('ledger')" class="text-[11px] font-mono font-bold text-indigo-700 hover:underline">Journal: ${coopEscapeHtml(m.journalId)} (Dr ${getCooperativeDebitCode(m.paymentMethod)} / Cr 3020)</button></div>` : ''}
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-1">
+              <div class="text-[11px] font-extrabold uppercase text-amber-800">Cidda Dhaxleysa (Beneficiary)</div>
+              <div class="grid sm:grid-cols-2 gap-2 text-xs sm:text-sm">
+                <div>Magaca: <strong>${coopEscapeHtml(m.heirName || '—')}</strong></div>
+                <div>Xiriirka: <strong>${coopEscapeHtml(m.heirRel || '—')}</strong></div>
+                <div>Telefoon: <strong>${coopEscapeHtml(m.heirPhone || '—')}</strong></div>
+                <div>Aqoonsi / ID: <strong>${coopEscapeHtml(m.heirId || '—')}</strong></div>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-[11px] font-extrabold uppercase text-slate-500">Marqaatiyaasha (${witnesses.length})</div>
+              ${witnesses.length > 0 ? `<div class="grid sm:grid-cols-2 gap-2.5">${witnesses.map((w, i) => `
+                <div class="p-3 rounded-xl border border-slate-200 bg-white text-xs space-y-0.5">
+                  <div class="font-bold text-slate-900">${i + 1}. ${coopEscapeHtml(w.name || '—')}</div>
+                  <div class="text-slate-600">Tel: ${coopEscapeHtml(w.phone || '—')}</div>
+                  <div class="text-slate-600">ID: ${coopEscapeHtml(w.idNo || '—')}</div>
+                </div>
+              `).join('')}</div>` : `<div class="text-xs italic text-slate-400">Marqaatiyaal lama gelin.</div>`}
+            </div>
+            <div class="p-3.5 rounded-xl bg-sky-50/60 border border-sky-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs">
+                <div class="font-extrabold uppercase text-sky-800">Dukumiintiga Heshiiska</div>
+                <div class="text-slate-700 mt-0.5">${doc ? coopEscapeHtml(doc.title || doc.name || 'Heshiis') : 'Weli dukumiinti laguma xirin.'}</div>
+              </div>
+              <button type="button" onclick="document.getElementById('coop-detail-modal')?.remove(); ${doc ? `openDocumentInEditor('${coopEscapeHtml(doc.id)}')` : `openDocumentationDirect('upload')`}" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                <i class="fa-solid ${doc ? 'fa-file-lines' : 'fa-cloud-arrow-up'}"></i>
+                <span>${doc ? 'Fur Heshiiska' : 'Upload Heshiiska'}</span>
+              </button>
+            </div>
+            ${m.notes ? `<div class="text-xs text-slate-600"><strong class="text-slate-800">Xusuusin:</strong> ${coopEscapeHtml(m.notes)}</div>` : ''}
+          </div>
+          <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+            <button type="button" onclick="document.getElementById('coop-detail-modal')?.remove(); openEditCooperativeMember('${m.id}')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit</button>
+            <button type="button" onclick="document.getElementById('coop-detail-modal')?.remove()" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100">Xir</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    function filterCooperativeTable(query) {
+      const q = (query || '').trim().toLowerCase();
+      document.querySelectorAll('#coop-members-tbody tr[data-search]').forEach(tr => {
+        const hay = tr.getAttribute('data-search') || '';
+        tr.style.display = (!q || hay.includes(q)) ? '' : 'none';
+      });
+    }
+
+    function renderCooperativeTab(container) {
+      if (!container) return;
+      const canEdit = canCurrentUserEdit('cooperative') || isCurrentUserSuperOrAdmin();
+      const subTab = appState.activeCooperativeSubTab || 'list';
+      const members = getCooperativeMembers();
+      const stats = getCooperativeStats();
+      const docs = Array.isArray(appState.documents) ? appState.documents : [];
+      const editingMember = appState._editingCoopMemberId ? (members.find(m => m && m.id === appState._editingCoopMemberId) || null) : null;
+      const isEditing = !!editingMember;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const witnessList = isEditing
+        ? (Array.isArray(editingMember.witnesses) && editingMember.witnesses.length > 0 ? editingMember.witnesses : [{}, {}])
+        : [{}, {}];
+
+      container.innerHTML = `
+        <div class="space-y-5">
+          <!-- Header & Sub-Navigation -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white flex items-center justify-center shadow-sm text-lg">
+                <i class="fa-solid fa-people-group"></i>
+              </div>
+              <div>
+                <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">Iskaashatada</h1>
+                <p class="text-xs text-slate-500">Maamulka xubnaha, saamiyada (shares), cidda dhaxleysa, marqaatiyaasha &amp; heshiisyada.</p>
+              </div>
+            </div>
+            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <button type="button" onclick="setCooperativeSubTab('list')" class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${subTab === 'list' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                <i class="fa-solid fa-users-viewfinder mr-1.5"></i>Diiwaanka Iskaashatada
+              </button>
+              <button type="button" onclick="openCooperativeRegisterFresh()" class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${subTab === 'register' ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                <i class="fa-solid fa-user-plus mr-1.5"></i>Diiwaangeli Xubin Cusub
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI Summary Row (Always Visible in Iskaashatada Menu) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-[11px] font-bold uppercase text-slate-500">Tirada Xubnaha</div>
+                <div class="font-display font-extrabold text-2xl text-slate-900 mt-1">${stats.totalMembers.toLocaleString()}</div>
+                <div class="text-[11px] font-semibold text-emerald-700 mt-0.5">${stats.activeMembers} firfircoon</div>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg"><i class="fa-solid fa-users"></i></div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-[11px] font-bold uppercase text-emerald-700">Wadarta Lacagta Shares-ka</div>
+                <div class="font-display font-extrabold text-2xl text-emerald-700 mt-1 font-mono">$${stats.totalShareAmount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Raasumaalka iskaashatada</div>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-coins"></i></div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-indigo-200 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-[11px] font-bold uppercase text-indigo-700">Wadarta Saamiyada (Shares)</div>
+                <div class="font-display font-extrabold text-2xl text-indigo-700 mt-1 font-mono">${stats.totalShareCount.toLocaleString()}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${docs.length} dukumiinti nidaamka ku jira</div>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg"><i class="fa-solid fa-chart-pie"></i></div>
+            </div>
+          </div>
+
+          ${subTab === 'register' ? `
+            <!-- Register / Edit Member Form -->
+            <form onsubmit="saveCooperativeMember(event)" class="bg-white p-5 sm:p-6 rounded-2xl border-2 ${isEditing ? 'border-indigo-400 ring-4 ring-indigo-50' : 'border-slate-200'} shadow-sm space-y-5">
+              ${isEditing ? `
+                <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs sm:text-sm font-bold text-indigo-950">
+                    <i class="fa-solid fa-pen-to-square text-indigo-600 mr-1.5"></i>Waxaad saxaysaa xubinta: <span class="text-indigo-700">${coopEscapeHtml(editingMember.fullName)}</span> (${coopEscapeHtml(editingMember.code || '')})
+                  </div>
+                  <button type="button" onclick="setCooperativeSubTab('list')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 text-xs font-bold">Ka Noqo</button>
+                </div>
+              ` : ''}
+
+              <!-- 1. Member Info -->
+              <div class="p-4 rounded-xl border border-teal-200 bg-teal-50/40 space-y-3">
+                <div class="text-xs font-extrabold uppercase tracking-wide text-teal-900 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+                  <span>1. Macluumaadka Xubinta (Member Details)</span>
+                </div>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div class="sm:col-span-2 lg:col-span-1">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Buuxa *</label>
+                    <input type="text" id="coop-name" required value="${isEditing ? coopEscapeHtml(editingMember.fullName) : ''}" placeholder="Tusaale: Axmed Maxamed Cali" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Telefoonka</label>
+                    <input type="text" id="coop-phone" value="${isEditing ? coopEscapeHtml(editingMember.phone) : ''}" placeholder="+252 61 ..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Aqoonsiga / ID ama Baasaboor</label>
+                    <input type="text" id="coop-id-no" value="${isEditing ? coopEscapeHtml(editingMember.idNo) : ''}" placeholder="ID / Passport No." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Cinwaanka / Degmada</label>
+                    <input type="text" id="coop-address" value="${isEditing ? coopEscapeHtml(editingMember.address) : ''}" placeholder="Magaalada / Xaafadda" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Taariikhda Ku Biirista *</label>
+                    <input type="date" id="coop-join-date" required value="${isEditing ? coopEscapeHtml(editingMember.joinDate || todayStr) : todayStr}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Xaaladda</label>
+                    <select id="coop-status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                      <option value="active" ${(!isEditing || editingMember.status === 'active') ? 'selected' : ''}>Firfircoon</option>
+                      <option value="suspended" ${(isEditing && editingMember.status === 'suspended') ? 'selected' : ''}>La Hakiyay</option>
+                      <option value="exited" ${(isEditing && editingMember.status === 'exited') ? 'selected' : ''}>Ka Baxay</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Beneficiary / Heir -->
+              <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/40 space-y-3">
+                <div class="text-xs font-extrabold uppercase tracking-wide text-amber-900 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <span>2. Cidda Dhaxleysa (Beneficiary / Next of Kin)</span>
+                </div>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Dhaxlaha</label>
+                    <input type="text" id="coop-heir-name" value="${isEditing ? coopEscapeHtml(editingMember.heirName) : ''}" placeholder="Magaca buuxa" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Xiriirka</label>
+                    <select id="coop-heir-rel" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-semibold">
+                      <option value="">-- Dooro --</option>
+                      ${['Xaaska / Sayga', 'Ilmo', 'Waalid', 'Walaal', 'Qaraabo kale'].map(r => `<option value="${r}" ${(isEditing && editingMember.heirRel === r) ? 'selected' : ''}>${r}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Telefoonka Dhaxlaha</label>
+                    <input type="text" id="coop-heir-phone" value="${isEditing ? coopEscapeHtml(editingMember.heirPhone) : ''}" placeholder="+252 61 ..." class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Aqoonsiga Dhaxlaha</label>
+                    <input type="text" id="coop-heir-id" value="${isEditing ? coopEscapeHtml(editingMember.heirId) : ''}" placeholder="ID / Passport No." class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Share Contribution -->
+              <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs font-extrabold uppercase tracking-wide text-emerald-900 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                    <span>3. Lacagta Share-ka (Saamiga Xubinta)</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 normal-case tracking-normal">Auto-Journal &amp; Ledger</span>
+                  </div>
+                  <span id="coop-share-pct-preview" class="text-[11px] font-bold text-emerald-700">Geli lacagta share-ka si aad u aragto saamiga (%)</span>
+                </div>
+                <div class="grid sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Lacagta Share-ka ($) *</label>
+                    <input type="number" id="coop-share-amount" step="any" min="0" required value="${isEditing ? String(editingMember.shareAmount ?? '') : ''}" placeholder="Tusaale: 1000" oninput="updateCoopSharePreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-white text-sm font-mono font-bold text-emerald-900" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Tirada Saamiyada (Shares)</label>
+                    <input type="number" id="coop-share-count" step="any" min="0" value="${isEditing ? String(editingMember.shareCount ?? '') : ''}" placeholder="Tusaale: 10" class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-white text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Habka Lacag Bixinta</label>
+                    <select id="coop-payment-method" class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-white text-sm font-semibold">
+                      <option value="cash" ${(!isEditing || editingMember.paymentMethod === 'cash') ? 'selected' : ''}>Cash / Bank (Dr 1010 / Cr 3020)</option>
+                      <option value="mobile" ${(isEditing && editingMember.paymentMethod === 'mobile') ? 'selected' : ''}>EVC Plus / Zaad / Sahal (Dr 1015 / Cr 3020)</option>
+                      <option value="credit" ${(isEditing && editingMember.paymentMethod === 'credit') ? 'selected' : ''}>Deyn / Ballan (Dr 1020 / Cr 3020)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Witnesses -->
+              <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-extrabold uppercase tracking-wide text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-user-check text-teal-600"></i>
+                    <span>4. Marqaatiyaasha (Witnesses)</span>
+                  </div>
+                  <button type="button" onclick="addCoopWitnessRow()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1 transition-colors">
+                    <i class="fa-solid fa-plus text-[10px]"></i>
+                    <span>Ku Dar Marqaati</span>
+                  </button>
+                </div>
+                <div id="coop-witness-container" class="space-y-2.5">
+                  ${witnessList.map((w, i) => renderCoopWitnessRowHtml(i + 1, w)).join('')}
+                </div>
+              </div>
+
+              <!-- 5. Agreement Upload / Documents Link -->
+              <div class="p-4 rounded-xl border border-sky-200 bg-sky-50/50 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-extrabold uppercase tracking-wide text-sky-900 flex items-center gap-2">
+                      <i class="fa-solid fa-file-signature text-sky-600"></i>
+                      <span>5. Heshiiska &amp; Dukumiintiyada</span>
+                    </div>
+                    <p class="text-[11px] text-sky-800/80 mt-0.5">Toos u fur module-ka Dukumiintiyada si aad u soo upload-gareyso heshiiska, kadibna halkan kaga xir.</p>
+                  </div>
+                  <button type="button" onclick="openDocumentationDirect('upload')" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Fur Dukumiintiyada (Upload Heshiiska)</span>
+                  </button>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Ku xir Dukumiinti horay loo upload-gareeyay</label>
+                    <select id="coop-agreement-doc" class="w-full px-3.5 py-2.5 rounded-xl border border-sky-300 bg-white text-sm">
+                      <option value="">-- Dooro heshiis (${docs.length} dukumiinti) --</option>
+                      ${docs.map(d => `<option value="${coopEscapeHtml(d.id)}" ${(isEditing && editingMember.agreementDocId === d.id) ? 'selected' : ''}>${coopEscapeHtml(d.title || d.name || d.id)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Faahfaahin / Xusuusin dheeraad ah</label>
+                    <input type="text" id="coop-notes" value="${isEditing ? coopEscapeHtml(editingMember.notes) : ''}" placeholder="Xusuusin ku saabsan xubinta ama heshiiska..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap justify-end gap-2 pt-2">
+                <button type="button" onclick="setCooperativeSubTab('list')" class="px-5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-50">Diiwaanka</button>
+                <button type="submit" ${!canEdit ? 'disabled' : ''} class="px-6 py-2.5 rounded-xl ${canEdit ? 'bg-teal-600 hover:bg-teal-700 text-white shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-sm font-bold">
+                  <i class="fa-solid ${isEditing ? 'fa-floppy-disk' : 'fa-user-plus'} mr-1.5"></i>${isEditing ? 'Cusbooneysii Xubinta' : '+ Keydi Xubinta'}
+                </button>
+              </div>
+            </form>
+          ` : `
+            <!-- Cooperative Members Registry Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="font-display font-bold text-base text-slate-900">Diiwaanka Iskaashatada</h2>
+                  <p class="text-xs text-slate-500">Liiska dhammaan xubnaha iskaashatada, saamiyada, dhaxlaha, marqaatiyaasha &amp; heshiisyada.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" oninput="filterCooperativeTable(this.value)" placeholder="Raadi xubin..." class="pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm w-48 sm:w-56" />
+                  </div>
+                  <button type="button" onclick="openCooperativeRegisterFresh()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Xubin Cusub</span>
+                  </button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs sm:text-sm">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                    <tr>
+                      <th class="px-4 py-3">Xubinta</th>
+                      <th class="px-4 py-3">Ku Biirista / Xaalad</th>
+                      <th class="px-4 py-3">Cidda Dhaxleysa</th>
+                      <th class="px-4 py-3 text-right">Shares ($ / %)</th>
+                      <th class="px-4 py-3">Marqaatiyaasha</th>
+                      <th class="px-4 py-3">Heshiiska</th>
+                      <th class="px-4 py-3 text-right">Ficil</th>
+                    </tr>
+                  </thead>
+                  <tbody id="coop-members-tbody" class="divide-y divide-slate-100">
+                    ${members.length > 0 ? members.map(m => {
+                      const pct = stats.totalShareAmount > 0 ? (((Number(m.shareAmount) || 0) / stats.totalShareAmount) * 100) : 0;
+                      const doc = docs.find(d => d && d.id === m.agreementDocId);
+                      const witnesses = Array.isArray(m.witnesses) ? m.witnesses : [];
+                      const searchStr = `${m.code || ''} ${m.fullName || ''} ${m.phone || ''} ${m.idNo || ''} ${m.heirName || ''} ${m.address || ''}`.toLowerCase();
+                      const statusHtml = m.status === 'active'
+                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Firfircoon</span>'
+                        : (m.status === 'suspended'
+                          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">La Hakiyay</span>'
+                          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Ka Baxay</span>');
+                      return `
+                        <tr class="hover:bg-slate-50" data-search="${coopEscapeHtml(searchStr)}">
+                          <td class="px-4 py-3">
+                            <div class="font-bold text-slate-900">${coopEscapeHtml(m.fullName)}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5"><span class="font-mono font-bold text-teal-700">${coopEscapeHtml(m.code || '')}</span>${m.phone ? ` • ${coopEscapeHtml(m.phone)}` : ''}${m.idNo ? ` • ID: ${coopEscapeHtml(m.idNo)}` : ''}</div>
+                          </td>
+                          <td class="px-4 py-3 whitespace-nowrap">
+                            <div class="font-mono text-xs text-slate-600">${coopEscapeHtml(m.joinDate || '—')}</div>
+                            <div class="mt-0.5">${statusHtml}</div>
+                          </td>
+                          <td class="px-4 py-3">
+                            ${m.heirName ? `<div class="font-semibold text-slate-800">${coopEscapeHtml(m.heirName)}</div><div class="text-[11px] text-slate-500">${coopEscapeHtml(m.heirRel || '')}${m.heirPhone ? ` • ${coopEscapeHtml(m.heirPhone)}` : ''}</div>` : '<span class="text-xs italic text-slate-400">—</span>'}
+                          </td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <div class="font-mono font-extrabold text-emerald-700">$${(Number(m.shareAmount) || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+                            <div class="text-[11px] text-slate-500">${Number(m.shareCount) || 0} saami • <span class="font-bold text-teal-700">${pct.toFixed(1)}%</span></div>
+                            ${m.journalId ? `<button type="button" onclick="openFinancialReportDirect('ledger')" class="mt-0.5 text-[10px] font-mono font-bold text-indigo-600 hover:underline" title="Eeg Ledger-ka">${coopEscapeHtml(m.journalId)} • Dr ${getCooperativeDebitCode(m.paymentMethod)} / Cr 3020</button>` : ''}
+                          </td>
+                          <td class="px-4 py-3">
+                            ${witnesses.length > 0 ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">${witnesses.length} marqaati</span><div class="text-[10px] text-slate-500 mt-0.5 truncate max-w-[160px]">${witnesses.map(w => coopEscapeHtml(w.name)).filter(Boolean).join(', ')}</div>` : '<span class="text-xs italic text-slate-400">—</span>'}
+                          </td>
+                          <td class="px-4 py-3 whitespace-nowrap">
+                            ${doc
+                              ? `<button type="button" onclick="openDocumentInEditor('${coopEscapeHtml(doc.id)}')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold inline-flex items-center gap-1"><i class="fa-solid fa-file-lines"></i><span class="max-w-[100px] truncate">${coopEscapeHtml(doc.title || doc.name || 'Heshiis')}</span></button>`
+                              : `<button type="button" onclick="openDocumentationDirect('upload')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-700 border border-slate-200 text-[11px] font-bold inline-flex items-center gap-1"><i class="fa-solid fa-cloud-arrow-up"></i><span>Upload</span></button>`}
+                          </td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                              <button type="button" onclick="viewCooperativeMemberDetails('${m.id}')" class="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold" title="Eeg Faahfaahinta"><i class="fa-solid fa-eye"></i></button>
+                              <button type="button" onclick="openEditCooperativeMember('${m.id}')" ${!canEdit ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${canEdit ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                              <button type="button" onclick="confirmDeleteCooperativeMember('${m.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold" title="Tirtir"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('') : `
+                      <tr>
+                        <td colspan="7" class="px-5 py-12 text-center">
+                          <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-3 text-xl"><i class="fa-solid fa-people-group"></i></div>
+                          <div class="font-bold text-slate-800 text-sm">Weli wax xubin ah laguma diiwaangelin iskaashatada</div>
+                          <div class="text-xs text-slate-500 mt-1">Guji <strong>Diiwaangeli Xubin Cusub</strong> si aad ugu darto xubinta ugu horreysa.</div>
+                        </td>
+                      </tr>
+                    `}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+
+      if (subTab === 'register') {
+        setTimeout(() => updateCoopSharePreview(), 0);
+      }
+    }
   </script>
 
 </body>
