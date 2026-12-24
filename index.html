@@ -4569,6 +4569,25 @@
     function renderOverviewTab(container) {
       const fs = computeFinancialStatements();
       const lowStockCount = appState.inventory.filter(i => i.stock < 5).length;
+      const allBatches = Array.isArray(appState.productionBatches) ? appState.productionBatches.filter(Boolean) : [];
+      const sumBatchCost = (b) => (Number(b.inputCost) || 0) + (Number(b.extraCost) || 0);
+      const sumBatchExtraBy = (b) => Array.isArray(b.extraByproducts) ? b.extraByproducts : [];
+      const sumBatchVal = (b) => (Number(b.mainValue) || 0) + (Number(b.byValue) || 0) + sumBatchExtraBy(b).reduce((s, eb) => s + (Number(eb?.value) || 0), 0);
+      const isFarmBatchDone = (b) => Boolean((b.mainName && (Number(b.mainQty) || 0) > 0) || (b.byName && (Number(b.byQty) || 0) > 0) || sumBatchExtraBy(b).some(eb => eb && eb.name && (Number(eb.qty) || 0) > 0));
+
+      const farmBatches = allBatches.filter(b => b.type === 'farm');
+      const farmCost = farmBatches.reduce((s, b) => s + sumBatchCost(b), 0);
+      const farmVal = farmBatches.reduce((s, b) => s + sumBatchVal(b), 0);
+      const farmNet = farmVal - farmCost;
+      const farmDone = farmBatches.filter(isFarmBatchDone).length;
+      const farmPending = farmBatches.length - farmDone;
+
+      const factoryBatches = allBatches.filter(b => b.type === 'factory');
+      const factoryCost = factoryBatches.reduce((s, b) => s + sumBatchCost(b), 0);
+      const factoryVal = factoryBatches.reduce((s, b) => s + sumBatchVal(b), 0);
+      const factoryNet = factoryVal - factoryCost;
+      const factoryMainQty = factoryBatches.reduce((s, b) => s + (Number(b.mainQty) || 0), 0);
+      const factoryByQty = factoryBatches.reduce((s, b) => s + (Number(b.byQty) || 0) + sumBatchExtraBy(b).reduce((es, eb) => es + (Number(eb?.qty) || 0), 0), 0);
 
       container.innerHTML = `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -4618,6 +4637,90 @@
             <div class="text-xs font-bold uppercase text-slate-400">Alaabta Gabaabsiga ah</div>
             <div class="mt-2 font-display font-extrabold text-2xl ${lowStockCount > 0 ? 'text-amber-600' : 'text-emerald-600'}">${lowStockCount} Nooc</div>
             <div class="mt-1 text-xs text-slate-500">${appState.inventory.length} nooc guud ahaan bakhaarka</div>
+          </div>
+        </div>
+
+        <!-- Warbixinta Beeraha & Warshadda -->
+        <div class="grid lg:grid-cols-2 gap-4">
+          <!-- Beeraha Card -->
+          <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-wheat-awn"></i></div>
+                <div>
+                  <h2 class="font-display font-bold text-base text-slate-900">Warbixinta Beeraha</h2>
+                  <p class="text-[11px] text-slate-500">${farmBatches.length} beerood • ${farmDone} la goostay${farmPending > 0 ? ` • <span class="font-bold text-amber-700">${farmPending} sugaya goosasho</span>` : ''}</p>
+                </div>
+              </div>
+              <button type="button" onclick="openSidebarModuleSubItem('production', 'farm')" class="text-xs font-bold text-emerald-700 hover:underline no-print shrink-0">Eeg →</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-bold uppercase text-slate-500">Kharashka</div>
+                <div class="font-mono font-extrabold text-sm text-slate-900 mt-0.5">${formatMoney(farmCost)}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <div class="text-[10px] font-bold uppercase text-emerald-700">Qiimaha</div>
+                <div class="font-mono font-extrabold text-sm text-emerald-700 mt-0.5">${formatMoney(farmVal)}</div>
+              </div>
+              <div class="p-3 rounded-xl ${farmNet >= 0 ? 'bg-indigo-50/70 border-indigo-200' : 'bg-rose-50/70 border-rose-200'} border">
+                <div class="text-[10px] font-bold uppercase ${farmNet >= 0 ? 'text-indigo-700' : 'text-rose-700'}">Faa'iido / Khas.</div>
+                <div class="font-mono font-extrabold text-sm ${farmNet >= 0 ? 'text-indigo-700' : 'text-rose-700'} mt-0.5">${farmVal > 0 ? (farmNet >= 0 ? '+' : '-') + formatMoney(Math.abs(farmNet)) : '—'}</div>
+              </div>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${farmBatches.length > 0 ? farmBatches.slice(0, 3).map(b => {
+                const done = isFarmBatchDone(b);
+                return `
+                  <div class="py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div class="min-w-0">
+                      <div class="font-bold text-slate-800 truncate">${escapeProdAttr(b.title || '')}</div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">${escapeProdAttr(b.date || '—')} • <span class="font-bold ${done ? 'text-emerald-700' : 'text-amber-700'}">${done ? 'La Goostay' : 'Sugaya Goosasho'}</span></div>
+                    </div>
+                    <div class="font-mono font-bold text-slate-900 shrink-0">${formatMoney(sumBatchCost(b))}</div>
+                  </div>
+                `;
+              }).join('') : `<p class="py-4 text-center text-xs text-slate-400">Weli wax dhaqdhaqaaq beer ah laguma diiwaangelin.</p>`}
+            </div>
+          </div>
+
+          <!-- Warshadda Card -->
+          <div class="bg-white rounded-2xl border border-rose-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-industry"></i></div>
+                <div>
+                  <h2 class="font-display font-bold text-base text-slate-900">Warbixinta Warshadda</h2>
+                  <p class="text-[11px] text-slate-500">${factoryBatches.length} warshadeyn • ${factoryMainQty.toLocaleString()} main • ${factoryByQty.toLocaleString()} byproduct</p>
+                </div>
+              </div>
+              <button type="button" onclick="openSidebarModuleSubItem('production', 'factory')" class="text-xs font-bold text-rose-700 hover:underline no-print shrink-0">Eeg →</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-bold uppercase text-slate-500">Kharashka</div>
+                <div class="font-mono font-extrabold text-sm text-slate-900 mt-0.5">${formatMoney(factoryCost)}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <div class="text-[10px] font-bold uppercase text-emerald-700">Qiimaha</div>
+                <div class="font-mono font-extrabold text-sm text-emerald-700 mt-0.5">${formatMoney(factoryVal)}</div>
+              </div>
+              <div class="p-3 rounded-xl ${factoryNet >= 0 ? 'bg-indigo-50/70 border-indigo-200' : 'bg-rose-50/70 border-rose-200'} border">
+                <div class="text-[10px] font-bold uppercase ${factoryNet >= 0 ? 'text-indigo-700' : 'text-rose-700'}">Faa'iido / Khas.</div>
+                <div class="font-mono font-extrabold text-sm ${factoryNet >= 0 ? 'text-indigo-700' : 'text-rose-700'} mt-0.5">${factoryVal > 0 ? (factoryNet >= 0 ? '+' : '-') + formatMoney(Math.abs(factoryNet)) : '—'}</div>
+              </div>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${factoryBatches.length > 0 ? factoryBatches.slice(0, 3).map(b => `
+                <div class="py-2.5 flex items-center justify-between gap-3 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-800 truncate">${escapeProdAttr(b.title || '')}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${escapeProdAttr(b.date || '—')} • ${escapeProdAttr(b.mainName || '—')}: <span class="font-semibold text-slate-700">${Number(b.mainQty) || 0} ${escapeProdAttr(b.mainUnit || '')}</span></div>
+                  </div>
+                  <div class="font-mono font-bold text-slate-900 shrink-0">${formatMoney(sumBatchCost(b))}</div>
+                </div>
+              `).join('') : `<p class="py-4 text-center text-xs text-slate-400">Weli wax warshadeyn ah laguma diiwaangelin.</p>`}
+            </div>
           </div>
         </div>
 
