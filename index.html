@@ -1142,13 +1142,14 @@
       hr: ['employees'],
       education: ['coursesAndProjects'],
       production: ['coursesAndProjects', 'productionBatches'],
-      cooperative: ['cooperativeMembers']
+      cooperative: ['cooperativeMembers'],
+      service_provider: ['serviceProvider']
     };
 
     function createEmptyCloneData(templateType) {
       const keys = CLONE_SCOPE_KEYS[templateType] || [];
       const data = {};
-      keys.forEach(k => { data[k] = []; });
+      keys.forEach(k => { data[k] = (k === 'serviceProvider') ? { members: [], bills: [], receipts: [], expenses: [], achievements: [] } : []; });
       return data;
     }
 
@@ -1325,7 +1326,8 @@
         coursesAndProjects: appState.coursesAndProjects || [],
         productionBatches: appState.productionBatches || [],
         documents: appState.documents || [],
-        cooperativeMembers: appState.cooperativeMembers || []
+        cooperativeMembers: appState.cooperativeMembers || [],
+        serviceProvider: normalizeServiceProviderData(appState.serviceProvider)
       };
       });
     }
@@ -1434,15 +1436,6 @@
         }
         if (Array.isArray(saved.enabledModules)) {
           appState.enabledModules = saved.enabledModules;
-          if ((appState.selectedPlan === 'super' || appState.enabledModules.includes('procurement')) && !appState.enabledModules.includes('vendors')) {
-            appState.enabledModules.push('vendors');
-          }
-          if (appState.selectedPlan === 'super' && !appState.enabledModules.includes('documentation')) {
-            appState.enabledModules.push('documentation');
-          }
-          if (!appState.enabledModules.includes('cooperative')) {
-            appState.enabledModules.push('cooperative');
-          }
         }
         if (Array.isArray(saved.customModules)) {
           appState.customModules = saved.customModules;
@@ -1485,6 +1478,9 @@
         }
         if (Array.isArray(saved.cooperativeMembers)) {
           appState.cooperativeMembers = saved.cooperativeMembers;
+        }
+        if (saved.serviceProvider && typeof saved.serviceProvider === 'object') {
+          appState.serviceProvider = normalizeServiceProviderData(saved.serviceProvider);
         }
         return true;
       } finally {
@@ -1672,6 +1668,23 @@
           'Xisaabinta wadarta lacagta shares-ka iyo saamiga (%) xubin kasta',
           'Diiwaanka marqaatiyaasha iyo ku-xirnaanta Dukumiintiyada heshiiska'
         ]
+      },
+      {
+        id: 'service_provider',
+        name: 'Adeeg Bixiye',
+        subtitle: 'Xubnaha, Biilasha Bisha, POS, Rasiidhada & Foojarada',
+        icon: 'fa-hand-holding-droplet',
+        color: 'sky',
+        minTier: 'normal',
+        tierLabel: 'Normal+',
+        shortDesc: 'Maamul adeeg-bixinta: diiwaanka xubnaha, biilasha bisha, lacag-qabashada POS (qof ama Dhamaan), rasiidhada, kharashaadka foojarada & guulaha.',
+        features: [
+          'Summary Report (KPIs: Xubnaha, Dakhliga, Kharashaadka, Haraaga)',
+          'Guulaha & Mashaariicda (Admin Add/Edit/Delete)',
+          'Diiwaangelinta xubnaha (Serial otomaatig ah ABX-0001+)',
+          'Biilasha bisha, POS & Rasiidhada (Dhamaan All + Daabacaad)',
+          'Kharashaadka & Foojarada oo si toos ah ugu xiran Journal/Ledger'
+        ]
       }
     ];
 
@@ -1693,6 +1706,7 @@
           production: true,
           documentation: true,
           cooperative: true,
+          service_provider: true,
           access_roles: true
         },
         actions: { view: true, create: true, edit: true, delete: true, approve: true }
@@ -1711,6 +1725,7 @@
           production: true,
           documentation: true,
           cooperative: true,
+          service_provider: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1729,6 +1744,7 @@
           production: false,
           documentation: true,
           cooperative: true,
+          service_provider: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1747,6 +1763,7 @@
           production: false,
           documentation: true,
           cooperative: true,
+          service_provider: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: true }
@@ -1765,6 +1782,7 @@
           production: false,
           documentation: true,
           cooperative: true,
+          service_provider: true,
           access_roles: false
         },
         actions: { view: true, create: true, edit: true, delete: false, approve: false }
@@ -1783,6 +1801,7 @@
           production: false,
           documentation: true,
           cooperative: true,
+          service_provider: true,
           access_roles: false
         },
         actions: { view: true, create: false, edit: false, delete: false, approve: false }
@@ -1812,7 +1831,7 @@
         yearlyPrice: 79,
         maxModules: 99,
         desc: 'Dhammaan Modules-ka + Full Financial Statements (Balance Sheet) + Custom Builder.',
-        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation']
+        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'cooperative', 'service_provider']
       },
       demo: {
         name: 'Tijaabo (Demo)',
@@ -1820,7 +1839,7 @@
         yearlyPrice: 0,
         maxModules: 99,
         desc: 'Tijaabo (Demo) 1 bil ah — dhammaan Modules-ka oo furan si aad ugu tababarato.',
-        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'access_roles']
+        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'cooperative', 'service_provider', 'access_roles']
       }
     };
 
@@ -1851,7 +1870,8 @@
         vendors: [],
         coursesAndProjects: [],
         documents: [],
-        cooperativeMembers: []
+        cooperativeMembers: [],
+        serviceProvider: { members: [], bills: [], receipts: [], expenses: [], achievements: [] }
       };
     }
 
@@ -1866,7 +1886,7 @@
         selectedPlan: 'super',
         activeWorkspaceTab: 'overview',
         activeAccountingSubTab: 'journal',
-        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'cooperative'],
+        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'cooperative', 'service_provider'],
         customModules: [
           {
             id: 'custom_fleet',
@@ -2217,6 +2237,8 @@
       documents: JSON.parse(JSON.stringify(DEMO_SEED_DATA.documents || [])),
       cooperativeMembers: [],
       activeCooperativeSubTab: 'list',
+      serviceProvider: { members: [], bills: [], receipts: [], expenses: [], achievements: [] },
+      activeServiceProviderSubTab: 'home',
       activeDocSubTab: 'list',
       activeDocumentId: null
     };
@@ -2303,7 +2325,8 @@
         coursesAndProjects: appState.coursesAndProjects.map(cp => ({ ...cp })),
         productionBatches: (appState.productionBatches || []).map(pb => ({ ...pb })),
         documents: (appState.documents || []).map(d => ({ ...d })),
-        cooperativeMembers: (appState.cooperativeMembers || []).map(m => ({ ...m, witnesses: Array.isArray(m.witnesses) ? m.witnesses.map(w => ({ ...w })) : [] }))
+        cooperativeMembers: (appState.cooperativeMembers || []).map(m => ({ ...m, witnesses: Array.isArray(m.witnesses) ? m.witnesses.map(w => ({ ...w })) : [] })),
+        serviceProvider: normalizeServiceProviderData(appState.serviceProvider)
       };
       });
     }
@@ -2357,6 +2380,7 @@
       appState.productionBatches = (data.productionBatches || []).map(pb => ({ ...pb }));
       appState.documents = (data.documents || []).map(d => ({ ...d }));
       appState.cooperativeMembers = (data.cooperativeMembers || []).map(m => ({ ...m, witnesses: Array.isArray(m.witnesses) ? m.witnesses.map(w => ({ ...w })) : [] }));
+      appState.serviceProvider = normalizeServiceProviderData(data.serviceProvider);
       scheduleAutoSave();
     }
 
@@ -3655,6 +3679,13 @@
         cooperative: [
           { key: 'register', label: 'Diiwaangeli Xubin Cusub', icon: 'fa-user-plus' },
           { key: 'list', label: 'Diiwaanka Iskaashatada', icon: 'fa-users-viewfinder' }
+        ],
+        service_provider: [
+          { key: 'home', label: 'Summary Report', icon: 'fa-chart-pie' },
+          { key: 'achievements', label: 'Guulaha & Mashaariicda', icon: 'fa-award' },
+          { key: 'members', label: 'Diiwaangelinta Xubnaha', icon: 'fa-users' },
+          { key: 'billing_pos', label: 'Biilasha, POS & Rasiidhada', icon: 'fa-cash-register' },
+          { key: 'expenses', label: 'Kharashaadka & Foojarada', icon: 'fa-file-invoice-dollar' }
         ]
       };
       return map[moduleId] || [];
@@ -3670,6 +3701,7 @@
       if (moduleId === 'production') return appState.activeProdSubTab || 'list';
       if (moduleId === 'documentation') return appState.activeDocSubTab || 'list';
       if (moduleId === 'cooperative') return appState.activeCooperativeSubTab || 'list';
+      if (moduleId === 'service_provider') return appState.activeServiceProviderSubTab || 'home';
       if (String(moduleId).startsWith('custom_')) return appState.activeCustomSubTab || 'records';
       return '';
     }
@@ -3739,6 +3771,8 @@
         appState.activeDocSubTab = subKey;
       } else if (moduleId === 'cooperative') {
         appState.activeCooperativeSubTab = subKey;
+      } else if (moduleId === 'service_provider') {
+        appState.activeServiceProviderSubTab = subKey;
       } else if (String(moduleId).startsWith('custom_')) {
         appState.activeCustomSubTab = subKey;
       }
@@ -3968,6 +4002,7 @@
       else if (tabId === 'vendors') renderVendorsTab(container);
       else if (tabId === 'documentation') renderDocumentationTab(container);
       else if (tabId === 'cooperative') renderCooperativeTab(container);
+      else if (tabId === 'service_provider') renderServiceProviderTab(container);
       else if (tabId === 'custom_builder') renderCustomBuilderTab(container);
       else if (tabId.startsWith('custom_')) renderCustomModuleInstanceTab(container, tabId);
 
@@ -4567,6 +4602,7 @@
     // 7. OVERVIEW DASHBOARD TAB
     // -----------------------------------------------------------------------
     function renderOverviewTab(container) {
+      const isProductionActive = Array.isArray(appState.enabledModules) && appState.enabledModules.includes('production');
       const fs = computeFinancialStatements();
       const lowStockCount = appState.inventory.filter(i => i.stock < 5).length;
       const allBatches = Array.isArray(appState.productionBatches) ? appState.productionBatches.filter(Boolean) : [];
@@ -4640,6 +4676,7 @@
           </div>
         </div>
 
+        ${isProductionActive ? `
         <!-- Warbixinta Beeraha & Warshadda -->
         <div class="grid lg:grid-cols-2 gap-4">
           <!-- Beeraha Card -->
@@ -4723,6 +4760,7 @@
             </div>
           </div>
         </div>
+        ` : ''}
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
           <div class="flex items-center justify-between mb-4">
@@ -4824,6 +4862,13 @@
           hoverBorder: 'hover:border-teal-300',
           btn: 'bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white shadow-teal-500/20',
           tint: 'from-teal-50/60 via-white to-white'
+        },
+        service_provider: {
+          icon: 'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white shadow-sky-500/30',
+          bar: 'bg-gradient-to-r from-sky-500 to-blue-600',
+          hoverBorder: 'hover:border-sky-300',
+          btn: 'bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white shadow-sky-500/20',
+          tint: 'from-sky-50/60 via-white to-white'
         }
       };
       return themes[modId] || themes.business;
@@ -4831,7 +4876,7 @@
 
     function getOdooAppCategory(modId) {
       if (['accounting', 'procurement', 'vendors'].includes(modId)) return 'finance';
-      if (['business', 'hr', 'documentation', 'education', 'production', 'cooperative'].includes(modId)) return 'operations';
+      if (['business', 'hr', 'documentation', 'education', 'production', 'cooperative', 'service_provider'].includes(modId)) return 'operations';
       return 'custom';
     }
 
@@ -5041,6 +5086,7 @@
         appState.enabledModules.push(modId);
         showToast('Module-ka waa la daaray!', 'success');
       }
+      snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
       syncWorkspaceHeader();
       renderWorkspaceSidebarModules();
       renderAppStoreTab(document.getElementById('ws-content-area'));
@@ -17960,6 +18006,1532 @@ xmlns="http://www.w3.org/TR/REC-html40">
       if (subTab === 'register') {
         setTimeout(() => updateCoopSharePreview(), 0);
       }
+    }
+
+    // -----------------------------------------------------------------------
+    // 15. SERVICE PROVIDER MODULE (ADEEG BIXIYE)
+    // -----------------------------------------------------------------------
+    function normalizeServiceProviderData(raw) {
+      const d = (raw && typeof raw === 'object') ? raw : {};
+      return {
+        members: Array.isArray(d.members) ? d.members.map(m => ({ ...m })) : [],
+        bills: Array.isArray(d.bills) ? d.bills.map(b => ({ ...b })) : [],
+        receipts: Array.isArray(d.receipts) ? d.receipts.map(r => ({ ...r })) : [],
+        expenses: Array.isArray(d.expenses) ? d.expenses.map(e => ({ ...e })) : [],
+        achievements: Array.isArray(d.achievements) ? d.achievements.map(a => ({ ...a })) : []
+      };
+    }
+
+    function getSPData() {
+      if (!appState.serviceProvider || typeof appState.serviceProvider !== 'object') {
+        appState.serviceProvider = { members: [], bills: [], receipts: [], expenses: [], achievements: [] };
+      }
+      const sp = appState.serviceProvider;
+      if (!Array.isArray(sp.members)) sp.members = [];
+      if (!Array.isArray(sp.bills)) sp.bills = [];
+      if (!Array.isArray(sp.receipts)) sp.receipts = [];
+      if (!Array.isArray(sp.expenses)) sp.expenses = [];
+      if (!Array.isArray(sp.achievements)) sp.achievements = [];
+      return sp;
+    }
+
+    function spEsc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function spMoney(val) {
+      const n = Number(val) || 0;
+      return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function spPersist(reason) {
+      snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+      persistAllDataImmediately(false, true);
+      pushRealtimeDatabaseUpdate(reason || 'service-provider-update');
+    }
+
+    function spCanEdit() {
+      return canCurrentUserEdit('service_provider') || isCurrentUserSuperOrAdmin();
+    }
+
+    function spIsAdmin() {
+      return isCurrentUserSuperOrAdmin();
+    }
+
+    function spOpenLedgerAccount(accountCode) {
+      openFinancialReportDirect('ledgers');
+      if (accountCode && typeof setActiveLedgerAccount === 'function') {
+        setActiveLedgerAccount(accountCode);
+      }
+    }
+
+    function spJeBadge(jeId, targetAccount) {
+      if (!jeId) return '';
+      const acc = targetAccount || '';
+      return `<button type="button" onclick="spOpenLedgerAccount('${spEsc(acc)}')" class="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-mono text-[10px] font-bold transition-colors" title="Ka fur Ledger-ka (${spEsc(acc || 'All')})"><i class="fa-solid fa-book text-[9px]"></i>${spEsc(jeId)}</button>`;
+    }
+
+    function ensureServiceProviderAccounts() {
+      if (!Array.isArray(appState.accounts)) appState.accounts = [];
+      if (!appState.accounts.some(a => a && a.code === '1015')) {
+        appState.accounts.push({
+          code: '1015',
+          name: 'Mobile Money (EVC Plus / Zaad / Sahal)',
+          category: 'Asset',
+          subCategory: 'Current Assets',
+          normalSide: 'debit'
+        });
+      }
+      if (!appState.accounts.some(a => a && a.code === '1020')) {
+        appState.accounts.push({
+          code: '1020',
+          name: 'Accounts Receivable (Lacagaha Macaamiisha ku Maqan)',
+          category: 'Asset',
+          subCategory: 'Current Assets',
+          normalSide: 'debit'
+        });
+      }
+      if (!appState.accounts.some(a => a && a.code === '4030')) {
+        appState.accounts.push({
+          code: '4030',
+          name: 'Adeeg Bixiye Revenue (Dakhliga Adeeg Bixiye)',
+          category: 'Revenue',
+          subCategory: 'Operating Revenue',
+          normalSide: 'credit'
+        });
+      }
+      if (!appState.accounts.some(a => a && a.code === '5160')) {
+        appState.accounts.push({
+          code: '5160',
+          name: 'Adeeg Bixiye Expenses (Kharashaadka Adeeg Bixiye)',
+          category: 'Expense',
+          subCategory: 'Operating Expenses',
+          normalSide: 'debit'
+        });
+      }
+    }
+
+    function getSPCashAccountCode(method) {
+      const m = String(method || '').toLowerCase();
+      if (m.includes('evc') || m.includes('edahab') || m.includes('zaad') || m.includes('sahal') || m.includes('mobile')) {
+        return '1015';
+      }
+      return '1010';
+    }
+
+    function generateUniqueSPJournalId() {
+      const list = Array.isArray(appState.journalEntries) ? appState.journalEntries : [];
+      const used = new Set(list.map(j => j && j.id).filter(Boolean));
+      let next = list.length + 1;
+      let id = `JE-${String(next).padStart(3, '0')}`;
+      while (used.has(id)) {
+        next += 1;
+        id = `JE-${String(next).padStart(3, '0')}`;
+      }
+      return id;
+    }
+
+    function removeSPJournalIds(ids) {
+      if (!Array.isArray(appState.journalEntries)) return;
+      const set = new Set((ids || []).filter(Boolean));
+      if (!set.size) return;
+      appState.journalEntries = appState.journalEntries.filter(j => j && !set.has(j.id));
+    }
+
+    function upsertSPMemberRegJournal(member) {
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+      if (member.journalId) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== member.journalId);
+      }
+      const amt = Number(member.regFee) || 0;
+      if (amt <= 0) {
+        member.journalId = '';
+        return '';
+      }
+      ensureServiceProviderAccounts();
+      const jeId = member.journalId || generateUniqueSPJournalId();
+      const drCode = getSPCashAccountCode(member.regMethod || 'EVC Plus');
+      appState.journalEntries.unshift({
+        id: jeId,
+        date: member.createdAt || new Date().toISOString().slice(0, 10),
+        desc: `Diiwaangelin Xubin Adeeg Bixiye (${member.serial}): ${member.name} [${member.regMethod || 'EVC Plus'}]`,
+        debitCode: drCode,
+        creditCode: '4030',
+        amount: Number(amt.toFixed(2)),
+        source: 'Adeeg Bixiye'
+      });
+      member.journalId = jeId;
+      return jeId;
+    }
+
+    function upsertSPAchievementJournal(ach) {
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+      if (ach.journalId) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== ach.journalId);
+      }
+      const amt = Number(ach.cost) || 0;
+      if (amt <= 0) {
+        ach.journalId = '';
+        return '';
+      }
+      ensureServiceProviderAccounts();
+      const jeId = ach.journalId || generateUniqueSPJournalId();
+      const crCode = getSPCashAccountCode(ach.method || 'Kaash (Cash)');
+      appState.journalEntries.unshift({
+        id: jeId,
+        date: ach.date || new Date().toISOString().slice(0, 10),
+        desc: `Mashruuc / Guul Adeeg Bixiye: ${ach.title} [${ach.method || 'Kaash (Cash)'}]`,
+        debitCode: '5160',
+        creditCode: crCode,
+        amount: Number(amt.toFixed(2)),
+        source: 'Adeeg Bixiye'
+      });
+      ach.journalId = jeId;
+      return jeId;
+    }
+
+    function upsertSPBillJournal(bill) {
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+      if (bill.journalId) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== bill.journalId);
+      }
+      const amt = Number(bill.amount) || 0;
+      if (amt <= 0) {
+        bill.journalId = '';
+        return '';
+      }
+      ensureServiceProviderAccounts();
+      const jeId = bill.journalId || generateUniqueSPJournalId();
+      appState.journalEntries.unshift({
+        id: jeId,
+        date: (bill.month && /^\d{4}-\d{2}$/.test(bill.month)) ? `${bill.month}-01` : new Date().toISOString().slice(0, 10),
+        desc: `Biil Bisha ${bill.month} — ${bill.memberName} (${bill.serial}) [AR]`,
+        debitCode: '1020',
+        creditCode: '4030',
+        amount: Number(amt.toFixed(2)),
+        source: 'Adeeg Bixiye'
+      });
+      bill.journalId = jeId;
+      return jeId;
+    }
+
+    function upsertSPReceiptJournal(rec, creditAccountCode) {
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+      if (rec.journalId) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== rec.journalId);
+      }
+      const amt = Number(rec.amount) || 0;
+      if (amt <= 0) {
+        rec.journalId = '';
+        return '';
+      }
+      ensureServiceProviderAccounts();
+      const jeId = rec.journalId || generateUniqueSPJournalId();
+      const drCode = getSPCashAccountCode(rec.method);
+      const crCode = creditAccountCode || rec.creditCode || '4030';
+      rec.creditCode = crCode;
+      appState.journalEntries.unshift({
+        id: jeId,
+        date: rec.date || new Date().toISOString().slice(0, 10),
+        desc: `Adeeg Bixiye (${rec.receiptNo}): ${rec.memberName} (${rec.memberSerial}) — ${rec.desc} [${rec.method || 'EVC Plus'}]`,
+        debitCode: drCode,
+        creditCode: crCode,
+        amount: Number(amt.toFixed(2)),
+        source: 'Adeeg Bixiye'
+      });
+      rec.journalId = jeId;
+      return jeId;
+    }
+
+    function upsertSPExpenseJournal(exp) {
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+      if (exp.journalId) {
+        appState.journalEntries = appState.journalEntries.filter(j => j && j.id !== exp.journalId);
+      }
+      const amt = Number(exp.amount) || 0;
+      if (amt <= 0) {
+        exp.journalId = '';
+        return '';
+      }
+      ensureServiceProviderAccounts();
+      const jeId = exp.journalId || generateUniqueSPJournalId();
+      const crCode = getSPCashAccountCode(exp.method || 'Kaash (Cash)');
+      appState.journalEntries.unshift({
+        id: jeId,
+        date: exp.date || new Date().toISOString().slice(0, 10),
+        desc: `Kharash Adeeg Bixiye (${exp.voucherNo}): ${exp.payee} — ${exp.desc} [${exp.method || 'Kaash (Cash)'}]`,
+        debitCode: '5160',
+        creditCode: crCode,
+        amount: Number(amt.toFixed(2)),
+        source: 'Adeeg Bixiye'
+      });
+      exp.journalId = jeId;
+      return jeId;
+    }
+
+    function spSyncAllToJournal() {
+      if (!enforceAdminOnlyEdit('isku-xirto dhammaan xogta Adeeg Bixiye iyo Journal-ka')) return;
+      const sp = getSPData();
+      let synced = 0;
+      sp.members.forEach(m => { if (m && Number(m.regFee) > 0 && !m.journalId) { upsertSPMemberRegJournal(m); synced++; } });
+      sp.achievements.forEach(a => { if (a && Number(a.cost) > 0 && !a.journalId) { upsertSPAchievementJournal(a); synced++; } });
+      sp.bills.forEach(b => { if (b && Number(b.amount) > 0 && !b.journalId) { upsertSPBillJournal(b); synced++; } });
+      sp.receipts.forEach(r => { if (r && Number(r.amount) > 0 && !r.journalId) { upsertSPReceiptJournal(r, r.creditCode || '4030'); synced++; } });
+      sp.expenses.forEach(e => { if (e && Number(e.amount) > 0 && !e.journalId) { upsertSPExpenseJournal(e); synced++; } });
+      spPersist('sp-sync-all-journal');
+      showToast(synced > 0 ? `${synced} xog oo cusub ayaa si toos ah loogu diray Journal & Ledger!` : 'Dhammaan xogta hore ayay ugu xirnayd Journal & Ledger.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spNextSerial(list, field, prefix) {
+      let maxNum = 0;
+      (list || []).forEach(item => {
+        const val = String((item && item[field]) || '');
+        const m = val.match(/(\d+)$/);
+        if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+      });
+      return `${prefix}-${String(maxNum + 1).padStart(4, '0')}`;
+    }
+
+    function setServiceProviderSubTab(subTab) {
+      appState.activeServiceProviderSubTab = subTab || 'home';
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spPrintDocument(title, docNo, date, party, desc, amount, methodLabel) {
+      const orgName = (appState.user && appState.user.org) ? appState.user.org : 'Xogmaal OS — Adeeg Bixiye';
+      const win = window.open('', '_blank', 'width=640,height=720');
+      if (!win) {
+        showToast('Browser-ka ayaa xannibay daaqadda daabacaadda. Fadlan ogolow Pop-ups.', 'warning');
+        return;
+      }
+      win.document.write(`<!DOCTYPE html>
+<html lang="so">
+<head>
+<meta charset="UTF-8" />
+<title>${spEsc(title)} - ${spEsc(docNo)}</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; color: #0f172a; }
+  .card { max-width: 520px; margin: 0 auto; border: 2px solid #0f172a; border-radius: 12px; padding: 24px; }
+  .head { text-align: center; border-bottom: 1px dashed #94a3b8; padding-bottom: 12px; margin-bottom: 16px; }
+  .head h2 { margin: 0; font-size: 20px; }
+  .head p { margin: 4px 0 0; font-size: 12px; color: #475569; }
+  .badge { display: inline-block; margin-top: 8px; font-weight: 700; font-size: 13px; background: #f1f5f9; padding: 5px 12px; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.9; }
+  td.val { text-align: right; }
+  tr.total td { border-top: 1px solid #cbd5e1; padding-top: 8px; font-size: 16px; font-weight: 800; }
+  .foot { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <h2>${spEsc(orgName)}</h2>
+      <p>Qaybta Adeeg Bixiye</p>
+      <div class="badge">${spEsc(title)}</div>
+    </div>
+    <table>
+      <tr><td><strong>Lambarka:</strong></td><td class="val">${spEsc(docNo)}</td></tr>
+      <tr><td><strong>Taariikhda:</strong></td><td class="val">${spEsc(date)}</td></tr>
+      <tr><td><strong>Magaca:</strong></td><td class="val">${spEsc(party)}</td></tr>
+      <tr><td><strong>Faahfaahinta:</strong></td><td class="val">${spEsc(desc)}</td></tr>
+      ${methodLabel ? `<tr><td><strong>Habka Lacagta:</strong></td><td class="val">${spEsc(methodLabel)}</td></tr>` : ''}
+      <tr class="total"><td>Wadarta Lacagta:</td><td class="val">${spMoney(amount)}</td></tr>
+    </table>
+    <div class="foot">Mahadsanid — Nidaamka Maamulka Xogmaal (Adeeg Bixiye)</div>
+  </div>
+  <script>window.onload = function(){ window.print(); };<\/script>
+</body>
+</html>`);
+      win.document.close();
+    }
+
+    // --- ACHIEVEMENTS ---
+    function spSaveAchievement(e) {
+      e.preventDefault();
+      if (!enforceAdminOnlyEdit('ku darto ama beddesho guulaha')) return;
+      const sp = getSPData();
+      const editId = document.getElementById('sp-ach-edit-id')?.value || '';
+      const title = (document.getElementById('sp-ach-title')?.value || '').trim();
+      const date = (document.getElementById('sp-ach-date')?.value || new Date().toISOString().slice(0, 10)).trim();
+      const desc = (document.getElementById('sp-ach-desc')?.value || '').trim();
+      const cost = parseFloat(document.getElementById('sp-ach-cost')?.value || '0') || 0;
+      const method = document.getElementById('sp-ach-method')?.value || 'Kaash (Cash)';
+      if (!title) { showToast('Fadlan geli cinwaanka guusha.', 'warning'); return; }
+      if (editId) {
+        const target = sp.achievements.find(a => a && a.id === editId);
+        if (target) {
+          target.title = title; target.date = date; target.desc = desc; target.cost = cost; target.method = method;
+          const jeId = upsertSPAchievementJournal(target);
+          showToast(`Guusha "${title}" waa la cusbooneysiiyay${jeId ? ' • Journal: ' + jeId : ''}!`, 'success');
+        }
+      } else {
+        const ach = { id: 'ach-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), title, date, desc, cost, method, journalId: '' };
+        const jeId = upsertSPAchievementJournal(ach);
+        sp.achievements.unshift(ach);
+        showToast(`Guusha "${title}" waa lagu daray${jeId ? ' • Journal: ' + jeId : ''}!`, 'success');
+      }
+      appState._spEditingAchId = null;
+      spPersist('sp-save-achievement');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spStartEditAchievement(id) {
+      if (!spIsAdmin()) return;
+      appState._spEditingAchId = id;
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spCancelEditAchievement() {
+      appState._spEditingAchId = null;
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spConfirmDeleteAchievement(id) {
+      if (!enforceAdminOnlyEdit('tirtirto guul')) return;
+      const target = getSPData().achievements.find(a => a && a.id === id);
+      if (!target) return;
+      openDeleteConfirmModal('Tirtir Guul / Mashruuc', `Ma hubtaa inaad tirtirto <strong>${spEsc(target.title)}</strong>${target.journalId ? ' iyo Journal-keeda' : ''}?`, `spDeleteAchievement('${id}')`);
+    }
+
+    function spDeleteAchievement(id) {
+      if (!enforceAdminOnlyEdit('tirtirto guul')) return;
+      const sp = getSPData();
+      const target = sp.achievements.find(a => a && a.id === id);
+      if (target && target.journalId) removeSPJournalIds([target.journalId]);
+      sp.achievements = sp.achievements.filter(a => a && a.id !== id);
+      if (appState._spEditingAchId === id) appState._spEditingAchId = null;
+      spPersist('sp-delete-achievement');
+      showToast('Guusha waa la tirtiray.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    // --- MEMBERS ---
+    function spSaveMember(e) {
+      e.preventDefault();
+      if (!spCanEdit()) { showToast('Ma lihid awood aad wax ku beddesho.', 'warning'); return; }
+      const sp = getSPData();
+      const editId = document.getElementById('sp-mem-edit-id')?.value || '';
+      const name = (document.getElementById('sp-mem-name')?.value || '').trim();
+      const phone = (document.getElementById('sp-mem-phone')?.value || '').trim();
+      const district = (document.getElementById('sp-mem-district')?.value || '').trim();
+      const fee = parseFloat(document.getElementById('sp-mem-fee')?.value || '0') || 0;
+      const regFee = parseFloat(document.getElementById('sp-mem-reg-fee')?.value || '0') || 0;
+      const regMethod = document.getElementById('sp-mem-reg-method')?.value || 'EVC Plus';
+      if (!name || !phone) { showToast('Fadlan buuxi magaca iyo telefoonka.', 'warning'); return; }
+
+      const normPhone = phone.replace(/\s+/g, '');
+      const dupPhone = sp.members.find(m => m && m.id !== editId && String(m.phone || '').replace(/\s+/g, '') === normPhone);
+      if (dupPhone) {
+        showToast(`Telefoonkan (${phone}) horay ayaa loogu diiwaangeliyay ${dupPhone.name} (${dupPhone.serial}).`, 'warning');
+        return;
+      }
+      const dupName = sp.members.find(m => m && m.id !== editId && String(m.name || '').trim().toLowerCase() === name.toLowerCase());
+      if (dupName) {
+        showToast(`Magacan "${name}" horay ayuu ugu jiraa (${dupName.serial}).`, 'warning');
+        return;
+      }
+
+      if (editId) {
+        if (!spIsAdmin()) { showToast('Admin kaliya ayaa wax ka beddeli kara xubnaha.', 'warning'); return; }
+        const target = sp.members.find(m => m && m.id === editId);
+        if (target) {
+          target.name = name;
+          target.phone = phone;
+          target.district = district;
+          target.fee = fee;
+          target.regFee = regFee;
+          target.regMethod = regMethod;
+          sp.bills.forEach(b => { if (b && b.memberId === editId) b.memberName = name; });
+          const jeId = upsertSPMemberRegJournal(target);
+          showToast(`Xubinta "${name}" waa la cusbooneysiiyay${jeId ? ' • Journal: ' + jeId : ''}!`, 'success');
+        }
+      } else {
+        const serial = spNextSerial(sp.members, 'serial', 'ABX');
+        const mem = {
+          id: 'spmem-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          serial,
+          name,
+          phone,
+          district,
+          fee,
+          regFee,
+          regMethod,
+          createdAt: new Date().toISOString().slice(0, 10),
+          journalId: ''
+        };
+        const jeId = upsertSPMemberRegJournal(mem);
+        sp.members.unshift(mem);
+        showToast(`Xubinta cusub "${name}" (${serial}) waa la diiwaangeliyay${jeId ? ' • Journal: ' + jeId : ''}!`, 'success');
+      }
+      appState._spEditingMemberId = null;
+      spPersist('sp-save-member');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spStartEditMember(id) {
+      if (!enforceAdminOnlyEdit('wax ka beddesho xubin')) return;
+      appState._spEditingMemberId = id;
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spCancelEditMember() {
+      appState._spEditingMemberId = null;
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spConfirmDeleteMember(id) {
+      if (!enforceAdminOnlyEdit('tirtirto xubin')) return;
+      const target = getSPData().members.find(m => m && m.id === id);
+      if (!target) return;
+      openDeleteConfirmModal('Tirtir Xubin', `Ma hubtaa inaad tirtirto <strong>${spEsc(target.name)}</strong> (${spEsc(target.serial)})${target.journalId ? ' iyo Journal-keeda' : ''}?`, `spDeleteMember('${id}')`);
+    }
+
+    function spDeleteMember(id) {
+      if (!enforceAdminOnlyEdit('tirtirto xubin')) return;
+      const sp = getSPData();
+      const target = sp.members.find(m => m && m.id === id);
+      if (target && target.journalId) removeSPJournalIds([target.journalId]);
+      sp.members = sp.members.filter(m => m && m.id !== id);
+      if (appState._spEditingMemberId === id) appState._spEditingMemberId = null;
+      spPersist('sp-delete-member');
+      showToast('Xubinta waa la tirtiray.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spFilterMembersTable(q) {
+      const term = String(q || '').toLowerCase().trim();
+      document.querySelectorAll('#sp-members-tbody tr[data-search]').forEach(tr => {
+        tr.style.display = (!term || tr.dataset.search.includes(term)) ? '' : 'none';
+      });
+    }
+
+    // --- BILLING ---
+    function spGenerateMonthlyBills() {
+      if (!enforceAdminOnlyEdit('soo saarto biilasha bisha')) return;
+      const sp = getSPData();
+      const month = document.getElementById('sp-billing-month')?.value || new Date().toISOString().slice(0, 7);
+      appState._spBillingMonth = month;
+      if (!sp.members.length) { showToast('Marka hore diiwaangeli xubno.', 'warning'); return; }
+      let added = 0;
+      sp.members.forEach(m => {
+        if (!sp.bills.some(b => b && b.memberId === m.id && b.month === month)) {
+          const bill = {
+            id: 'spbill-' + Date.now() + '-' + added + '-' + Math.random().toString(36).slice(2, 6),
+            memberId: m.id,
+            serial: m.serial,
+            memberName: m.name,
+            month,
+            amount: Number(m.fee) || 0,
+            status: 'Unpaid',
+            journalId: ''
+          };
+          upsertSPBillJournal(bill);
+          sp.bills.unshift(bill);
+          added++;
+        }
+      });
+      spPersist('sp-generate-bills');
+      showToast(`Waxaa la soo saaray ${added} biil oo cusub bisha ${month} (Dr 1020 AR / Cr 4030 Revenue).`, 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spQuickPayBill(billId) {
+      if (!spCanEdit()) { showToast('Ma lihid awood aad biil u bixiso.', 'warning'); return; }
+      const sp = getSPData();
+      const bill = sp.bills.find(b => b && b.id === billId);
+      if (!bill || bill.status === 'Paid') return;
+      bill.status = 'Paid';
+      const receiptNo = spNextSerial(sp.receipts, 'receiptNo', 'REC');
+      const rec = {
+        id: 'sprec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        receiptNo,
+        memberSerial: bill.serial,
+        memberName: bill.memberName,
+        desc: `Biilka Bisha ${bill.month}`,
+        amount: Number(bill.amount) || 0,
+        method: 'EVC Plus',
+        date: new Date().toISOString().slice(0, 10),
+        creditCode: bill.journalId ? '1020' : '4030',
+        journalId: ''
+      };
+      const jeId = upsertSPReceiptJournal(rec, rec.creditCode);
+      sp.receipts.unshift(rec);
+      spPersist('sp-quick-pay-bill');
+      showToast(`Biilka waa la bixiyay (${receiptNo})${jeId ? ' • Journal: ' + jeId : ''}`, 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spConfirmDeleteBill(billId) {
+      if (!enforceAdminOnlyEdit('tirtirto biil')) return;
+      const bill = getSPData().bills.find(b => b && b.id === billId);
+      if (!bill) return;
+      openDeleteConfirmModal('Tirtir Biil', `Ma hubtaa inaad tirtirto biilka <strong>${spEsc(bill.serial)}</strong> (${spEsc(bill.memberName)} — ${spEsc(bill.month)}, ${spMoney(bill.amount)}) iyo Journal-kiisa?`, `spDeleteBill('${billId}')`);
+    }
+
+    function spDeleteBill(billId) {
+      if (!enforceAdminOnlyEdit('tirtirto biil')) return;
+      const sp = getSPData();
+      const target = sp.bills.find(b => b && b.id === billId);
+      if (target && target.journalId) removeSPJournalIds([target.journalId]);
+      sp.bills = sp.bills.filter(b => b && b.id !== billId);
+      spPersist('sp-delete-bill');
+      showToast('Biilka iyo Journal-kiisa waa la tirtiray.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spConfirmDeleteMonthBills() {
+      if (!enforceAdminOnlyEdit('tirtirto biilasha bisha')) return;
+      const sp = getSPData();
+      const month = document.getElementById('sp-billing-month')?.value || appState._spBillingMonth || '';
+      const count = month ? sp.bills.filter(b => b && b.month === month).length : sp.bills.length;
+      if (!count) { showToast('Ma jiraan biilal la tirtiro.', 'warning'); return; }
+      openDeleteConfirmModal('Tirtir Dhammaan Biilasha', `Ma hubtaa inaad tirtirto ${count} biil (${spEsc(month || 'dhammaan')}) iyo Journal-yadooda?`, `spDeleteMonthBills('${spEsc(month)}')`);
+    }
+
+    function spDeleteMonthBills(month) {
+      if (!enforceAdminOnlyEdit('tirtirto biilasha bisha')) return;
+      const sp = getSPData();
+      const toRemove = month ? sp.bills.filter(b => b && b.month === month) : sp.bills;
+      removeSPJournalIds(toRemove.map(b => b && b.journalId));
+      sp.bills = month ? sp.bills.filter(b => b && b.month !== month) : [];
+      spPersist('sp-delete-month-bills');
+      showToast('Biilashii iyo Journal-yadoodii waa la tirtiray.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    // --- POS & RECEIPTS ---
+    function spFilterPosMembers() {
+      const sp = getSPData();
+      const q = (document.getElementById('sp-pos-search')?.value || '').toLowerCase().trim();
+      const sel = document.getElementById('sp-pos-member');
+      if (!sel) return;
+      const prev = sel.value;
+      const matches = sp.members.filter(m => !q || String(m.name).toLowerCase().includes(q) || String(m.serial).toLowerCase().includes(q) || String(m.phone).toLowerCase().includes(q));
+      let html = '';
+      if (sp.members.length > 0) {
+        html += `<option value="__ALL__">Dhamaan(All) — Dhammaan Xubnaha (${sp.members.length})</option>`;
+      }
+      if (matches.length) {
+        html += matches.map(m => `<option value="${spEsc(m.id)}">${spEsc(m.serial)} — ${spEsc(m.name)} (${spEsc(m.phone)})</option>`).join('');
+      } else if (!sp.members.length) {
+        html = '<option value="">Marka hore diiwaangeli xubin</option>';
+      }
+      sel.innerHTML = html;
+      if (prev === '__ALL__' && sp.members.length > 0) sel.value = '__ALL__';
+      else if (matches.some(m => m.id === prev)) sel.value = prev;
+      else if (matches.length > 0) sel.value = matches[0].id;
+      spOnPosMemberChange();
+    }
+
+    function spOnPosMemberChange() {
+      const sp = getSPData();
+      const sel = document.getElementById('sp-pos-member');
+      const amtInput = document.getElementById('sp-pos-amount');
+      const hint = document.getElementById('sp-pos-all-hint');
+      if (!sel || !amtInput) return;
+      const isAll = sel.value === '__ALL__';
+      if (isAll) {
+        amtInput.disabled = true;
+        amtInput.required = false;
+        const totalFees = sp.members.reduce((s, m) => s + (Number(m.fee) || 0), 0);
+        amtInput.value = totalFees.toFixed(2);
+      } else {
+        amtInput.disabled = false;
+        amtInput.required = true;
+        const m = sp.members.find(x => x && x.id === sel.value);
+        if (m && amtInput.dataset.wasAll === 'true') amtInput.value = (Number(m.fee) || 0).toFixed(2);
+      }
+      amtInput.dataset.wasAll = isAll ? 'true' : 'false';
+      if (hint) hint.classList.toggle('hidden', !isAll);
+    }
+
+    function spHandlePosPayment(e) {
+      e.preventDefault();
+      if (!spCanEdit()) { showToast('Ma lihid awood aad lacag u qabato.', 'warning'); return; }
+      const sp = getSPData();
+      const selVal = document.getElementById('sp-pos-member')?.value || '';
+      const desc = (document.getElementById('sp-pos-desc')?.value || '').trim() || 'Lacag bixin adeeg';
+      const method = document.getElementById('sp-pos-method')?.value || 'EVC Plus';
+      const today = new Date().toISOString().slice(0, 10);
+
+      if (selVal === '__ALL__') {
+        if (!sp.members.length) { showToast('Wax xubin ah kuma jiraan diiwaanka.', 'warning'); return; }
+        const batchId = 'batch-' + Date.now();
+        let totalBatch = 0;
+        let maxSeq = 0;
+        sp.receipts.forEach(r => {
+          const m = String(r.receiptNo || '').match(/(\d+)$/);
+          if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
+        });
+        sp.members.forEach((member, idx) => {
+          const memberAmt = Number(member.fee) || 0;
+          totalBatch += memberAmt;
+          const receiptNo = 'REC-' + String(maxSeq + idx + 1).padStart(4, '0');
+          const rec = {
+            id: 'sprec-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6),
+            batchId,
+            receiptNo,
+            memberSerial: member.serial,
+            memberName: member.name,
+            desc: `${desc} [Dhamaan(All)]`,
+            amount: memberAmt,
+            method,
+            date: today,
+            creditCode: '4030',
+            journalId: ''
+          };
+          upsertSPReceiptJournal(rec, '4030');
+          sp.receipts.unshift(rec);
+        });
+        spPersist('sp-pos-batch-charge');
+        showToast(`Waxaa la qabtay ${spMoney(totalBatch)} oo laga dalacay ${sp.members.length} xubnood (Journal & Ledger waa la cusbooneysiiyay)!`, 'success');
+        renderServiceProviderTab(document.getElementById('ws-content-area'));
+        return;
+      }
+
+      const member = sp.members.find(m => m && m.id === selVal);
+      if (!member) { showToast('Fadlan dooro xubin.', 'warning'); return; }
+      const amount = parseFloat(document.getElementById('sp-pos-amount')?.value || '0') || 0;
+      if (amount <= 0) { showToast('Fadlan geli lacag sax ah.', 'warning'); return; }
+
+      const receiptNo = spNextSerial(sp.receipts, 'receiptNo', 'REC');
+      const rec = {
+        id: 'sprec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        receiptNo,
+        memberSerial: member.serial,
+        memberName: member.name,
+        desc,
+        amount,
+        method,
+        date: today,
+        creditCode: '4030',
+        journalId: ''
+      };
+      const jeId = upsertSPReceiptJournal(rec, '4030');
+      sp.receipts.unshift(rec);
+      spPersist('sp-pos-charge');
+      showToast(`Rasiidka ${receiptNo} waa la diiwaangeliyay${jeId ? ' • Journal: ' + jeId : ''}!`, 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spPrintReceiptById(id) {
+      const r = getSPData().receipts.find(x => x && x.id === id);
+      if (!r) return;
+      spPrintDocument('RASIIDKA LACAG QABASHADA', r.receiptNo, r.date, `${r.memberName} (${r.memberSerial})`, r.desc, r.amount, r.method);
+    }
+
+    function spConfirmDeleteReceipt(id) {
+      if (!enforceAdminOnlyEdit('tirtirto rasiid')) return;
+      const r = getSPData().receipts.find(x => x && x.id === id);
+      if (!r) return;
+      openDeleteConfirmModal('Tirtir Rasiid', `Ma hubtaa inaad tirtirto rasiidka <strong>${spEsc(r.receiptNo)}</strong> (${spEsc(r.memberName)} — ${spMoney(r.amount)})? Journal-ka ku xiran sidoo kale waa la tirtirayaa.`, `spDeleteReceipt('${id}')`);
+    }
+
+    function spDeleteReceipt(id) {
+      if (!enforceAdminOnlyEdit('tirtirto rasiid')) return;
+      const sp = getSPData();
+      const target = sp.receipts.find(x => x && x.id === id);
+      if (target && target.journalId) removeSPJournalIds([target.journalId]);
+      sp.receipts = sp.receipts.filter(x => x && x.id !== id);
+      spPersist('sp-delete-receipt');
+      showToast('Rasiidka iyo Journal-kiisa waa la tirtiray.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spConfirmDeleteLastBatch() {
+      if (!enforceAdminOnlyEdit('tirtirto batch rasiidho ah')) return;
+      const sp = getSPData();
+      const lastWithBatch = sp.receipts.find(r => r && r.batchId);
+      if (!lastWithBatch) { showToast('Ma jiro wax batch Dhamaan(All) ah oo la tirtiro.', 'warning'); return; }
+      const batchId = lastWithBatch.batchId;
+      const count = sp.receipts.filter(r => r && r.batchId === batchId).length;
+      openDeleteConfirmModal('Tirtir Batch-kii Ugu Dambeeyay', `Ma hubtaa inaad tirtirto dhammaan ${count} rasiid ee batch-kii ugu dambeeyay?`, `spDeleteLastBatch('${batchId}')`);
+    }
+
+    function spDeleteLastBatch(batchId) {
+      if (!enforceAdminOnlyEdit('tirtirto batch rasiidho ah')) return;
+      const sp = getSPData();
+      const removedJEs = sp.receipts.filter(r => r && r.batchId === batchId).map(r => r.journalId);
+      removeSPJournalIds(removedJEs);
+      sp.receipts = sp.receipts.filter(r => !(r && r.batchId === batchId));
+      spPersist('sp-delete-last-batch');
+      showToast('Batch-kii ugu dambeeyay waa la tirtiray.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spConfirmDeleteAllReceipts() {
+      if (!enforceAdminOnlyEdit('tirtirto dhammaan rasiidhada')) return;
+      const count = getSPData().receipts.length;
+      if (!count) { showToast('Ma jiraan rasiidho la tirtiro.', 'warning'); return; }
+      openDeleteConfirmModal('Tirtir Dhammaan Rasiidhada', `Ma hubtaa inaad wada tirtirto dhammaan ${count} rasiid iyo Journal-yadooda?`, `spDeleteAllReceipts()`);
+    }
+
+    function spDeleteAllReceipts() {
+      if (!enforceAdminOnlyEdit('tirtirto dhammaan rasiidhada')) return;
+      const sp = getSPData();
+      removeSPJournalIds(sp.receipts.map(r => r && r.journalId));
+      sp.receipts = [];
+      spPersist('sp-delete-all-receipts');
+      showToast('Dhammaan rasiidhada waa la tirtiray.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    // --- EXPENSES & VOUCHERS ---
+    function spSaveExpense(e) {
+      e.preventDefault();
+      if (!enforceAdminOnlyEdit('diiwaangeliso ama beddesho foojar kharash')) return;
+      const sp = getSPData();
+      const editId = document.getElementById('sp-exp-edit-id')?.value || '';
+      const payee = (document.getElementById('sp-exp-payee')?.value || '').trim();
+      const desc = (document.getElementById('sp-exp-desc')?.value || '').trim();
+      const amount = parseFloat(document.getElementById('sp-exp-amount')?.value || '0') || 0;
+      const method = document.getElementById('sp-exp-method')?.value || 'Kaash (Cash)';
+      const date = (document.getElementById('sp-exp-date')?.value || new Date().toISOString().slice(0, 10)).trim();
+      if (!payee || amount <= 0) { showToast('Fadlan buuxi magaca qofka/shirkadda iyo lacagta.', 'warning'); return; }
+
+      if (editId) {
+        const exp = sp.expenses.find(x => x && x.id === editId);
+        if (exp) {
+          exp.payee = payee; exp.desc = desc; exp.amount = amount; exp.method = method; exp.date = date;
+          upsertSPExpenseJournal(exp);
+          showToast(`Foojarka ${exp.voucherNo} waa la cusbooneysiiyay!`, 'success');
+        }
+      } else {
+        const voucherNo = spNextSerial(sp.expenses, 'voucherNo', 'VCH');
+        const exp = {
+          id: 'spexp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          voucherNo,
+          payee,
+          desc,
+          amount,
+          method,
+          date,
+          journalId: ''
+        };
+        const jeId = upsertSPExpenseJournal(exp);
+        sp.expenses.unshift(exp);
+        showToast(`Foojarka ${voucherNo} waa la diiwaangeliyay${jeId ? ' • Journal: ' + jeId : ''}!`, 'success');
+      }
+      appState._spEditingExpId = null;
+      spPersist('sp-save-expense');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spStartEditExpense(id) {
+      if (!enforceAdminOnlyEdit('wax ka beddesho foojar')) return;
+      appState._spEditingExpId = id;
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spCancelEditExpense() {
+      appState._spEditingExpId = null;
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spPrintVoucherById(id) {
+      const e = getSPData().expenses.find(x => x && x.id === id);
+      if (!e) return;
+      spPrintDocument('FOOJARKA KHARASHKA (VOUCHER)', e.voucherNo, e.date, e.payee, e.desc, e.amount, e.method || 'Kaash (Cash)');
+    }
+
+    function spConfirmDeleteExpense(id) {
+      if (!enforceAdminOnlyEdit('tirtirto foojar')) return;
+      const e = getSPData().expenses.find(x => x && x.id === id);
+      if (!e) return;
+      openDeleteConfirmModal('Tirtir Foojar Kharash', `Ma hubtaa inaad tirtirto foojarka <strong>${spEsc(e.voucherNo)}</strong> (${spEsc(e.payee)} — ${spMoney(e.amount)})?`, `spDeleteExpense('${id}')`);
+    }
+
+    function spDeleteExpense(id) {
+      if (!enforceAdminOnlyEdit('tirtirto foojar')) return;
+      const sp = getSPData();
+      const target = sp.expenses.find(x => x && x.id === id);
+      if (target && target.journalId) removeSPJournalIds([target.journalId]);
+      sp.expenses = sp.expenses.filter(x => x && x.id !== id);
+      if (appState._spEditingExpId === id) appState._spEditingExpId = null;
+      spPersist('sp-delete-expense');
+      showToast('Foojarka iyo Journal-kiisa waa la tirtiray.', 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    // --- SUMMARY REPORT & INLINE EDIT MODALS (RECEIPTS / BILLS) ---
+    function spOpenEditReceiptModal(id) {
+      if (!enforceAdminOnlyEdit('wax ka beddesho rasiid')) return;
+      const rec = getSPData().receipts.find(x => x && x.id === id);
+      if (!rec) return;
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      if (!modal || !content) return;
+      const methods = ['EVC Plus', 'Zaad', 'Sahal', 'Edahab', 'Kaash (Cash)', 'Bank'];
+      const methodOpts = methods.map(m => `<option value="${m}" ${String(rec.method || '') === m ? 'selected' : ''}>${m}</option>`).join('');
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700">Wax Ka Beddel Rasiid</span>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">${spEsc(rec.receiptNo)}</h3>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <form onsubmit="spSaveEditedReceipt(event, '${spEsc(rec.id)}')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Xubinta *</label>
+            <input type="text" id="sp-edit-rec-member" required value="${spEsc(rec.memberName || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Faahfaahin *</label>
+            <input type="text" id="sp-edit-rec-desc" required value="${spEsc(rec.desc || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Cadadka ($) *</label>
+              <input type="number" id="sp-edit-rec-amount" required min="0.01" step="0.01" value="${Number(rec.amount) || 0}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Qaabka Lacagta</label>
+              <select id="sp-edit-rec-method" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                ${methodOpts}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Taariikhda</label>
+            <input type="date" id="sp-edit-rec-date" required value="${spEsc(rec.date || new Date().toISOString().slice(0, 10))}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+          </div>
+          <div class="flex items-center justify-end gap-2.5 pt-2">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold">Ka noqo</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">Kaydi Isbeddelka</button>
+          </div>
+        </form>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function spSaveEditedReceipt(e, id) {
+      e.preventDefault();
+      if (!enforceAdminOnlyEdit('wax ka beddesho rasiid')) return;
+      const sp = getSPData();
+      const rec = sp.receipts.find(x => x && x.id === id);
+      if (!rec) return;
+      const memberName = (document.getElementById('sp-edit-rec-member')?.value || '').trim();
+      const desc = (document.getElementById('sp-edit-rec-desc')?.value || '').trim();
+      const amount = parseFloat(document.getElementById('sp-edit-rec-amount')?.value || '0') || 0;
+      const method = document.getElementById('sp-edit-rec-method')?.value || rec.method || 'EVC Plus';
+      const date = (document.getElementById('sp-edit-rec-date')?.value || rec.date || new Date().toISOString().slice(0, 10)).trim();
+      if (!memberName || amount <= 0) { showToast('Fadlan buuxi magaca iyo lacag sax ah.', 'warning'); return; }
+      rec.memberName = memberName;
+      rec.desc = desc;
+      rec.amount = amount;
+      rec.method = method;
+      rec.date = date;
+      upsertSPReceiptJournal(rec, rec.creditCode || '4030');
+      spPersist('sp-edit-receipt');
+      closePosTxModal();
+      showToast(`Rasiidka ${rec.receiptNo} waa la cusbooneysiiyay!`, 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spOpenEditBillModal(id) {
+      if (!enforceAdminOnlyEdit('wax ka beddesho biil')) return;
+      const bill = getSPData().bills.find(x => x && x.id === id);
+      if (!bill) return;
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      if (!modal || !content) return;
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700">Wax Ka Beddel Biil (AR)</span>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">${spEsc(bill.serial || '')} — ${spEsc(bill.month || '')}</h3>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <form onsubmit="spSaveEditedBill(event, '${spEsc(bill.id)}')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Xubinta *</label>
+            <input type="text" id="sp-edit-bill-member" required value="${spEsc(bill.memberName || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Bisha (YYYY-MM) *</label>
+              <input type="month" id="sp-edit-bill-month" required value="${spEsc(bill.month || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Cadadka ($) *</label>
+              <input type="number" id="sp-edit-bill-amount" required min="0.01" step="0.01" value="${Number(bill.amount) || 0}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Xaaladda Biilka</label>
+            <select id="sp-edit-bill-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <option value="Unpaid" ${bill.status !== 'Paid' ? 'selected' : ''}>Unpaid (Aan la bixin)</option>
+              <option value="Paid" ${bill.status === 'Paid' ? 'selected' : ''}>Paid (Waa la bixiyay)</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-end gap-2.5 pt-2">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold">Ka noqo</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">Kaydi Isbeddelka</button>
+          </div>
+        </form>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function spSaveEditedBill(e, id) {
+      e.preventDefault();
+      if (!enforceAdminOnlyEdit('wax ka beddesho biil')) return;
+      const sp = getSPData();
+      const bill = sp.bills.find(x => x && x.id === id);
+      if (!bill) return;
+      const memberName = (document.getElementById('sp-edit-bill-member')?.value || '').trim();
+      const month = (document.getElementById('sp-edit-bill-month')?.value || bill.month || '').trim();
+      const amount = parseFloat(document.getElementById('sp-edit-bill-amount')?.value || '0') || 0;
+      const status = document.getElementById('sp-edit-bill-status')?.value === 'Paid' ? 'Paid' : 'Unpaid';
+      if (!memberName || !month || amount <= 0) { showToast('Fadlan buuxi magaca, bisha iyo lacag sax ah.', 'warning'); return; }
+      bill.memberName = memberName;
+      bill.month = month;
+      bill.amount = amount;
+      bill.status = status;
+      upsertSPBillJournal(bill);
+      spPersist('sp-edit-bill');
+      closePosTxModal();
+      showToast(`Biilka ${bill.serial || ''} (${month}) waa la cusbooneysiiyay!`, 'success');
+      renderServiceProviderTab(document.getElementById('ws-content-area'));
+    }
+
+    function spEditSummaryRow(rawType, id) {
+      if (!enforceAdminOnlyEdit('wax ka beddesho dhaqdhaqaaqan')) return;
+      if (rawType === 'receipt') spOpenEditReceiptModal(id);
+      else if (rawType === 'bill') spOpenEditBillModal(id);
+      else if (rawType === 'member') {
+        appState._spEditingMemberId = id;
+        setServiceProviderSubTab('members');
+      } else if (rawType === 'expense') {
+        appState._spEditingExpId = id;
+        setServiceProviderSubTab('expenses');
+      } else if (rawType === 'achievement') {
+        appState._spEditingAchId = id;
+        setServiceProviderSubTab('achievements');
+      }
+    }
+
+    function spDeleteSummaryRow(rawType, id) {
+      if (!enforceAdminOnlyEdit('tirtirto dhaqdhaqaaqan')) return;
+      if (rawType === 'receipt') spConfirmDeleteReceipt(id);
+      else if (rawType === 'bill') spConfirmDeleteBill(id);
+      else if (rawType === 'member') spConfirmDeleteMember(id);
+      else if (rawType === 'expense') spConfirmDeleteExpense(id);
+      else if (rawType === 'achievement') spConfirmDeleteAchievement(id);
+    }
+
+    // --- MAIN RENDER ---
+    function renderServiceProviderTab(container) {
+      if (!container) return;
+      const sp = getSPData();
+      const subTab = appState.activeServiceProviderSubTab || 'home';
+      const canEdit = spCanEdit();
+      const isAdmin = spIsAdmin();
+
+      const totalMembers = sp.members.length;
+      const totalRegFees = sp.members.reduce((s, m) => s + (Number(m.regFee) || 0), 0);
+      const totalReceiptsIncome = sp.receipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const totalIncome = totalReceiptsIncome + totalRegFees;
+      const totalAchCosts = sp.achievements.reduce((s, a) => s + (Number(a.cost) || 0), 0);
+      const totalExpenses = sp.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0) + totalAchCosts;
+      const cashBalance = totalIncome - totalExpenses;
+      const unpaidTotal = sp.bills.filter(b => b && b.status !== 'Paid').reduce((s, b) => s + (Number(b.amount) || 0), 0);
+
+      const headerHtml = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+              <i class="fa-solid fa-hand-holding-droplet text-lg"></i>
+            </div>
+            <div>
+              <h2 class="font-display font-extrabold text-xl text-slate-900 leading-tight">Adeeg Bixiye</h2>
+              <p class="text-xs text-slate-500">Dhammaan menu-yada waxay si toos ah ugu xiran yihiin Journal &amp; Ledgers (1015, 1020, 4030, 5160)</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            ${isAdmin ? `<button type="button" onclick="spSyncAllToJournal()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold transition-colors" title="Ku dir Journal xog kasta oo hore u maqnayd"><i class="fa-solid fa-rotate mr-1.5"></i>Sync Journal</button>` : ''}
+            <button type="button" onclick="openFinancialReportDirect('journal')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 text-slate-700 hover:text-sky-700 text-xs font-bold transition-colors"><i class="fa-solid fa-book mr-1.5"></i>Journal</button>
+            <button type="button" onclick="spOpenLedgerAccount('4030')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 text-slate-700 hover:text-sky-700 text-xs font-bold transition-colors"><i class="fa-solid fa-scale-balanced mr-1.5"></i>Ledgers</button>
+          </div>
+        </div>
+      `;
+
+      let bodyHtml = '';
+
+      if (subTab === 'home') {
+        const recentTx = [
+          ...sp.receipts.map(r => ({ id: r.id, rawType: 'receipt', type: 'Rasiid', ref: r.receiptNo, je: r.journalId, acc: r.creditCode || '4030', party: r.memberName, desc: r.desc, amount: Number(r.amount) || 0, date: r.date, isPlus: true })),
+          ...sp.members.filter(m => Number(m.regFee) > 0).map(m => ({ id: m.id, rawType: 'member', type: 'Diiwaangelin', ref: m.serial, je: m.journalId, acc: '4030', party: m.name, desc: 'Lacagta Diiwaangelinta', amount: Number(m.regFee) || 0, date: m.createdAt, isPlus: true })),
+          ...sp.bills.map(b => ({ id: b.id, rawType: 'bill', type: 'Biil (AR)', ref: b.month, je: b.journalId, acc: '1020', party: b.memberName, desc: `Biilka Bisha (${b.status})`, amount: Number(b.amount) || 0, date: `${b.month}-01`, isPlus: null })),
+          ...sp.expenses.map(e => ({ id: e.id, rawType: 'expense', type: 'Foojar', ref: e.voucherNo, je: e.journalId, acc: '5160', party: e.payee, desc: e.desc, amount: Number(e.amount) || 0, date: e.date, isPlus: false })),
+          ...sp.achievements.filter(a => Number(a.cost) > 0).map(a => ({ id: a.id, rawType: 'achievement', type: 'Mashruuc', ref: 'ACH', je: a.journalId, acc: '5160', party: a.title, desc: a.desc || 'Kharash mashruuc', amount: Number(a.cost) || 0, date: a.date, isPlus: false }))
+        ].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 15);
+
+        bodyHtml = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-bold text-slate-500">Wadarta Xubnaha</div>
+              <div class="text-2xl font-display font-extrabold text-slate-900 mt-1">${totalMembers}</div>
+              <div class="text-[11px] text-sky-600 font-semibold mt-1">Biilal AR aan la bixin: ${spMoney(unpaidTotal)}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-bold text-slate-500">Dakhliga Guud</div>
+              <div class="text-2xl font-display font-extrabold text-emerald-600 mt-1">${spMoney(totalIncome)}</div>
+              <div class="text-[11px] text-slate-500 mt-1">${sp.receipts.length} rasiidh + diiwaangelin ${spMoney(totalRegFees)}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-bold text-slate-500">Kharashaadka Baxay</div>
+              <div class="text-2xl font-display font-extrabold text-rose-600 mt-1">${spMoney(totalExpenses)}</div>
+              <div class="text-[11px] text-slate-500 mt-1">${sp.expenses.length} foojar + mashaariic ${spMoney(totalAchCosts)}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-bold text-slate-500">Haraaga Khasnadda</div>
+              <div class="text-2xl font-display font-extrabold ${cashBalance >= 0 ? 'text-sky-700' : 'text-rose-600'} mt-1">${spMoney(cashBalance)}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Dakhli minus Kharash</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
+            <button type="button" onclick="spOpenLedgerAccount('1015')" class="bg-white hover:bg-sky-50 border border-slate-200 rounded-xl px-3 py-2 text-left transition-colors">
+              <div class="text-[10px] font-mono font-bold text-sky-700">Ledger 1015</div>
+              <div class="text-xs font-bold text-slate-800">Mobile Money</div>
+            </button>
+            <button type="button" onclick="spOpenLedgerAccount('1020')" class="bg-white hover:bg-amber-50 border border-slate-200 rounded-xl px-3 py-2 text-left transition-colors">
+              <div class="text-[10px] font-mono font-bold text-amber-700">Ledger 1020</div>
+              <div class="text-xs font-bold text-slate-800">Accounts Receivable</div>
+            </button>
+            <button type="button" onclick="spOpenLedgerAccount('4030')" class="bg-white hover:bg-emerald-50 border border-slate-200 rounded-xl px-3 py-2 text-left transition-colors">
+              <div class="text-[10px] font-mono font-bold text-emerald-700">Ledger 4030</div>
+              <div class="text-xs font-bold text-slate-800">Dakhliga Adeeg Bixiye</div>
+            </button>
+            <button type="button" onclick="spOpenLedgerAccount('5160')" class="bg-white hover:bg-rose-50 border border-slate-200 rounded-xl px-3 py-2 text-left transition-colors">
+              <div class="text-[10px] font-mono font-bold text-rose-700">Ledger 5160</div>
+              <div class="text-xs font-bold text-slate-800">Kharashaadka</div>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="font-bold text-slate-900 text-sm">Dhaqdhaqaaqyadii Ugu Dambeeyay &amp; Xiriirka Journal</h3>
+              <button type="button" onclick="setServiceProviderSubTab('billing_pos')" class="text-xs font-bold text-sky-600 hover:underline">Fur POS &amp; Rasiidhada</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-4 py-3">Taariikh</th>
+                    <th class="px-4 py-3">Nooca</th>
+                    <th class="px-4 py-3">Tixraac / Journal</th>
+                    <th class="px-4 py-3">Qofka / Mashruuca</th>
+                    <th class="px-4 py-3">Faahfaahin</th>
+                    <th class="px-4 py-3 text-right">Lacagta</th>
+                    <th class="px-4 py-3 text-right">Ficil</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${recentTx.length ? recentTx.map(t => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-3 text-slate-600">${spEsc(t.date)}</td>
+                      <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.isPlus === true ? 'bg-emerald-50 text-emerald-700' : t.isPlus === false ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${t.type}</span></td>
+                      <td class="px-4 py-3 font-mono font-bold text-slate-700">${spEsc(t.ref)}<div>${spJeBadge(t.je, t.acc)}</div></td>
+                      <td class="px-4 py-3 font-semibold text-slate-800">${spEsc(t.party)}</td>
+                      <td class="px-4 py-3 text-slate-500">${spEsc(t.desc)}</td>
+                      <td class="px-4 py-3 text-right font-bold ${t.isPlus === true ? 'text-emerald-600' : t.isPlus === false ? 'text-rose-600' : 'text-amber-700'}">${t.isPlus === true ? '+' : t.isPlus === false ? '-' : ''}${spMoney(t.amount)}</td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap">
+                        ${isAdmin ? `
+                          <button type="button" onclick="spEditSummaryRow('${t.rawType}', '${spEsc(t.id)}')" class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 transition-colors" title="Wax ka beddel"><i class="fa-solid fa-pen"></i></button>
+                          <button type="button" onclick="spDeleteSummaryRow('${t.rawType}', '${spEsc(t.id)}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors" title="Tirtir"><i class="fa-solid fa-trash"></i></button>
+                        ` : `<span class="text-slate-300" title="Admin kaliya"><i class="fa-solid fa-lock text-[10px]"></i></span>`}
+                      </td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">Weli dhaqdhaqaaq ma jiro.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else if (subTab === 'achievements') {
+        const editAch = sp.achievements.find(a => a && a.id === appState._spEditingAchId) || null;
+        bodyHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            ${isAdmin ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm h-fit">
+              <h3 class="font-bold text-slate-900 text-sm mb-1">${editAch ? 'Wax Ka Beddel Guul' : 'Ku Dar Guul / Mashruuc'}</h3>
+              <p class="text-[11px] text-slate-500 mb-3">Haddii kharash jiro, si toos ah ayuu u galaa Journal (Dr 5160 / Cr 1010-1015)</p>
+              <form onsubmit="spSaveAchievement(event)" class="space-y-3">
+                <input type="hidden" id="sp-ach-edit-id" value="${editAch ? spEsc(editAch.id) : ''}" />
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Cinwaanka Guusha</label>
+                  <input id="sp-ach-title" required value="${editAch ? spEsc(editAch.title) : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Tusaale: Biyo-gelinta xaafadda..." />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Taariikhda</label>
+                  <input id="sp-ach-date" type="date" value="${editAch ? spEsc(editAch.date) : new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Kharashka ($) (ikhtiyaari)</label>
+                    <input id="sp-ach-cost" type="number" step="0.01" min="0" value="${editAch ? spEsc(editAch.cost || '') : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="0.00" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Habka Lacagta</label>
+                    <select id="sp-ach-method" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                      <option value="Kaash (Cash)" ${(editAch?.method || '') === 'Kaash (Cash)' ? 'selected' : ''}>Kaash (Cash)</option>
+                      <option value="EVC Plus" ${(editAch?.method || '') === 'EVC Plus' ? 'selected' : ''}>EVC Plus</option>
+                      <option value="eDahab" ${(editAch?.method || '') === 'eDahab' ? 'selected' : ''}>eDahab</option>
+                      <option value="Salaam Bank" ${(editAch?.method || '') === 'Salaam Bank' ? 'selected' : ''}>Salaam Bank</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Faahfaahin</label>
+                  <textarea id="sp-ach-desc" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Sharaxaad kooban...">${editAch ? spEsc(editAch.desc) : ''}</textarea>
+                </div>
+                <div class="flex gap-2">
+                  <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">${editAch ? 'Cusbooneysii' : 'Keydi Guul'}</button>
+                  ${editAch ? `<button type="button" onclick="spCancelEditAchievement()" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Ka noqo</button>` : ''}
+                </div>
+              </form>
+            </div>` : ''}
+            <div class="${isAdmin ? 'lg:col-span-2' : 'lg:col-span-3'} grid grid-cols-1 sm:grid-cols-2 gap-4 h-fit">
+              ${sp.achievements.length ? sp.achievements.map(a => `
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-bold">${spEsc(a.date)}</span>
+                      ${isAdmin ? `
+                      <div class="flex gap-1">
+                        <button type="button" onclick="spStartEditAchievement('${a.id}')" class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 text-xs" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" onclick="spConfirmDeleteAchievement('${a.id}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs" title="Tirtir"><i class="fa-solid fa-trash-can"></i></button>
+                      </div>` : ''}
+                    </div>
+                    <h4 class="font-bold text-slate-900 text-sm mt-2">${spEsc(a.title)}</h4>
+                    <p class="text-xs text-slate-600 mt-1 leading-relaxed">${spEsc(a.desc || '')}</p>
+                  </div>
+                  ${Number(a.cost) > 0 ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs"><span class="font-bold text-rose-600">Kharash: ${spMoney(a.cost)}</span>${spJeBadge(a.journalId, '5160')}</div>` : ''}
+                </div>
+              `).join('') : `<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-400 text-sm">Weli wax guul ah laguma darin.</div>`}
+            </div>
+          </div>
+        `;
+      } else if (subTab === 'members') {
+        const editM = sp.members.find(m => m && m.id === appState._spEditingMemberId) || null;
+        bodyHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm h-fit">
+              <h3 class="font-bold text-slate-900 text-sm mb-1">${editM ? 'Wax Ka Beddel Xubin' : 'Diiwaangeli Xubin Cusub'}</h3>
+              <p class="text-[11px] text-slate-500 mb-3">Serial ABX-0001+ • Lacagta diiwaangelinta waxay toos u gashaa Journal (Dr 1010/1015 / Cr 4030)</p>
+              <form onsubmit="spSaveMember(event)" class="space-y-3">
+                <input type="hidden" id="sp-mem-edit-id" value="${editM ? spEsc(editM.id) : ''}" />
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Magaca oo Buuxa</label>
+                  <input id="sp-mem-name" required value="${editM ? spEsc(editM.name) : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Axmed Cali Xasan" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Telefoonka</label>
+                  <input id="sp-mem-phone" required value="${editM ? spEsc(editM.phone) : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="+252 61..." />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Degmada / Xaafadda</label>
+                  <input id="sp-mem-district" value="${editM ? spEsc(editM.district || '') : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Hodan, Muqdisho" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Biilka Bisha ($)</label>
+                  <input id="sp-mem-fee" type="number" step="0.01" min="0" required value="${editM ? spEsc(editM.fee) : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="10.00" />
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Diiwaangelin ($) (ikhtiyaari)</label>
+                    <input id="sp-mem-reg-fee" type="number" step="0.01" min="0" value="${editM ? spEsc(editM.regFee || '') : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="0.00" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Habka Lacagta</label>
+                    <select id="sp-mem-reg-method" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                      <option value="EVC Plus" ${(editM?.regMethod || 'EVC Plus') === 'EVC Plus' ? 'selected' : ''}>EVC Plus</option>
+                      <option value="eDahab" ${(editM?.regMethod || '') === 'eDahab' ? 'selected' : ''}>eDahab</option>
+                      <option value="Kaash (Cash)" ${(editM?.regMethod || '') === 'Kaash (Cash)' ? 'selected' : ''}>Kaash (Cash)</option>
+                      <option value="Salaam Bank" ${(editM?.regMethod || '') === 'Salaam Bank' ? 'selected' : ''}>Salaam Bank</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="flex gap-2">
+                  <button type="submit" ${!canEdit ? 'disabled' : ''} class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 text-white text-xs font-bold">${editM ? 'Cusbooneysii' : 'Diiwaangeli'}</button>
+                  ${editM ? `<button type="button" onclick="spCancelEditMember()" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Ka noqo</button>` : ''}
+                </div>
+              </form>
+            </div>
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden h-fit">
+              <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-900 text-sm">Diiwaanka Xubnaha (${sp.members.length})</h3>
+                <input type="text" oninput="spFilterMembersTable(this.value)" placeholder="Raadi magac, serial ama tel..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                    <tr>
+                      <th class="px-4 py-3">Serial</th>
+                      <th class="px-4 py-3">Magaca</th>
+                      <th class="px-4 py-3">Telefoonka</th>
+                      <th class="px-4 py-3 text-right">Biilka Bisha</th>
+                      <th class="px-4 py-3 text-right">Diiwaangelin / JE</th>
+                      <th class="px-4 py-3 text-right">Ficil</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sp-members-tbody" class="divide-y divide-slate-100">
+                    ${sp.members.length ? sp.members.map(m => `
+                      <tr data-search="${spEsc((m.serial + ' ' + m.name + ' ' + m.phone + ' ' + (m.district || '')).toLowerCase())}" class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono font-bold text-sky-700">${spEsc(m.serial)}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-900">${spEsc(m.name)}<div class="text-[10px] text-slate-400 font-normal">${spEsc(m.district || '')}</div></td>
+                        <td class="px-4 py-3 text-slate-600">${spEsc(m.phone)}</td>
+                        <td class="px-4 py-3 text-right font-bold text-slate-800">${spMoney(m.fee)}</td>
+                        <td class="px-4 py-3 text-right">${Number(m.regFee) > 0 ? `<div class="font-bold text-emerald-600">${spMoney(m.regFee)}</div>${spJeBadge(m.journalId, '4030')}` : '<span class="text-slate-400">-</span>'}</td>
+                        <td class="px-4 py-3 text-right">
+                          <div class="inline-flex gap-1">
+                            <button type="button" onclick="spStartEditMember('${m.id}')" ${!isAdmin ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isAdmin ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button type="button" onclick="spConfirmDeleteMember('${m.id}')" ${!isAdmin ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isAdmin ? 'bg-rose-50 text-rose-600 hover:bg-rose-100' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}"><i class="fa-solid fa-trash-can"></i></button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('') : `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">Weli wax xubin ah laguma diiwaangelin.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (subTab === 'billing_pos') {
+        const curMonth = appState._spBillingMonth || new Date().toISOString().slice(0, 7);
+        const totalMemberFees = sp.members.reduce((s, m) => s + (Number(m.fee) || 0), 0);
+        bodyHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+            <!-- Monthly Billing -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-slate-900 text-sm">Biilasha Bisha (Auto AR Journal)</h3>
+                  <p class="text-[11px] text-slate-500">Biil cusub: Dr 1020 AR / Cr 4030 • Bixin: Dr 1015 / Cr 1020 AR</p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <input id="sp-billing-month" type="month" value="${spEsc(curMonth)}" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs" />
+                  <button type="button" onclick="spGenerateMonthlyBills()" ${!isAdmin ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 text-white text-xs font-bold">Soo Saar</button>
+                  <button type="button" onclick="spConfirmDeleteMonthBills()" ${!isAdmin ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:bg-slate-100 disabled:text-slate-400 text-rose-600 text-xs font-bold" title="Tirtir bisha"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+              </div>
+              <div class="overflow-x-auto max-h-80">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] sticky top-0">
+                    <tr>
+                      <th class="px-4 py-2.5">Xubinta</th>
+                      <th class="px-4 py-2.5">Bisha / JE</th>
+                      <th class="px-4 py-2.5 text-right">Lacagta</th>
+                      <th class="px-4 py-2.5 text-center">Xaalad</th>
+                      <th class="px-4 py-2.5 text-right">Ficil</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${sp.bills.length ? sp.bills.map(b => `
+                      <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-2.5 font-semibold text-slate-800">${spEsc(b.memberName)} <span class="text-[10px] text-slate-400 font-mono">${spEsc(b.serial)}</span></td>
+                        <td class="px-4 py-2.5 text-slate-600">${spEsc(b.month)}<div>${spJeBadge(b.journalId, '1020')}</div></td>
+                        <td class="px-4 py-2.5 text-right font-bold">${spMoney(b.amount)}</td>
+                        <td class="px-4 py-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${b.status === 'Paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${b.status === 'Paid' ? 'Paid' : 'Unpaid'}</span></td>
+                        <td class="px-4 py-2.5 text-right">
+                          <div class="inline-flex gap-1">
+                            ${b.status !== 'Paid' ? `<button type="button" onclick="spQuickPayBill('${b.id}')" ${!canEdit ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold">Bixi</button>` : ''}
+                            <button type="button" onclick="spConfirmDeleteBill('${b.id}')" ${!isAdmin ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isAdmin ? 'bg-rose-50 hover:bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-400'}"><i class="fa-solid fa-trash-can"></i></button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('') : `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Weli biilal lama soo saarin.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- POS Payment Collection -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm h-fit">
+              <h3 class="font-bold text-slate-900 text-sm mb-1">POS — Lacag Qabashada</h3>
+              <p class="text-[11px] text-slate-500 mb-3">Qabo qof gaar ah ama <strong>Dhamaan(All)</strong> — toos ayuu u galaa Journal (Dr 1010/1015 / Cr 4030)</p>
+              <form onsubmit="spHandlePosPayment(event)" class="space-y-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Raadi Xubin</label>
+                  <input id="sp-pos-search" oninput="spFilterPosMembers()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Qor magac, serial ama telefoon..." />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Xubinta / Dhamaan</label>
+                  <select id="sp-pos-member" onchange="spOnPosMemberChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    ${sp.members.length ? `<option value="__ALL__">Dhamaan(All) — Dhammaan Xubnaha (${sp.members.length})</option>` + sp.members.map(m => `<option value="${spEsc(m.id)}">${spEsc(m.serial)} — ${spEsc(m.name)} (${spEsc(m.phone)})</option>`).join('') : '<option value="">Marka hore diiwaangeli xubin</option>'}
+                  </select>
+                  <p id="sp-pos-all-hint" class="${sp.members.length ? '' : 'hidden'} text-[11px] text-sky-700 bg-sky-50 rounded-lg px-2.5 py-1.5 mt-1.5">Qof kasta waxaa laga dalacayaa biilka u diiwaangashan (Wadarta: ${spMoney(totalMemberFees)}).</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Lacagta ($)</label>
+                    <input id="sp-pos-amount" type="number" step="0.01" min="0.01" ${sp.members.length ? 'disabled value="' + totalMemberFees.toFixed(2) + '" data-was-all="true"' : 'required'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none disabled:bg-slate-100" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Habka Lacagta</label>
+                    <select id="sp-pos-method" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                      <option value="EVC Plus">EVC Plus</option>
+                      <option value="eDahab">eDahab</option>
+                      <option value="Kaash (Cash)">Kaash (Cash)</option>
+                      <option value="Salaam Bank">Salaam Bank</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Faahfaahin</label>
+                  <input id="sp-pos-desc" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Tusaale: Biilka bisha..." />
+                </div>
+                <button type="submit" ${!canEdit || !sp.members.length ? 'disabled' : ''} class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-bold"><i class="fa-solid fa-check-circle mr-1.5"></i>Qabo Lacagta &amp; Jar Rasiid</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Receipts Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h3 class="font-bold text-slate-900 text-sm">Rasiidhada (${sp.receipts.length}) — Wadarta: <span class="text-emerald-600">${spMoney(totalReceiptsIncome)}</span></h3>
+              ${isAdmin ? `
+              <div class="flex gap-2 flex-wrap">
+                <button type="button" onclick="spConfirmDeleteLastBatch()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold">Tirtir Batch-kii Ugu Dambeeyay</button>
+                <button type="button" onclick="spConfirmDeleteAllReceipts()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">Tirtir Dhammaan</button>
+              </div>` : ''}
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-4 py-3">Rasiid # / JE</th>
+                    <th class="px-4 py-3">Taariikh</th>
+                    <th class="px-4 py-3">Xubinta</th>
+                    <th class="px-4 py-3">Faahfaahin</th>
+                    <th class="px-4 py-3">Habka</th>
+                    <th class="px-4 py-3 text-right">Lacagta</th>
+                    <th class="px-4 py-3 text-right">Ficil</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${sp.receipts.length ? sp.receipts.map(r => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-3 font-mono font-bold text-slate-800">${spEsc(r.receiptNo)}<div>${spJeBadge(r.journalId, r.creditCode || '4030')}</div></td>
+                      <td class="px-4 py-3 text-slate-600">${spEsc(r.date)}</td>
+                      <td class="px-4 py-3 font-semibold text-slate-900">${spEsc(r.memberName)} <span class="text-[10px] text-slate-400 font-mono">${spEsc(r.memberSerial)}</span></td>
+                      <td class="px-4 py-3 text-slate-600">${spEsc(r.desc)}</td>
+                      <td class="px-4 py-3 text-slate-500">${spEsc(r.method)}</td>
+                      <td class="px-4 py-3 text-right font-bold text-emerald-600">${spMoney(r.amount)}</td>
+                      <td class="px-4 py-3 text-right">
+                        <div class="inline-flex gap-1">
+                          <button type="button" onclick="spPrintReceiptById('${r.id}')" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700" title="Daabac Rasiid"><i class="fa-solid fa-print"></i></button>
+                          <button type="button" onclick="spConfirmDeleteReceipt('${r.id}')" ${!isAdmin ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isAdmin ? 'bg-rose-50 hover:bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-400'}" title="Tirtir"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">Weli rasiid lama jarin.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else if (subTab === 'expenses') {
+        const editExp = sp.expenses.find(e => e && e.id === appState._spEditingExpId) || null;
+        const expOnlyTotal = sp.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        bodyHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm h-fit">
+              <h3 class="font-bold text-slate-900 text-sm mb-1">${editExp ? 'Wax Ka Beddel Foojarka' : 'Diiwaangeli Kharash (Voucher)'}</h3>
+              <p class="text-[11px] text-slate-500 mb-3">Toos ayuu u galaa Journal (Dr 5160 / Cr 1010-1015)</p>
+              <form onsubmit="spSaveExpense(event)" class="space-y-3">
+                <input type="hidden" id="sp-exp-edit-id" value="${editExp ? spEsc(editExp.id) : ''}" />
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Qofka / Shirkadda La Siiyay</label>
+                  <input id="sp-exp-payee" required value="${editExp ? spEsc(editExp.payee) : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Tusaale: Shirkadda Korontada" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Faahfaahinta Kharashka</label>
+                  <input id="sp-exp-desc" required value="${editExp ? spEsc(editExp.desc) : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Shidaal / Dayactir / Kirada..." />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Lacagta ($)</label>
+                    <input id="sp-exp-amount" type="number" step="0.01" min="0.01" required value="${editExp ? spEsc(editExp.amount) : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Habka</label>
+                    <select id="sp-exp-method" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                      <option value="Kaash (Cash)" ${(editExp?.method || '') === 'Kaash (Cash)' ? 'selected' : ''}>Kaash (Cash)</option>
+                      <option value="EVC Plus" ${(editExp?.method || '') === 'EVC Plus' ? 'selected' : ''}>EVC Plus</option>
+                      <option value="eDahab" ${(editExp?.method || '') === 'eDahab' ? 'selected' : ''}>eDahab</option>
+                      <option value="Salaam Bank" ${(editExp?.method || '') === 'Salaam Bank' ? 'selected' : ''}>Salaam Bank</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Taariikhda</label>
+                  <input id="sp-exp-date" type="date" value="${editExp ? spEsc(editExp.date) : new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                </div>
+                <div class="flex gap-2">
+                  <button type="submit" ${!isAdmin ? 'disabled' : ''} class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 text-white text-xs font-bold">${editExp ? 'Cusbooneysii' : 'Keydi Foojar'}</button>
+                  ${editExp ? `<button type="button" onclick="spCancelEditExpense()" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Ka noqo</button>` : ''}
+                </div>
+              </form>
+            </div>
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden h-fit">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-sm">Foojarada Kharashaadka (${sp.expenses.length}) — Wadarta: <span class="text-rose-600">${spMoney(expOnlyTotal)}</span></h3>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                    <tr>
+                      <th class="px-4 py-3">Foojar # / JE</th>
+                      <th class="px-4 py-3">Taariikh</th>
+                      <th class="px-4 py-3">La Siiyay</th>
+                      <th class="px-4 py-3">Faahfaahin</th>
+                      <th class="px-4 py-3 text-right">Lacagta</th>
+                      <th class="px-4 py-3 text-right">Ficil</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${sp.expenses.length ? sp.expenses.map(e => `
+                      <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono font-bold text-slate-800">${spEsc(e.voucherNo)}<div>${spJeBadge(e.journalId, '5160')}</div></td>
+                        <td class="px-4 py-3 text-slate-600">${spEsc(e.date)}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-900">${spEsc(e.payee)}</td>
+                        <td class="px-4 py-3 text-slate-600">${spEsc(e.desc)}</td>
+                        <td class="px-4 py-3 text-right font-bold text-rose-600">${spMoney(e.amount)}</td>
+                        <td class="px-4 py-3 text-right">
+                          <div class="inline-flex gap-1">
+                            <button type="button" onclick="spPrintVoucherById('${e.id}')" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700" title="Daabac Foojar"><i class="fa-solid fa-print"></i></button>
+                            <button type="button" onclick="spStartEditExpense('${e.id}')" ${!isAdmin ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isAdmin ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-400'}"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button type="button" onclick="spConfirmDeleteExpense('${e.id}')" ${!isAdmin ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isAdmin ? 'bg-rose-50 hover:bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-400'}"><i class="fa-solid fa-trash-can"></i></button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('') : `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">Weli wax foojar kharash ah lama diiwaangelin.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `<div class="space-y-4">${headerHtml}${bodyHtml}</div>`;
     }
   </script>
 
