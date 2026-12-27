@@ -63,9 +63,9 @@
 
   <script>
     try {
-      if (window.localStorage.getItem('XOGMAAL_SESSION_OPEN_V3') === '1') {
-        document.documentElement.classList.add('xogmaal-boot-ws');
-      }
+      window.localStorage.setItem('XOGMAAL_SESSION_OPEN_V3', '0');
+      window.localStorage.setItem('XOGMAAL_WORKSPACE_OPEN_V3', '0');
+      document.documentElement.classList.remove('xogmaal-boot-ws');
     } catch (e) {}
   </script>
   <style>
@@ -1287,8 +1287,6 @@
       if (typeof snapshotCurrentUserWorkspaceData === 'function' && appState && appState.currentSessionUserId) {
         snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
       }
-      const wsView = document.getElementById('workspace-view');
-      const isWorkspaceOpen = wsView ? !wsView.classList.contains('hidden') : false;
       const modTime = Number(appState.lastModifiedAt) || 0;
 
       return {
@@ -1297,7 +1295,7 @@
         lastModifiedAt: modTime,
         lastModifiedBy: appState.lastModifiedBy || '',
         syncRevision: Number(appState.syncRevision) || 0,
-        isWorkspaceOpen,
+        isWorkspaceOpen: false,
         billingCycle: appState.billingCycle,
         selectedPlan: appState.selectedPlan,
         activeAccountingSubTab: appState.activeAccountingSubTab,
@@ -1307,7 +1305,7 @@
         revealedPasswords: appState.revealedPasswords || {},
         companyBilling: appState.companyBilling || {},
         rtdbConfig: appState.rtdbConfig || {},
-        platformAdmin: appState.platformAdmin || {},
+        platformAdmin: { ...(appState.platformAdmin || {}), authenticated: false },
         companies: appState.companies || [],
         accessUsers: appState.accessUsers || [],
         userDataById: appState.userDataById || {},
@@ -1344,7 +1342,8 @@
         const serialized = JSON.stringify(fullState);
         try {
           window.localStorage.setItem(XOGMAAL_LOCAL_STORAGE_KEY, serialized);
-          window.localStorage.setItem(XOGMAAL_SESSION_OPEN_KEY, fullState.isWorkspaceOpen ? '1' : '0');
+          window.localStorage.setItem(XOGMAAL_SESSION_OPEN_KEY, '0');
+          window.localStorage.setItem('XOGMAAL_SESSION_OPEN_V3', '0');
         } catch (lsErr) {
           console.warn('LocalStorage quota/access notice:', lsErr);
         }
@@ -1419,8 +1418,8 @@
           appState.rtdbConfig = { ...appState.rtdbConfig, ...saved.rtdbConfig, devicePlatform: detectDevicePlatform() };
         }
         if (saved.platformAdmin && typeof saved.platformAdmin === 'object') {
-          const currentAuth = appState.platformAdmin.authenticated;
-          appState.platformAdmin = { ...appState.platformAdmin, ...saved.platformAdmin, authenticated: currentAuth || saved.platformAdmin.authenticated };
+          const currentAuth = Boolean(appState.platformAdmin && appState.platformAdmin.authenticated);
+          appState.platformAdmin = { ...appState.platformAdmin, ...saved.platformAdmin, authenticated: currentAuth };
         }
         if (Array.isArray(saved.companies) && saved.companies.length > 0) {
           appState.companies = saved.companies;
@@ -3631,7 +3630,9 @@
         vendors: [
           { key: 'list', label: 'Liiska Vendors-ka', icon: 'fa-building' },
           { key: 'add', label: 'Ku Dar Vendor', icon: 'fa-plus-circle' },
-          { key: 'purchase', label: 'Soo Iibsashada & Orders', icon: 'fa-truck-ramp-box' }
+          { key: 'order_goods', label: 'Dalab Alaab', icon: 'fa-clipboard-list' },
+          { key: 'receive_goods', label: 'Hel Alaab', icon: 'fa-box-open' },
+          { key: 'inventory', label: 'Bakhaarka Alaabta', icon: 'fa-warehouse' }
         ],
         accounting: [
           {
@@ -3746,14 +3747,10 @@
         appState.activeCustomerSubTab = subKey;
       } else if (moduleId === 'vendors') {
         if (subKey === 'purchase') {
-          appState.activeProcurementSubTab = 'purchase';
-          if (!appState.enabledModules.includes('procurement')) {
-            appState.enabledModules.push('procurement');
-          }
-          switchWorkspaceTab('procurement');
-          return;
+          appState.activeVendorSubTab = 'order_goods';
+        } else {
+          appState.activeVendorSubTab = subKey;
         }
-        appState.activeVendorSubTab = subKey;
       } else if (moduleId === 'accounting') {
         if (subKey === 'vendor_orders') {
           appState.activeVendorSubTab = 'orders';
@@ -3850,7 +3847,6 @@
         }
 
         const isCrossActive =
-          (m.id === 'vendors' && item.key === 'purchase' && appState.activeWorkspaceTab === 'procurement' && appState.activeProcurementSubTab === 'purchase') ||
           (m.id === 'accounting' && item.key === 'vendor_orders' && appState.activeWorkspaceTab === 'vendors' && appState.activeVendorSubTab === 'orders');
         const isSubActive = isCrossActive || (isTabActive && activeSubKey === item.key);
         return `
@@ -6945,8 +6941,24 @@
       const canDeleteProc = currentUser && (currentUser.role === 'Super Admin' || (currentUser.actions && currentUser.actions.delete));
       const sub = appState.activeProcurementSubTab || 'pos';
 
-      const cartSubtotal = (appState.posCart || []).reduce((sum, line) => sum + (line.qty * line.unitPrice), 0);
+      const cartTotals = (appState.posCart || []).reduce((acc, line) => {
+        const p = getPosLinePricing(line);
+        acc.gross += p.gross;
+        acc.discount += p.discountAmount;
+        acc.tax += p.taxAmount;
+        acc.total += p.lineTotal;
+        return acc;
+      }, { gross: 0, discount: 0, tax: 0, total: 0 });
+      const cartSubtotal = cartTotals.gross;
+      const cartTotalDiscount = cartTotals.discount;
+      const cartTotalTax = cartTotals.tax;
+      const cartGrandTotal = cartTotals.total;
+      const cartAfterDiscount = Math.max(0, cartSubtotal - cartTotalDiscount);
+      const cartDiscountPct = cartSubtotal > 0 ? (Math.round((cartTotalDiscount / cartSubtotal) * 1000) / 10) : 0;
+      const cartTaxPct = cartAfterDiscount > 0 ? (Math.round((cartTotalTax / cartAfterDiscount) * 1000) / 10) : 0;
       const cartTotalQty = (appState.posCart || []).reduce((sum, line) => sum + line.qty, 0);
+      const draftShipTo = window._posDraftShipTo || 'pickup';
+      const draftShipDetails = window._posDraftShipmentDetails || '';
       const lowStockCount = (appState.inventory || []).filter(i => i.stock < 5).length;
       const pendingPoCount = (appState.purchaseOrders || []).filter(p => p.status !== 'received').length;
 
@@ -7049,12 +7061,23 @@
                       <span class="block text-[11px] text-slate-400">Cost: $${item.cost}</span>
                     </td>
                     <td class="px-4 py-3.5 text-right">
-                      <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        <input type="number" id="qty-input-${item.sku}" min="1" max="${Math.max(1, item.stock)}" value="${posBulkSelection[item.sku] ? posBulkSelection[item.sku] : 1}" oninput="onPosItemQtyInput('${item.sku}', this.value)" class="w-14 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-center" />
+                      <div class="inline-flex flex-wrap items-end justify-end gap-1.5">
+                        <div class="text-center">
+                          <label class="block text-[9px] font-bold text-slate-500 uppercase">Tiro</label>
+                          <input type="number" id="qty-input-${item.sku}" min="1" max="${Math.max(1, item.stock)}" value="${posBulkSelection[item.sku] ? posBulkSelection[item.sku] : 1}" oninput="onPosItemQtyInput('${item.sku}', this.value)" class="w-12 px-1 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-center" />
+                        </div>
+                        <div class="text-center">
+                          <label class="block text-[9px] font-bold text-rose-600 uppercase">Disc %</label>
+                          <input type="number" id="disc-input-${item.sku}" min="0" max="100" step="0.5" value="0" placeholder="0" title="Qiimo Dhimis (%)" class="w-12 px-1 py-1.5 rounded-lg border border-rose-200 bg-rose-50/40 text-xs font-bold text-center text-rose-700" />
+                        </div>
+                        <div class="text-center">
+                          <label class="block text-[9px] font-bold text-indigo-600 uppercase">Tax %</label>
+                          <input type="number" id="tax-input-${item.sku}" min="0" max="100" step="0.5" value="0" placeholder="0" title="Canshuur (%)" class="w-12 px-1 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-center text-indigo-700" />
+                        </div>
                         <button type="button" onclick="addToPosCart('${item.sku}')" ${!canEditProc || item.stock <= 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canEditProc && item.stock > 0 ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-bold">
                           + Cart
                         </button>
-                        <button type="button" onclick="sellDirectQuantity('${item.sku}')" ${!canEditProc || item.stock <= 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg ${canEditProc && item.stock > 0 ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-bold">
+                        <button type="button" onclick="sellDirectQuantity('${item.sku}')" ${!canEditProc || item.stock <= 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg ${canEditProc && item.stock > 0 ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-bold">
                           ${canEditProc ? 'Iibi Hadda' : '<i class="fa-solid fa-lock"></i>'}
                         </button>
                       </div>
@@ -7123,23 +7146,36 @@
                 </div>
               </div>
 
-              <div class="space-y-2 max-h-52 overflow-y-auto pr-1">
-                ${(appState.posCart || []).length > 0 ? appState.posCart.map((line, idx) => `
-                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="font-bold text-xs text-slate-900 truncate">${line.name}</div>
-                      <div class="text-[11px] text-slate-500">$${line.unitPrice} × ${line.qty} = <strong class="text-emerald-700">$${(line.unitPrice * line.qty).toLocaleString()}</strong></div>
+              <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                ${(appState.posCart || []).length > 0 ? appState.posCart.map((line, idx) => {
+                  const lp = getPosLinePricing(line);
+                  return `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-bold text-xs text-slate-900 truncate">${line.name}</div>
+                        <div class="text-[11px] text-slate-500">$${line.unitPrice} × ${line.qty} = <span class="font-semibold text-slate-700">${formatMoney(lp.gross)}</span> → <strong class="text-emerald-700">${formatMoney(lp.lineTotal)}</strong></div>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="updatePosCartLineQty(${idx}, -1)" class="w-6 h-6 rounded-md bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">-</button>
+                        <input type="number" min="0" value="${line.qty}" onchange="setPosCartLineQty(${idx}, this.value)" title="Wax ka beddel tirada dambiisha" class="w-11 h-6 px-1 text-center text-xs font-extrabold bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <button type="button" onclick="updatePosCartLineQty(${idx}, 1)" class="w-6 h-6 rounded-md bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">+</button>
+                        <button type="button" onclick="removePosCartLine(${idx})" class="w-6 h-6 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs ml-1">
+                          <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                      </div>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      <button type="button" onclick="updatePosCartLineQty(${idx}, -1)" class="w-6 h-6 rounded-md bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">-</button>
-                      <input type="number" min="0" value="${line.qty}" onchange="setPosCartLineQty(${idx}, this.value)" title="Wax ka beddel tirada dambiisha" class="w-12 h-6 px-1 text-center text-xs font-extrabold bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                      <button type="button" onclick="updatePosCartLineQty(${idx}, 1)" class="w-6 h-6 rounded-md bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">+</button>
-                      <button type="button" onclick="removePosCartLine(${idx})" class="w-6 h-6 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs ml-1">
-                        <i class="fa-solid fa-trash-can"></i>
-                      </button>
+                    <div class="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200/80 text-[11px]">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 font-bold">
+                        Discount: <strong class="font-mono">${lp.discountPct}%</strong>${lp.discountAmount > 0 ? ` <span class="font-mono text-[10px]">(-${formatMoney(lp.discountAmount)})</span>` : ''}
+                      </span>
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold">
+                        Canshuur: <strong class="font-mono">${lp.taxPct}%</strong>${lp.taxAmount > 0 ? ` <span class="font-mono text-[10px]">(+${formatMoney(lp.taxAmount)})</span>` : ''}
+                      </span>
                     </div>
                   </div>
-                `).join('') : `
+                `;
+                }).join('') : `
                   <div class="py-6 text-center border border-dashed border-slate-200 rounded-xl px-4">
                     <i class="fa-solid fa-basket-shopping text-slate-300 text-xl mb-1.5"></i>
                     <p class="text-xs text-slate-500">Dambiishu way madhan tahay. Guji <strong>"+ Cart"</strong> dhinaca alaabta.</p>
@@ -7147,22 +7183,52 @@
                 `}
               </div>
 
-              <div class="pt-1">
-                <label class="block text-[11px] font-bold text-indigo-900 mb-1">
-                  <i class="fa-solid fa-building-columns mr-1"></i>Halka Lacagtu Galayso (Cash / Bank / Dayn) *
-                </label>
-                <select id="pos-cart-payment" class="w-full px-3 py-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-900">
-                  <option value="cash">Cash (Lacag Caddaan ah)</option>
-                  <option value="bank">Bank / Mobile Money (EVC / ZAAD / Bank)</option>
-                  <option value="credit">Dayn (Accounts Receivable)</option>
-                </select>
+              <div class="pt-1 space-y-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-indigo-900 mb-1">
+                    <i class="fa-solid fa-building-columns mr-1"></i>Halka Lacagtu Galayso (Cash / Bank / Dayn) *
+                  </label>
+                  <select id="pos-cart-payment" class="w-full px-3 py-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-900">
+                    <option value="cash">Cash (Lacag Caddaan ah)</option>
+                    <option value="bank">Bank / Mobile Money (EVC / ZAAD / Bank)</option>
+                    <option value="credit">Dayn (Accounts Receivable)</option>
+                  </select>
+                </div>
+
+                <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
+                  <div>
+                    <label for="pos-cart-shipto" class="block text-[11px] font-bold text-amber-900 mb-1">
+                      <i class="fa-solid fa-truck-fast mr-1"></i>Ship To (Habka Gaarsiinta)
+                    </label>
+                    <select id="pos-cart-shipto" onchange="onPosShipToChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-bold text-slate-900">
+                      <option value="pickup" ${draftShipTo === 'pickup' ? 'selected' : ''}>Toos Uqaatey</option>
+                      <option value="delivery" ${draftShipTo === 'delivery' ? 'selected' : ''}>Delivery</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="pos-cart-shipment-details" class="block text-[11px] font-bold text-slate-700 mb-1">Faahfaahinta Shipment-iga (Detailed Information)</label>
+                    <textarea id="pos-cart-shipment-details" rows="2" oninput="window._posDraftShipmentDetails = this.value" placeholder="Qor ciwaanka, taleefanka qofka qaadanaya, goobta, ama faahfaahin kale..." class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs text-slate-900">${draftShipDetails.replace(/</g, '&lt;')}</textarea>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="pt-3 border-t border-slate-200 space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-500 uppercase">Wadarta Guud (Total):</span>
-                <span class="font-display font-extrabold text-xl text-emerald-700">${formatMoney(cartSubtotal)}</span>
+            <div class="pt-3 border-t border-slate-200 space-y-2">
+              <div class="flex items-center justify-between text-xs text-slate-600">
+                <span>Subtotal (Horudhac):</span>
+                <span class="font-mono font-bold text-slate-800">${formatMoney(cartSubtotal)}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs ${cartTotalDiscount > 0 ? 'text-rose-700 font-bold' : 'text-slate-400'}">
+                <span>Discount (Qiimo Dhimis) ${cartDiscountPct}%:</span>
+                <span class="font-mono">-${formatMoney(cartTotalDiscount)}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs ${cartTotalTax > 0 ? 'text-indigo-700 font-bold' : 'text-slate-400'}">
+                <span>Canshuur (Tax) ${cartTaxPct}%:</span>
+                <span class="font-mono">+${formatMoney(cartTotalTax)}</span>
+              </div>
+              <div class="flex items-center justify-between pt-1.5 border-t border-slate-200">
+                <span class="text-xs font-bold text-slate-700 uppercase">Wadarta Guud (Total):</span>
+                <span class="font-display font-extrabold text-xl text-emerald-700">${formatMoney(cartGrandTotal)}</span>
               </div>
               <button type="button" onclick="checkoutPosCart()" ${!canEditProc || (appState.posCart || []).length === 0 ? 'disabled' : ''} class="w-full py-3 rounded-xl ${canEditProc && (appState.posCart || []).length > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all">
                 <i class="fa-solid fa-check-double"></i>
@@ -7351,7 +7417,7 @@
                 <div class="text-xs font-bold uppercase text-slate-400">Dalab Sugaya Hubin</div>
                 <div class="mt-2 font-display font-extrabold text-3xl text-amber-600">${pendingPoCount}</div>
               </div>
-              <button type="button" onclick="restockLowItems()" ${!canEditProc ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl ${canEditProc ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-extrabold">
+              <button type="button" onclick="if (!appState.enabledModules.includes('vendors')) appState.enabledModules.push('vendors'); appState.activeVendorSubTab = 'order_goods'; switchWorkspaceTab('vendors');" ${!canEditProc ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl ${canEditProc ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-extrabold">
                 + Restock
               </button>
             </div>
@@ -7428,6 +7494,8 @@
                   <td class="px-4 py-3.5">
                     <div class="font-bold text-slate-800 text-xs sm:text-sm">${tx.customer || 'Macmiil Toos ah'}</div>
                     <div class="text-[11px] text-slate-500">${tx.date} • ${tx.paymentMethod || 'Cash'}</div>
+                    ${tx.shipToLabel ? ((tx.shipToType === 'delivery' || tx.shipmentDetails) ? `<button type="button" onclick="openPosShipmentDetailsModal('${tx.id}')" title="Guji si aad u aragto faahfaahinta oo dhan" class="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition-colors ${tx.shipToType === 'delivery' ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}"><i class="fa-solid ${tx.shipToType === 'delivery' ? 'fa-truck-fast' : 'fa-store'}"></i> ${tx.shipToLabel}</button>` : `<div class="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700"><i class="fa-solid fa-store"></i> ${tx.shipToLabel}</div>`) : ''}
+                    ${tx.shipmentDetails ? `<button type="button" onclick="openPosShipmentDetailsModal('${tx.id}')" class="block text-left text-[10px] text-indigo-600 hover:text-indigo-800 hover:underline mt-0.5 truncate max-w-[200px] cursor-pointer" title="Guji si aad u aragto qoraalka oo dhan">${tx.shipmentDetails}</button>` : ''}
                   </td>
                   <td class="px-4 py-3.5">
                     <div class="flex flex-wrap gap-1.5">
@@ -7438,8 +7506,9 @@
                       `).join('')}
                     </div>
                   </td>
-                  <td class="px-4 py-3.5 text-right font-display font-extrabold text-emerald-700">
-                    ${formatMoney(tx.totalRevenue)}
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="font-display font-extrabold text-emerald-700">${formatMoney(tx.totalRevenue)}</div>
+                    ${(tx.totalDiscount > 0 || tx.totalTax > 0) ? `<div class="text-[10px] font-mono text-slate-500">${tx.totalDiscount > 0 ? `Disc -${formatMoney(tx.totalDiscount)}` : ''}${tx.totalDiscount > 0 && tx.totalTax > 0 ? ' • ' : ''}${tx.totalTax > 0 ? `Tax +${formatMoney(tx.totalTax)}` : ''}</div>` : ''}
                   </td>
                   <td class="px-4 py-3.5 text-right">
                     <div class="inline-flex items-center gap-1.5">
@@ -7483,7 +7552,7 @@
         activeKey: sub,
         menuItems: [
           { key: 'pos', label: 'POS & Dambiisha Iibka', icon: 'fa-cart-shopping', badge: cartTotalQty > 0 ? cartTotalQty : null, onClick: "setProcurementSubTab('pos')" },
-          { key: 'purchase', label: 'Soo Iibsashada & Orders', icon: 'fa-truck-ramp-box', badge: pendingPoCount > 0 ? pendingPoCount : null, onClick: "setProcurementSubTab('purchase')" },
+          { key: 'purchase', label: 'Dalab Alaab', icon: 'fa-clipboard-list', badge: pendingPoCount > 0 ? pendingPoCount : null, onClick: "setProcurementSubTab('purchase')" },
           { key: 'inventory', label: 'Bakhaarka (Inventory)', icon: 'fa-warehouse', badge: (appState.inventory || []).length, onClick: "setProcurementSubTab('inventory')" },
           { key: 'sales_history', label: 'Diiwaanka Iibka', icon: 'fa-receipt', badge: (appState.posTransactions || []).length, onClick: "setProcurementSubTab('sales_history')" }
         ],
@@ -7977,13 +8046,19 @@
           return;
         }
 
+        const rowDisc = getRequestedDiscountPctForSku(sku);
+        const rowTax = getRequestedTaxPctForSku(sku);
         if (existingLine) {
           existingLine.qty += qtyToAdd;
+          if (rowDisc > 0) existingLine.discountPct = rowDisc;
+          if (rowTax > 0) existingLine.taxPct = rowTax;
         } else {
           appState.posCart.push({
             sku: item.sku,
             name: item.name,
             qty: qtyToAdd,
+            discountPct: rowDisc,
+            taxPct: rowTax,
             unitCost: item.cost,
             unitPrice: item.price
           });
@@ -8036,12 +8111,56 @@
       return isNaN(val) || val < 1 ? 1 : val;
     }
 
+    function getPosLinePricing(line) {
+      const qty = Math.max(0, Number(line && line.qty) || 0);
+      const unitPrice = Math.max(0, Number(line && line.unitPrice) || 0);
+      const gross = qty * unitPrice;
+      const discountPct = Math.min(100, Math.max(0, Number(line && line.discountPct) || 0));
+      const taxPct = Math.min(100, Math.max(0, Number(line && line.taxPct) || 0));
+      const discountAmount = gross * (discountPct / 100);
+      const afterDiscount = gross - discountAmount;
+      const taxAmount = afterDiscount * (taxPct / 100);
+      const lineTotal = afterDiscount + taxAmount;
+      return { gross, discountPct, discountAmount, taxPct, taxAmount, lineTotal };
+    }
+
+    function getRequestedDiscountPctForSku(sku) {
+      const el = document.getElementById(`disc-input-${sku}`);
+      const val = el ? parseFloat(el.value) : 0;
+      if (isNaN(val) || val < 0) return 0;
+      return Math.min(100, val);
+    }
+
+    function getRequestedTaxPctForSku(sku) {
+      const el = document.getElementById(`tax-input-${sku}`);
+      const val = el ? parseFloat(el.value) : 0;
+      if (isNaN(val) || val < 0) return 0;
+      return Math.min(100, val);
+    }
+
+    function updatePosCartLineAdjustment(lineIndex, field, rawVal) {
+      const line = (appState.posCart || [])[lineIndex];
+      if (!line) return;
+      let val = parseFloat(rawVal);
+      if (isNaN(val) || val < 0) val = 0;
+      if (val > 100) val = 100;
+      line[field] = val;
+      scheduleAutoSave(true);
+      renderProcurementTab(document.getElementById('ws-content-area'));
+    }
+
+    function onPosShipToChange(val) {
+      window._posDraftShipTo = val === 'delivery' ? 'delivery' : 'pickup';
+    }
+
     function addToPosCart(sku) {
       if (!enforceEditPermission('ku daro alaab dambiisha POS-ka')) return;
       const item = appState.inventory.find(i => i.sku === sku);
       if (!item || item.stock <= 0) return;
 
       const qtyToAdd = getRequestedQuantityForSku(sku);
+      const discountPct = getRequestedDiscountPctForSku(sku);
+      const taxPct = getRequestedTaxPctForSku(sku);
       if (!appState.posCart) appState.posCart = [];
       const existingLine = appState.posCart.find(l => l.sku === sku);
       const alreadyInCart = existingLine ? existingLine.qty : 0;
@@ -8053,13 +8172,17 @@
 
       if (existingLine) {
         existingLine.qty += qtyToAdd;
+        if (discountPct > 0) existingLine.discountPct = discountPct;
+        if (taxPct > 0) existingLine.taxPct = taxPct;
       } else {
         appState.posCart.push({
           sku: item.sku,
           name: item.name,
           qty: qtyToAdd,
           unitCost: item.cost,
-          unitPrice: item.price
+          unitPrice: item.price,
+          discountPct,
+          taxPct
         });
       }
 
@@ -8099,25 +8222,44 @@
       renderProcurementTab(document.getElementById('ws-content-area'));
     }
 
-    function recordPosSaleTransaction(lineItems, customerName = 'Macmiil Toos ah', paymentChannel = 'cash') {
+    function recordPosSaleTransaction(lineItems, customerName = 'Macmiil Toos ah', paymentChannel = 'cash', shipInfo = {}) {
       const channelMeta = getPaymentChannelMeta(paymentChannel);
       const txId = `POS-${1001 + (appState.posTransactions ? appState.posTransactions.length : 0)}`;
       const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
       const dateOnly = nowStr.slice(0, 10);
 
+      let subtotal = 0;
+      let totalDiscount = 0;
+      let totalTax = 0;
       let totalRevenue = 0;
       let totalCost = 0;
       const summaryParts = [];
 
-      lineItems.forEach(line => {
+      const enrichedItems = lineItems.map(line => {
         const invItem = appState.inventory.find(i => i.sku === line.sku);
         if (invItem) {
           invItem.stock = Math.max(0, invItem.stock - line.qty);
         }
-        totalRevenue += line.qty * line.unitPrice;
+        const lp = getPosLinePricing(line);
+        subtotal += lp.gross;
+        totalDiscount += lp.discountAmount;
+        totalTax += lp.taxAmount;
+        totalRevenue += lp.lineTotal;
         totalCost += line.qty * line.unitCost;
         summaryParts.push(`${line.qty}x ${line.name}`);
+        return {
+          ...line,
+          discountPct: lp.discountPct,
+          discountAmount: lp.discountAmount,
+          taxPct: lp.taxPct,
+          taxAmount: lp.taxAmount,
+          lineTotal: lp.lineTotal
+        };
       });
+
+      const shipToType = shipInfo.shipToType === 'delivery' ? 'delivery' : 'pickup';
+      const shipToLabel = shipToType === 'delivery' ? 'Delivery' : 'Toos Uqaatey';
+      const shipmentDetails = (shipInfo.shipmentDetails || '').trim();
 
       const txRecord = {
         id: txId,
@@ -8125,7 +8267,13 @@
         customer: customerName || 'Macmiil Toos ah',
         paymentChannel,
         paymentMethod: channelMeta.label,
-        items: lineItems.map(l => ({ ...l })),
+        shipToType,
+        shipToLabel,
+        shipmentDetails,
+        items: enrichedItems,
+        subtotal,
+        totalDiscount,
+        totalTax,
         totalRevenue,
         totalCost
       };
@@ -8172,10 +8320,15 @@
 
       const customerInput = (document.getElementById('pos-customer-search')?.value || '').trim() || 'Macmiil Toos ah';
       const quickChannel = document.getElementById('quick-pos-channel')?.value || 'cash';
+      const directDisc = getRequestedDiscountPctForSku(sku);
+      const directTax = getRequestedTaxPctForSku(sku);
+      const shipToType = document.getElementById('pos-cart-shipto')?.value || window._posDraftShipTo || 'pickup';
+      const shipmentDetails = (document.getElementById('pos-cart-shipment-details')?.value || window._posDraftShipmentDetails || '').trim();
       const tx = recordPosSaleTransaction(
-        [{ sku: item.sku, name: item.name, qty, unitCost: item.cost, unitPrice: item.price }],
+        [{ sku: item.sku, name: item.name, qty, unitCost: item.cost, unitPrice: item.price, discountPct: directDisc, taxPct: directTax }],
         customerInput,
-        quickChannel
+        quickChannel,
+        { shipToType, shipmentDetails }
       );
 
       scheduleAutoSave(true);
@@ -8198,14 +8351,61 @@
 
       const customerName = (document.getElementById('pos-customer-search')?.value || '').trim() || 'Macmiil Toos ah';
       const paymentChannel = document.getElementById('pos-cart-payment')?.value || 'cash';
-      const tx = recordPosSaleTransaction(appState.posCart, customerName, paymentChannel);
+      const shipToType = document.getElementById('pos-cart-shipto')?.value || window._posDraftShipTo || 'pickup';
+      const shipmentDetails = (document.getElementById('pos-cart-shipment-details')?.value || window._posDraftShipmentDetails || '').trim();
+      const tx = recordPosSaleTransaction(appState.posCart, customerName, paymentChannel, { shipToType, shipmentDetails });
       appState.posCart = [];
+      window._posDraftShipTo = 'pickup';
+      window._posDraftShipmentDetails = '';
 
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('pos-cart-checkout');
       showToast(`Rasiidhka ${tx.id} ($${tx.totalRevenue}) [${tx.paymentMethod}] waa la dhammaystiray!`, 'success');
       renderProcurementTab(document.getElementById('ws-content-area'));
       openPosReceiptPrintModal(tx.id);
+    }
+
+    function openPosShipmentDetailsModal(txId) {
+      const tx = (appState.posTransactions || []).find(t => t.id === txId);
+      if (!tx) return;
+
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      const safeDetails = String(tx.shipmentDetails || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-xl ${tx.shipToType === 'delivery' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'} flex items-center justify-center text-sm">
+              <i class="fa-solid ${tx.shipToType === 'delivery' ? 'fa-truck-fast' : 'fa-store'}"></i>
+            </span>
+            <div>
+              <h3 class="font-display font-extrabold text-lg text-slate-900">${tx.shipToLabel || 'Delivery'} — ${tx.id}</h3>
+              <p class="text-xs text-slate-500">${tx.customer || 'Macmiil Toos ah'} • ${tx.date || '-'}</p>
+            </div>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-200">
+            <div class="text-[11px] font-bold uppercase text-amber-900 mb-1.5">Faahfaahinta Shipment-iga (Detailed Information)</div>
+            <div class="text-sm text-slate-900 whitespace-pre-wrap break-words leading-relaxed">${safeDetails || '<span class="text-slate-400 italic">Faahfaahin dheeraad ah laguma qorin.</span>'}</div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="openPosReceiptPrintModal('${tx.id}')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+              <i class="fa-solid fa-receipt mr-1"></i> Fur Rasiidhka
+            </button>
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Xir</button>
+          </div>
+        </div>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
     function openPosReceiptPrintModal(txId) {
@@ -8237,6 +8437,16 @@
               <span class="text-slate-400 block">Habka Lacag Bixinta:</span>
               <strong class="text-slate-900">${tx.paymentMethod || 'Cash'}</strong>
             </div>
+            <div>
+              <span class="text-slate-400 block">Ship To:</span>
+              <strong class="text-slate-900">${tx.shipToLabel || 'Toos Uqaatey'}</strong>
+            </div>
+            ${tx.shipmentDetails ? `
+              <div class="col-span-2 pt-2 border-t border-slate-200">
+                <span class="text-slate-400 block">Faahfaahinta Shipment-iga:</span>
+                <strong class="text-slate-800">${tx.shipmentDetails}</strong>
+              </div>
+            ` : ''}
           </div>
 
           <table class="w-full text-left text-xs border-collapse">
@@ -8245,22 +8455,45 @@
                 <th class="py-2">Alaabta</th>
                 <th class="py-2 text-center">Tirada</th>
                 <th class="py-2 text-right">Qiimaha</th>
+                <th class="py-2 text-right">Disc / Tax</th>
                 <th class="py-2 text-right">Wadarta</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
-              ${tx.items.map(it => `
+              ${tx.items.map(it => {
+                const lp = getPosLinePricing(it);
+                return `
                 <tr>
                   <td class="py-2.5 font-bold text-slate-800">${it.name} <span class="font-mono text-[10px] text-slate-400">(${it.sku})</span></td>
                   <td class="py-2.5 text-center font-bold">${it.qty}</td>
                   <td class="py-2.5 text-right font-mono">$${Number(it.unitPrice).toFixed(2)}</td>
-                  <td class="py-2.5 text-right font-mono font-bold text-slate-900">$${(it.qty * it.unitPrice).toFixed(2)}</td>
+                  <td class="py-2.5 text-right font-mono text-[11px] text-slate-500">${lp.discountPct > 0 ? `-${lp.discountPct}%` : '0%'} / ${lp.taxPct > 0 ? `+${lp.taxPct}%` : '0%'}</td>
+                  <td class="py-2.5 text-right font-mono font-bold text-slate-900">${formatMoney(lp.lineTotal)}</td>
                 </tr>
-              `).join('')}
+              `;
+              }).join('')}
             </tbody>
             <tfoot>
+              ${(tx.totalDiscount > 0 || tx.totalTax > 0) ? `
+                <tr class="border-t border-slate-300 text-xs text-slate-600">
+                  <td colspan="4" class="py-1.5 text-right font-semibold">Subtotal:</td>
+                  <td class="py-1.5 text-right font-mono font-bold">${formatMoney(tx.subtotal || tx.totalRevenue)}</td>
+                </tr>
+                ${tx.totalDiscount > 0 ? `
+                  <tr class="text-xs text-rose-700">
+                    <td colspan="4" class="py-1 text-right font-semibold">Discount (Qiimo Dhimis) ${tx.subtotal > 0 ? (Math.round((tx.totalDiscount / tx.subtotal) * 1000) / 10) : 0}%:</td>
+                    <td class="py-1 text-right font-mono font-bold">-${formatMoney(tx.totalDiscount)}</td>
+                  </tr>
+                ` : ''}
+                ${tx.totalTax > 0 ? `
+                  <tr class="text-xs text-indigo-700">
+                    <td colspan="4" class="py-1 text-right font-semibold">Canshuur (Tax) ${(tx.subtotal - tx.totalDiscount) > 0 ? (Math.round((tx.totalTax / (tx.subtotal - tx.totalDiscount)) * 1000) / 10) : 0}%:</td>
+                    <td class="py-1 text-right font-mono font-bold">+${formatMoney(tx.totalTax)}</td>
+                  </tr>
+                ` : ''}
+              ` : ''}
               <tr class="border-t-2 border-slate-900 text-sm font-display font-extrabold">
-                <td colspan="3" class="py-3 text-right uppercase">Wadarta Guud (Grand Total):</td>
+                <td colspan="4" class="py-3 text-right uppercase">Wadarta Guud (Grand Total):</td>
                 <td class="py-3 text-right font-mono text-emerald-700">${formatMoney(tx.totalRevenue)}</td>
               </tr>
             </tfoot>
@@ -8669,6 +8902,469 @@
       renderProcurementTab(document.getElementById('ws-content-area'));
     }
 
+    function getDiscrepancyReasonLabel(reason) {
+      if (reason === 'damaged') return 'Qaribmay';
+      if (reason === 'both') return 'Dhiman & Qaribmay';
+      return 'Dhiman';
+    }
+
+    function onVerifyPoQtyChange(idx, orderQty) {
+      const maxOrder = Math.max(0, Number(orderQty) || 0);
+      const errBanner = document.getElementById('verify-po-validation-err');
+      if (errBanner) errBanner.classList.add('hidden');
+      const qtyInput = document.getElementById(`verify-po-qty-${idx}`);
+      const box = document.getElementById(`verify-po-var-box-${idx}`);
+      const varQtyInput = document.getElementById(`verify-po-var-qty-${idx}`);
+      if (!qtyInput || !box) return;
+      let received = parseInt(qtyInput.value, 10);
+      if (isNaN(received) || received < 0) received = 0;
+      if (received > maxOrder) {
+        received = maxOrder;
+        qtyInput.value = maxOrder;
+      }
+      const shortage = Math.max(0, maxOrder - received);
+      if (shortage > 0) {
+        box.classList.remove('hidden');
+        if (varQtyInput) varQtyInput.value = shortage;
+      } else {
+        box.classList.add('hidden');
+        if (varQtyInput) varQtyInput.value = 0;
+      }
+    }
+
+    function onVerifyPoVarQtyChange(idx, orderQty) {
+      const maxOrder = Math.max(0, Number(orderQty) || 0);
+      const errBanner = document.getElementById('verify-po-validation-err');
+      if (errBanner) errBanner.classList.add('hidden');
+      const qtyInput = document.getElementById(`verify-po-qty-${idx}`);
+      const varQtyInput = document.getElementById(`verify-po-var-qty-${idx}`);
+      if (!varQtyInput) return;
+      let varQty = parseInt(varQtyInput.value, 10);
+      if (isNaN(varQty) || varQty < 0) varQty = 0;
+      if (varQty > maxOrder) {
+        varQty = maxOrder;
+        varQtyInput.value = maxOrder;
+      }
+      if (qtyInput) {
+        qtyInput.value = Math.max(0, maxOrder - varQty);
+      }
+    }
+
+    function onEditPoQtyChange(idx, orderQty) {
+      const maxOrder = Math.max(0, Number(orderQty) || 0);
+      const qtyInput = document.getElementById(`edit-po-qty-${idx}`);
+      const varQtyInput = document.getElementById(`edit-po-var-qty-${idx}`);
+      const reasonSel = document.getElementById(`edit-po-var-reason-${idx}`);
+      if (!qtyInput) return;
+      let rec = parseInt(qtyInput.value, 10);
+      if (isNaN(rec) || rec < 0) rec = 0;
+      if (rec > maxOrder) {
+        rec = maxOrder;
+        qtyInput.value = maxOrder;
+      }
+      const shortage = Math.max(0, maxOrder - rec);
+      if (varQtyInput) varQtyInput.value = shortage;
+      if (reasonSel) {
+        if (shortage > 0 && !reasonSel.value) reasonSel.value = 'missing';
+        if (shortage === 0) reasonSel.value = '';
+      }
+    }
+
+    function onEditPoVarQtyChange(idx, orderQty) {
+      const maxOrder = Math.max(0, Number(orderQty) || 0);
+      const qtyInput = document.getElementById(`edit-po-qty-${idx}`);
+      const varQtyInput = document.getElementById(`edit-po-var-qty-${idx}`);
+      const reasonSel = document.getElementById(`edit-po-var-reason-${idx}`);
+      if (!varQtyInput) return;
+      let varQty = parseInt(varQtyInput.value, 10);
+      if (isNaN(varQty) || varQty < 0) varQty = 0;
+      if (varQty > maxOrder) {
+        varQty = maxOrder;
+        varQtyInput.value = maxOrder;
+      }
+      if (qtyInput) qtyInput.value = Math.max(0, maxOrder - varQty);
+      if (reasonSel) {
+        if (varQty > 0 && !reasonSel.value) reasonSel.value = 'missing';
+        if (varQty === 0) reasonSel.value = '';
+      }
+    }
+
+    function openEditPurchaseOrderModal(poId) {
+      if (!enforceEditPermission('wax ka beddelo dalab ama alaab la helay')) return;
+      const po = (appState.purchaseOrders || []).find(p => p.id === poId);
+      if (!po) return;
+
+      const isRec = po.status === 'received';
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      const allUnifiedVendors = getAllVendorsUnified();
+      const recDateVal = (po.receivedAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+      const poPayChannel = po.paymentChannel || 'cash';
+
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isRec ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+              ${isRec ? 'Wax Ka Beddel — Alaab la Helay' : 'Wax Ka Beddel — Dalab Alaab'}
+            </span>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">Edit ${po.id}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              ${isRec
+                ? 'Isbeddelka tirada, qiimaha ama habka lacagta wuxuu si toos ah u saxayaa <strong>Bakhaarka</strong> iyo <strong>Xisaabaadka</strong>.'
+                : 'Dalabkan weli xisaab ma galin — waad sixi kartaa faahfaahinta ka hor inta aan la helin.'}
+            </p>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <form onsubmit="saveEditedPurchaseOrder(event, '${po.id}')" class="space-y-4">
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Shirkadda / Vendor-ka</label>
+              <select id="edit-po-vendor" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900">
+                <option value="">${po.vendorLabel || 'Vendor Guud'}</option>
+                ${allUnifiedVendors.map(v => {
+                  const lbl = `${v.company} (${v.phone})`;
+                  const sel = (po.vendorId && v.id === po.vendorId) || (po.vendorLabel === lbl);
+                  return `<option value="${v._uid}" ${sel ? 'selected' : ''}>${lbl}</option>`;
+                }).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Habka Lacagta</label>
+              <select id="edit-po-payment-channel" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900">
+                <option value="cash" ${poPayChannel === 'cash' ? 'selected' : ''}>Cash (Caddaan)</option>
+                <option value="bank" ${poPayChannel === 'bank' ? 'selected' : ''}>Bank / Mobile Money</option>
+                <option value="credit" ${poPayChannel === 'credit' ? 'selected' : ''}>Dayn (Accounts Payable)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">${isRec ? 'Taariikhda la Helay' : 'Taariikhda La Filayo'}</label>
+              <input type="date" id="edit-po-date" value="${isRec ? recDateVal : (po.expectedDate || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Faahfaahin / Notes</label>
+            <input type="text" id="edit-po-notes" value="${(po.notes || '').replace(/"/g, '&quot;')}" placeholder="Faahfaahin kooban..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+
+          <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+            ${(po.items || []).map((it, idx) => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div class="grid grid-cols-12 gap-2 items-end">
+                  <div class="col-span-12 sm:col-span-4">
+                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Magaca Alaabta</label>
+                    <input type="text" id="edit-po-name-${idx}" required value="${(it.name || '').replace(/"/g, '&quot;')}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold" />
+                  </div>
+                  <div class="col-span-12 sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Nooca</label>
+                    <input type="text" id="edit-po-cat-${idx}" value="${(it.category || '').replace(/"/g, '&quot;')}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+                  </div>
+                  <div class="col-span-4 sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5 text-center">${isRec ? 'Helay' : 'La Dalbay'}</label>
+                    <input type="number" id="edit-po-qty-${idx}" min="${isRec ? 0 : 1}" ${isRec ? `max="${Number(it.orderQty) || 0}" oninput="onEditPoQtyChange(${idx}, ${Number(it.orderQty) || 0})"` : ''} required value="${isRec ? (it.receivedQty !== undefined ? it.receivedQty : it.orderQty) : it.orderQty}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-center" />
+                  </div>
+                  <div class="col-span-4 sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-amber-700 mb-0.5 text-center">Gadasho ($)</label>
+                    <input type="number" id="edit-po-cost-${idx}" min="0" step="0.01" required value="${Number(it.unitCost || 0)}" class="w-full px-1.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-bold text-right" />
+                  </div>
+                  <div class="col-span-4 sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-emerald-700 mb-0.5 text-center">Iib ($)</label>
+                    <input type="number" id="edit-po-price-${idx}" min="0" step="0.01" value="${Number(it.unitPrice || 0)}" class="w-full px-1.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-bold text-right" />
+                  </div>
+                </div>
+                ${isRec ? `
+                  <div class="grid grid-cols-12 gap-2 items-end pt-2 border-t border-slate-200">
+                    <div class="col-span-5 sm:col-span-4">
+                      <label class="block text-[10px] font-bold text-rose-700 mb-0.5">Dhiman / Qaribmay</label>
+                      <select id="edit-po-var-reason-${idx}" class="w-full px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-xs font-semibold">
+                        <option value="" ${!it.discrepancyReason ? 'selected' : ''}>Wax ma dhiman</option>
+                        <option value="missing" ${it.discrepancyReason === 'missing' ? 'selected' : ''}>Dhiman</option>
+                        <option value="damaged" ${it.discrepancyReason === 'damaged' ? 'selected' : ''}>Qaribmay</option>
+                        <option value="both" ${it.discrepancyReason === 'both' ? 'selected' : ''}>Dhiman &amp; Qaribmay</option>
+                      </select>
+                    </div>
+                    <div class="col-span-3 sm:col-span-2">
+                      <label class="block text-[10px] font-bold text-rose-700 mb-0.5 text-center">Tirada</label>
+                      <input type="number" id="edit-po-var-qty-${idx}" min="0" max="${Number(it.orderQty) || 0}" value="${Number(it.discrepancyQty || 0)}" oninput="onEditPoVarQtyChange(${idx}, ${Number(it.orderQty) || 0})" class="w-full px-1.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs font-bold text-center text-rose-800" />
+                    </div>
+                    <div class="col-span-4 sm:col-span-6">
+                      <label class="block text-[10px] font-bold text-rose-700 mb-0.5">Faahfaahin</label>
+                      <input type="text" id="edit-po-var-note-${idx}" value="${(it.discrepancyNote || '').replace(/"/g, '&quot;')}" placeholder="Faahfaahin dhiman/qaribmay" class="w-full px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-xs" />
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Ka Noqo</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Keydi Isbeddelka</span>
+            </button>
+          </div>
+        </form>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function saveEditedPurchaseOrder(e, poId) {
+      e.preventDefault();
+      if (!enforceEditPermission('wax ka beddelo dalab ama alaab la helay')) return;
+      const po = (appState.purchaseOrders || []).find(p => p.id === poId);
+      if (!po) return;
+
+      const isRec = po.status === 'received';
+      const vendorRef = document.getElementById('edit-po-vendor')?.value || '';
+      const matchedVendor = vendorRef ? findUnifiedVendor(vendorRef) : null;
+      if (matchedVendor) {
+        po.vendorId = matchedVendor.id;
+        po.vendorCompany = matchedVendor.company;
+        po.vendorPhone = matchedVendor.phone;
+        po.vendorLabel = `${matchedVendor.company} (${matchedVendor.phone})`;
+      }
+
+      const paymentChannel = document.getElementById('edit-po-payment-channel')?.value || po.paymentChannel || 'cash';
+      const channelMeta = getPaymentChannelMeta(paymentChannel);
+      po.paymentChannel = paymentChannel;
+      po.paymentMethod = channelMeta.label;
+      po.notes = (document.getElementById('edit-po-notes')?.value || '').trim();
+
+      const dateVal = document.getElementById('edit-po-date')?.value || '';
+      if (isRec) {
+        const oldTime = (po.receivedAt || '').slice(11, 16) || new Date().toISOString().slice(11, 16);
+        if (dateVal) po.receivedAt = `${dateVal} ${oldTime}`;
+      } else {
+        po.expectedDate = dateVal;
+      }
+
+      if (isRec) {
+        for (let i = 0; i < (po.items || []).length; i++) {
+          const checkItem = po.items[i];
+          const ordQty = Math.max(0, Number(checkItem.orderQty) || 0);
+          const recInput = document.getElementById(`edit-po-qty-${i}`);
+          const varInput = document.getElementById(`edit-po-var-qty-${i}`);
+          const recQty = parseInt(recInput?.value || '0', 10);
+          const varQty = parseInt(varInput?.value || '0', 10);
+          const safeRec = isNaN(recQty) ? -1 : recQty;
+          const safeVar = isNaN(varQty) ? 0 : varQty;
+          if (safeRec < 0 || safeVar < 0 || safeRec > ordQty || safeVar > ordQty || (safeRec + safeVar !== ordQty)) {
+            if (safeRec > ordQty && recInput) recInput.focus();
+            else if (varInput) varInput.focus();
+            showToast('Digniin: fadlan iska hubi tirada la heley iyo tirada dhiman ama qaribmey.', 'warning');
+            return;
+          }
+        }
+      }
+
+      if (!Array.isArray(appState.inventory)) appState.inventory = [];
+      let totalCost = 0;
+      let totalDisc = 0;
+      const summaryParts = [];
+
+      (po.items || []).forEach((it, idx) => {
+        const oldName = it.name || '';
+        const newName = (document.getElementById(`edit-po-name-${idx}`)?.value || oldName).trim();
+        const newCat = (document.getElementById(`edit-po-cat-${idx}`)?.value || '').trim() || 'Alaab Guud';
+        const newQty = Math.max(0, parseInt(document.getElementById(`edit-po-qty-${idx}`)?.value || '0', 10) || 0);
+        const newCost = Math.max(0, parseFloat(document.getElementById(`edit-po-cost-${idx}`)?.value || '0') || 0);
+        const newPrice = Math.max(0, parseFloat(document.getElementById(`edit-po-price-${idx}`)?.value || '0') || 0);
+
+        if (!isRec) {
+          it.name = newName;
+          it.category = newCat;
+          it.orderQty = Math.max(1, newQty);
+          it.unitCost = newCost;
+          it.unitPrice = newPrice > 0 ? newPrice : newCost;
+          totalCost += it.orderQty * it.unitCost;
+        } else {
+          const oldRecQty = it.receivedQty !== undefined ? Number(it.receivedQty) : (Number(it.orderQty) || 0);
+          const delta = newQty - oldRecQty;
+          it.name = newName;
+          it.category = newCat;
+          it.receivedQty = newQty;
+          it.unitCost = newCost;
+          it.unitPrice = newPrice > 0 ? newPrice : newCost;
+
+          const discReason = document.getElementById(`edit-po-var-reason-${idx}`)?.value || '';
+          const discQty = discReason ? Math.max(0, parseInt(document.getElementById(`edit-po-var-qty-${idx}`)?.value || '0', 10) || 0) : 0;
+          const discNote = discReason ? (document.getElementById(`edit-po-var-note-${idx}`)?.value || '').trim() : '';
+          it.discrepancyReason = discQty > 0 ? discReason : '';
+          it.discrepancyQty = discQty;
+          it.discrepancyLabel = discQty > 0 ? getDiscrepancyReasonLabel(discReason) : '';
+          it.discrepancyNote = discQty > 0 ? discNote : '';
+          totalDisc += discQty;
+
+          let invItem = it.sku ? appState.inventory.find(i => i.sku === it.sku) : null;
+          if (!invItem) {
+            invItem = appState.inventory.find(i => (i.name || '').trim().toLowerCase() === oldName.trim().toLowerCase());
+          }
+          if (invItem) {
+            invItem.stock = Math.max(0, (Number(invItem.stock) || 0) + delta);
+            invItem.name = newName;
+            invItem.category = newCat;
+            invItem.cost = newCost;
+            if (it.unitPrice > 0) invItem.price = it.unitPrice;
+            if (discQty > 0) {
+              invItem.lastDiscrepancy = {
+                poId: po.id,
+                date: (po.receivedAt || '').slice(0, 10),
+                orderedQty: it.orderQty,
+                receivedQty: newQty,
+                discrepancyQty: discQty,
+                reason: discReason,
+                label: it.discrepancyLabel,
+                note: discNote
+              };
+            } else if (invItem.lastDiscrepancy && invItem.lastDiscrepancy.poId === po.id) {
+              delete invItem.lastDiscrepancy;
+            }
+          }
+
+          totalCost += newQty * newCost;
+          if (newQty > 0) summaryParts.push(`${newQty}x ${newName}`);
+        }
+      });
+
+      po.totalCost = totalCost;
+      if (isRec) {
+        po.discrepancyQty = totalDisc;
+        po.hasDiscrepancy = totalDisc > 0;
+        if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+        const creditAccount = paymentChannel === 'credit' ? '2010' : '1010';
+        const jeDate = (po.receivedAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+        const jeDesc = `Helidda Dalabka #${po.id} — Vendor: ${po.vendorLabel || 'Vendor Guud'} [${channelMeta.shortLabel}]: ${summaryParts.join(', ')}`;
+        let existingJe = po.journalEntryId ? appState.journalEntries.find(j => j.id === po.journalEntryId) : null;
+        if (existingJe) {
+          existingJe.date = jeDate;
+          existingJe.desc = jeDesc;
+          existingJe.creditCode = creditAccount;
+          existingJe.amount = totalCost;
+        } else if (totalCost > 0) {
+          const jeId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+          appState.journalEntries.unshift({
+            id: jeId,
+            date: jeDate,
+            desc: jeDesc,
+            debitCode: '1030',
+            creditCode: creditAccount,
+            amount: totalCost,
+            source: 'Iib & Soo iibsi'
+          });
+          po.journalEntryId = jeId;
+        }
+      }
+
+      closePosTxModal();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('edit-purchase-order');
+      showToast(isRec ? `Dalabka la helay ${po.id} waa la saxay (Bakhaar & Xisaabaad waa la cusbooneysiiyay)!` : `Dalabka ${po.id} waa la cusbooneysiiyay!`, 'success');
+      const wsArea = document.getElementById('ws-content-area');
+      if (appState.activeWorkspaceTab === 'vendors') renderVendorsTab(wsArea);
+      else renderProcurementTab(wsArea);
+    }
+
+    function openEditVendorInventoryModal(sku) {
+      if (!enforceEditPermission('wax ka beddelo bakhaarka alaabta')) return;
+      const item = (appState.inventory || []).find(i => i.sku === sku);
+      if (!item) return;
+
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      const allUnifiedVendors = getAllVendorsUnified();
+
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">Bakhaarka Alaabta</span>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">Wax Ka Beddel: ${item.name}</h3>
+            <p class="text-xs text-slate-500 font-mono mt-0.5">SKU: ${item.sku}</p>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <form onsubmit="saveEditedVendorInventory(event, '${item.sku}')" class="space-y-4">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Alaabta *</label>
+              <input type="text" id="edit-vinv-name" required value="${(item.name || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Nooca Alaabta (Category)</label>
+              <input type="text" id="edit-vinv-cat" value="${(item.category || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Shirkadda / Vendor-ka</label>
+              <input type="text" id="edit-vinv-vendor" list="edit-vinv-vendor-list" value="${(item.vendorName || '').replace(/"/g, '&quot;')}" placeholder="Vendor Guud" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
+              <datalist id="edit-vinv-vendor-list">
+                ${allUnifiedVendors.map(v => `<option value="${(v.company || '').replace(/"/g, '&quot;')}"></option>`).join('')}
+              </datalist>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Tirada Taalla (Stock) *</label>
+              <input type="number" id="edit-vinv-stock" min="0" required value="${Number(item.stock) || 0}" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-center" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-amber-700 mb-1">Qiimaha Gadashada ($) *</label>
+              <input type="number" id="edit-vinv-cost" min="0" step="0.01" required value="${Number(item.cost) || 0}" class="w-full px-3 py-2.5 rounded-xl border border-amber-300 text-xs font-bold text-right" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-emerald-700 mb-1">Qiimaha Iibka ($) *</label>
+              <input type="number" id="edit-vinv-price" min="0" step="0.01" required value="${Number(item.price) || 0}" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 text-xs font-bold text-right" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Ka Noqo</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Keydi Isbeddelka</span>
+            </button>
+          </div>
+        </form>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function saveEditedVendorInventory(e, sku) {
+      e.preventDefault();
+      if (!enforceEditPermission('wax ka beddelo bakhaarka alaabta')) return;
+      const item = (appState.inventory || []).find(i => i.sku === sku);
+      if (!item) return;
+
+      const name = (document.getElementById('edit-vinv-name')?.value || '').trim();
+      const category = (document.getElementById('edit-vinv-cat')?.value || '').trim() || 'Alaab Guud';
+      const vendorName = (document.getElementById('edit-vinv-vendor')?.value || '').trim();
+      const stock = Math.max(0, parseInt(document.getElementById('edit-vinv-stock')?.value || '0', 10) || 0);
+      const cost = Math.max(0, parseFloat(document.getElementById('edit-vinv-cost')?.value || '0') || 0);
+      const price = Math.max(0, parseFloat(document.getElementById('edit-vinv-price')?.value || '0') || 0);
+
+      if (!name) return;
+      item.name = name;
+      item.category = category;
+      item.vendorName = vendorName;
+      item.stock = stock;
+      item.cost = cost;
+      item.price = price;
+
+      closePosTxModal();
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('edit-inventory-item');
+      showToast(`Alaabta ${name} waa la cusbooneysiiyay!`, 'success');
+      renderVendorsTab(document.getElementById('ws-content-area'));
+    }
+
     function openVerifyPurchaseOrderModal(poId) {
       if (!enforceEditPermission('hubiyo oo xareeyo badeecadda la dalbay')) return;
       const po = (appState.purchaseOrders || []).find(p => p.id === poId);
@@ -8676,13 +9372,15 @@
 
       const modal = document.getElementById('pos-tx-modal');
       const content = document.getElementById('pos-tx-modal-content');
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const poPayChannel = po.paymentChannel || 'cash';
 
       content.innerHTML = `
         <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
           <div>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Hubin & Xareyn Bakhaar</span>
-            <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">Hubi Dalabka ${po.id}</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Vendor: <strong>${po.vendorLabel}</strong> • ${po.paymentMethod}</p>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Hel Alaab &amp; Xaqiijin</span>
+            <h3 class="font-display font-extrabold text-xl text-slate-900 mt-1">Xaqiiji Helidda Dalabka ${po.id}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Shirkadda: <strong>${po.vendorLabel || 'Vendor Guud'}</strong> • La dalbay: <strong>${po.date || '-'}</strong></p>
           </div>
           <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
             <i class="fa-solid fa-xmark text-lg"></i>
@@ -8690,26 +9388,73 @@
         </div>
 
         <form onsubmit="confirmReceivePurchaseOrder(event, '${po.id}')" class="space-y-4">
-          <p class="text-xs text-slate-600">Hubi tirada dhabta ah ee timid. Haddii ay sax tahay, guji <strong>"Xareey Badeecadda"</strong> si toos loogu daro bakhaarka iibka.</p>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i>
+            <span>Marka aad gujiso <strong>"Xaqiiji &amp; Xareey"</strong>, alaabta waxay toos ugu darsamaysaa <strong>Bakhaarka (Inventory)</strong> waxayna saameyn ku yeelanaysaa <strong>Xisaabaadka oo dhan</strong> (Journal, Ledger, Balance Sheet).</span>
+          </div>
 
-          <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-            ${po.items.map((it, idx) => `
-              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-12 gap-2 items-center">
-                <div class="col-span-12 sm:col-span-4">
-                  <div class="font-bold text-xs text-slate-900">${it.name}</div>
-                  <div class="text-[11px] text-slate-500 font-mono">${it.sku} • La dalbay: <strong>${it.orderQty}</strong></div>
+          <div id="verify-po-validation-err" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-900 flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+            <span>Digniin: fadlan iska hubi tirada la heley iyo tirada dhiman ama qaribmey.</span>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Taariikhda la Helay *</label>
+              <input type="date" id="verify-po-date" required value="${todayIso}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-indigo-800 mb-1">Habka Lacag Bixinta (Accounting) *</label>
+              <select id="verify-po-payment-channel" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-900">
+                <option value="cash" ${poPayChannel === 'cash' ? 'selected' : ''}>Cash (Caddaan — 1010)</option>
+                <option value="bank" ${poPayChannel === 'bank' ? 'selected' : ''}>Bank / Mobile Money (1010)</option>
+                <option value="credit" ${poPayChannel === 'credit' ? 'selected' : ''}>Dayn / Accounts Payable (2010)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+            ${(po.items || []).map((it, idx) => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div class="grid grid-cols-12 gap-2 items-center">
+                  <div class="col-span-12 sm:col-span-4">
+                    <div class="font-bold text-xs text-slate-900">${it.name}</div>
+                    <div class="text-[11px] text-slate-500 font-mono">${it.sku || 'Alaab Cusub'} ${it.category ? `• ${it.category}` : ''} • La dalbay: <strong>${it.orderQty}</strong></div>
+                  </div>
+                  <div class="col-span-4 sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-slate-500 text-center">Tirada la Helay</label>
+                    <input type="number" id="verify-po-qty-${idx}" min="0" max="${Number(it.orderQty) || 0}" required value="${it.orderQty}" oninput="onVerifyPoQtyChange(${idx}, ${Number(it.orderQty) || 0})" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-center" />
+                  </div>
+                  <div class="col-span-4 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-amber-700 text-center">Gadashada ($)</label>
+                    <input type="number" id="verify-po-cost-${idx}" min="0" step="0.01" required value="${it.unitCost}" class="w-full px-1.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-bold text-right" />
+                  </div>
+                  <div class="col-span-4 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-emerald-700 text-center">Iibka ($)</label>
+                    <input type="number" id="verify-po-price-${idx}" min="0" step="0.01" required value="${it.unitPrice !== undefined ? it.unitPrice : ((appState.inventory || []).find(i => i.sku === it.sku)?.price || it.unitCost)}" class="w-full px-1.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-bold text-right" />
+                  </div>
                 </div>
-                <div class="col-span-4 sm:col-span-2">
-                  <label class="block text-[10px] font-bold text-slate-500 text-center">Tirada</label>
-                  <input type="number" id="verify-po-qty-${idx}" min="0" required value="${it.orderQty}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-center" />
-                </div>
-                <div class="col-span-4 sm:col-span-3">
-                  <label class="block text-[10px] font-bold text-amber-700 text-center">Gadashada ($)</label>
-                  <input type="number" id="verify-po-cost-${idx}" min="0" step="0.01" required value="${it.unitCost}" class="w-full px-1.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-bold text-right" />
-                </div>
-                <div class="col-span-4 sm:col-span-3">
-                  <label class="block text-[10px] font-bold text-emerald-700 text-center">Iibka ($)</label>
-                  <input type="number" id="verify-po-price-${idx}" min="0" step="0.01" required value="${it.unitPrice !== undefined ? it.unitPrice : ((appState.inventory || []).find(i => i.sku === it.sku)?.price || it.unitCost)}" class="w-full px-1.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-bold text-right" />
+                <div id="verify-po-var-box-${idx}" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 grid grid-cols-12 gap-2 items-end">
+                  <div class="col-span-12 text-[11px] font-bold text-rose-800 flex items-center gap-1.5">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-600"></i>
+                    <span>Tirada la helay way ka yar tahay tii la dalbay — diiwaangeli inta dhiman ama qaribmay:</span>
+                  </div>
+                  <div class="col-span-6 sm:col-span-4">
+                    <label class="block text-[10px] font-bold text-rose-700 mb-0.5">Sababta</label>
+                    <select id="verify-po-var-reason-${idx}" class="w-full px-2 py-1.5 rounded-lg border border-rose-300 bg-white text-xs font-bold text-slate-900">
+                      <option value="missing">Dhiman</option>
+                      <option value="damaged">Qaribmay</option>
+                      <option value="both">Dhiman &amp; Qaribmay</option>
+                    </select>
+                  </div>
+                  <div class="col-span-6 sm:col-span-3">
+                    <label class="block text-[10px] font-bold text-rose-700 mb-0.5">Tirada</label>
+                    <input type="number" id="verify-po-var-qty-${idx}" min="0" max="${Number(it.orderQty) || 0}" value="0" oninput="onVerifyPoVarQtyChange(${idx}, ${Number(it.orderQty) || 0})" class="w-full px-2 py-1.5 rounded-lg border border-rose-300 bg-white text-xs font-bold text-center text-rose-800" />
+                  </div>
+                  <div class="col-span-12 sm:col-span-5">
+                    <label class="block text-[10px] font-bold text-rose-700 mb-0.5">Faahfaahin (Ikhtiyaari)</label>
+                    <input type="text" id="verify-po-var-note-${idx}" placeholder="Tusaale: 2 waa jajabeen / ma imaan" class="w-full px-2 py-1.5 rounded-lg border border-rose-300 bg-white text-xs" />
+                  </div>
                 </div>
               </div>
             `).join('')}
@@ -8719,7 +9464,7 @@
             <button type="button" onclick="closePosTxModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Ka Noqo</button>
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
               <i class="fa-solid fa-box-archive"></i>
-              <span>Xareey Badeecadda</span>
+              <span>Xaqiiji &amp; Xareey</span>
             </button>
           </div>
         </form>
@@ -8735,55 +9480,146 @@
       const po = (appState.purchaseOrders || []).find(p => p.id === poId);
       if (!po || po.status === 'received') return;
 
+      // Strict validation: never allow saving unless receivedQty + missing/damaged === orderQty (and neither exceeds orderQty)
+      const errBanner = document.getElementById('verify-po-validation-err');
+      if (errBanner) errBanner.classList.add('hidden');
+      for (let i = 0; i < (po.items || []).length; i++) {
+        const checkItem = po.items[i];
+        const ordQty = Math.max(0, Number(checkItem.orderQty) || 0);
+        const recInput = document.getElementById(`verify-po-qty-${i}`);
+        const varInput = document.getElementById(`verify-po-var-qty-${i}`);
+        const recQty = parseInt(recInput?.value || '0', 10);
+        const varQty = parseInt(varInput?.value || '0', 10);
+        const safeRec = isNaN(recQty) ? -1 : recQty;
+        const safeVar = isNaN(varQty) ? 0 : varQty;
+        if (safeRec < 0 || safeVar < 0 || safeRec > ordQty || safeVar > ordQty || (safeRec + safeVar !== ordQty)) {
+          if (errBanner) errBanner.classList.remove('hidden');
+          if (safeRec > ordQty && recInput) recInput.focus();
+          else if (varInput) varInput.focus();
+          showToast('Digniin: fadlan iska hubi tirada la heley iyo tirada dhiman ama qaribmey.', 'warning');
+          return;
+        }
+      }
+
+      if (!Array.isArray(appState.inventory)) appState.inventory = [];
+      if (!Array.isArray(appState.journalEntries)) appState.journalEntries = [];
+
+      const receivedDateInput = document.getElementById('verify-po-date')?.value || new Date().toISOString().slice(0, 10);
+      const selectedChannel = document.getElementById('verify-po-payment-channel')?.value || po.paymentChannel || 'cash';
+      const channelMeta = getPaymentChannelMeta(selectedChannel);
+
       let totalReceivedQty = 0;
       let totalReceivedCost = 0;
+      let totalDiscrepancyQty = 0;
       const summaryParts = [];
 
-      po.items.forEach((it, idx) => {
+      (po.items || []).forEach((it, idx) => {
+        const orderQty = Math.max(0, Number(it.orderQty) || 0);
         const receivedQty = Math.max(0, parseInt(document.getElementById(`verify-po-qty-${idx}`)?.value || '0', 10) || 0);
         const unitCost = Math.max(0, parseFloat(document.getElementById(`verify-po-cost-${idx}`)?.value || it.unitCost) || 0);
-        const unitPrice = Math.max(0, parseFloat(document.getElementById(`verify-po-price-${idx}`)?.value || it.unitPrice || 0) || 0);
+        const unitPrice = Math.max(0, parseFloat(document.getElementById(`verify-po-price-${idx}`)?.value || it.unitPrice || unitCost) || unitCost);
+        const shortage = Math.max(0, orderQty - receivedQty);
+        const rawVarQty = parseInt(document.getElementById(`verify-po-var-qty-${idx}`)?.value || String(shortage), 10);
+        const discQty = shortage > 0 ? (isNaN(rawVarQty) || rawVarQty <= 0 ? shortage : rawVarQty) : 0;
+        const discReason = discQty > 0 ? (document.getElementById(`verify-po-var-reason-${idx}`)?.value || 'missing') : '';
+        const discLabel = discQty > 0 ? getDiscrepancyReasonLabel(discReason) : '';
+        const discNote = discQty > 0 ? (document.getElementById(`verify-po-var-note-${idx}`)?.value || '').trim() : '';
+
         it.receivedQty = receivedQty;
         it.unitCost = unitCost;
         it.unitPrice = unitPrice;
+        it.discrepancyQty = discQty;
+        it.discrepancyReason = discReason;
+        it.discrepancyLabel = discLabel;
+        it.discrepancyNote = discNote;
+        totalDiscrepancyQty += discQty;
+
+        let invItem = it.sku ? appState.inventory.find(i => i.sku === it.sku) : null;
+        if (!invItem && it.name) {
+          invItem = appState.inventory.find(i => (i.name || '').trim().toLowerCase() === it.name.trim().toLowerCase());
+        }
 
         if (receivedQty > 0) {
-          const invItem = (appState.inventory || []).find(i => i.sku === it.sku);
           if (invItem) {
-            invItem.stock += receivedQty;
+            invItem.stock = (Number(invItem.stock) || 0) + receivedQty;
             invItem.cost = unitCost;
             if (unitPrice > 0) invItem.price = unitPrice;
+            if (!it.sku) it.sku = invItem.sku;
+          } else {
+            const newSku = it.sku || `XM-${String(appState.inventory.length + 1).padStart(3, '0')}`;
+            it.sku = newSku;
+            invItem = {
+              sku: newSku,
+              name: it.name,
+              category: it.category || 'Alaab Guud',
+              stock: receivedQty,
+              cost: unitCost,
+              price: unitPrice > 0 ? unitPrice : unitCost,
+              vendorId: po.vendorId || '',
+              vendorName: po.vendorCompany || po.vendorLabel || ''
+            };
+            appState.inventory.push(invItem);
           }
           totalReceivedQty += receivedQty;
           totalReceivedCost += receivedQty * unitCost;
           summaryParts.push(`${receivedQty}x ${it.name}`);
         }
+
+        if (discQty > 0 && invItem) {
+          if (!Array.isArray(invItem.discrepancyHistory)) invItem.discrepancyHistory = [];
+          const rec = {
+            poId: po.id,
+            date: receivedDateInput,
+            orderedQty: orderQty,
+            receivedQty,
+            discrepancyQty: discQty,
+            reason: discReason,
+            label: discLabel,
+            note: discNote
+          };
+          invItem.discrepancyHistory.unshift(rec);
+          invItem.lastDiscrepancy = rec;
+          if (discReason === 'damaged') invItem.totalDamagedQty = (Number(invItem.totalDamagedQty) || 0) + discQty;
+          else invItem.totalMissingQty = (Number(invItem.totalMissingQty) || 0) + discQty;
+        }
       });
 
-      const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      const nowTime = new Date().toISOString().slice(11, 16);
       po.status = 'received';
+      po.paymentChannel = selectedChannel;
+      po.paymentMethod = channelMeta.label;
       po.totalCost = totalReceivedCost;
-      po.receivedAt = nowStr;
+      po.receivedAt = `${receivedDateInput} ${nowTime}`;
+      po.discrepancyQty = totalDiscrepancyQty;
+      po.hasDiscrepancy = totalDiscrepancyQty > 0;
 
       if (totalReceivedCost > 0) {
-        const channelMeta = getPaymentChannelMeta(po.paymentChannel || 'cash');
-        const creditAccountForPurchase = po.paymentChannel === 'credit' ? '2010' : '1010';
+        const jeId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+        const creditAccountForPurchase = selectedChannel === 'credit' ? '2010' : '1010';
         appState.journalEntries.unshift({
-          id: `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`,
-          date: nowStr.slice(0, 10),
-          desc: `Xareynta Dalabka #${po.id} — Vendor: ${po.vendorLabel} [${channelMeta.shortLabel}]: ${summaryParts.join(', ')}`,
+          id: jeId,
+          date: receivedDateInput,
+          desc: `Helidda Dalabka #${po.id} — Vendor: ${po.vendorLabel || 'Vendor Guud'} [${channelMeta.shortLabel}]: ${summaryParts.join(', ')}`,
           debitCode: '1030',
           creditCode: creditAccountForPurchase,
           amount: totalReceivedCost,
           source: 'Iib & Soo iibsi'
         });
+        po.journalEntryId = jeId;
       }
 
       closePosTxModal();
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('receive-purchase-order');
-      showToast(`Dalabka ${po.id} (${totalReceivedQty} xabbo) waa la hubiyay waana lagu daray bakhaarka!`, 'success');
-      renderProcurementTab(document.getElementById('ws-content-area'));
+      showToast(
+        totalDiscrepancyQty > 0
+          ? `Dalabka ${po.id}: ${totalReceivedQty} la helay, ${totalDiscrepancyQty} dhiman/qaribmay — labada dhinac waa lagu diiwaangeliyay!`
+          : `Dalabka ${po.id} (${totalReceivedQty} xabbo) waa la helay: bakhaarka & xisaabaadka ayaa la cusbooneysiiyay!`,
+        totalDiscrepancyQty > 0 ? 'warning' : 'success'
+      );
+      const wsArea = document.getElementById('ws-content-area');
+      if (appState.activeWorkspaceTab === 'vendors') renderVendorsTab(wsArea);
+      else renderProcurementTab(wsArea);
     }
 
     function deletePurchaseOrder(poId) {
@@ -8795,11 +9631,17 @@
       }
       const idx = (appState.purchaseOrders || []).findIndex(p => p.id === poId);
       if (idx === -1) return;
+      if (appState.purchaseOrders[idx].status === 'received') {
+        showToast('Dalab horey loo helay oo xisaabaadka galay lama tirtiri karo.', 'warning');
+        return;
+      }
       appState.purchaseOrders.splice(idx, 1);
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('delete-purchase-order');
       showToast(`Dalabka ${poId} waa la tirtiray.`, 'warning');
-      renderProcurementTab(document.getElementById('ws-content-area'));
+      const wsArea = document.getElementById('ws-content-area');
+      if (appState.activeWorkspaceTab === 'vendors') renderVendorsTab(wsArea);
+      else renderProcurementTab(wsArea);
     }
 
     // -----------------------------------------------------------------------
@@ -9024,8 +9866,18 @@
       } else if (sub === 'add') {
         bodyHtml += `
           <form onsubmit="addClient(event)" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 max-w-2xl">
-            <h2 class="font-display font-bold text-base text-slate-900 border-b border-slate-100 pb-3">Diiwaangeli Macmiil Cusub</h2>
-            <div class="grid sm:grid-cols-2 gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h2 class="font-display font-bold text-base text-slate-900">Diiwaangeli Macmiil Cusub</h2>
+              <div class="flex items-center gap-2">
+                <label for="cli-type" class="text-xs font-bold text-slate-600">Nooca:</label>
+                <select id="cli-type" onchange="onClientTypeChange(this.value)" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50/50 text-xs font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="company" selected>Company (Shirkad)</option>
+                  <option value="person">Person (Qof)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="cli-company-fields" class="grid sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Macmiilka / Shirkadda *</label>
                 <input type="text" id="cli-name" required placeholder="Tusaale: Shirkadda Dahabshiil" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
@@ -9043,6 +9895,22 @@
                 <input type="number" id="cli-val" required min="0" value="0" placeholder="4500" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
               </div>
             </div>
+
+            <div id="cli-person-fields" class="hidden grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Qofka *</label>
+                <input type="text" id="cli-person-name" placeholder="Tusaale: Cali Axmed" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Telefoonka *</label>
+                <input type="text" id="cli-person-phone" placeholder="+252 61 XXXXXXX" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Goobta Gurigiisa / Shaqadiisa *</label>
+                <input type="text" id="cli-person-location" placeholder="Tusaale: Hodan, Muqdisho — Agagaarka Isgoyska KM4" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+
             <button type="submit" ${!canEditCRM ? 'disabled' : ''} class="px-6 py-2.5 rounded-xl ${canEditCRM ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} font-bold text-sm">
               ${canEditCRM ? '+ Keydi Macmiilka' : '<i class="fa-solid fa-lock mr-1"></i>Edit Locked'}
             </button>
@@ -9119,22 +9987,57 @@
       });
     }
 
+    function onClientTypeChange(typeVal) {
+      const isPerson = typeVal === 'person';
+      const companyBox = document.getElementById('cli-company-fields');
+      const personBox = document.getElementById('cli-person-fields');
+      if (companyBox) companyBox.classList.toggle('hidden', isPerson);
+      if (personBox) personBox.classList.toggle('hidden', !isPerson);
+
+      ['cli-name', 'cli-contact', 'cli-phone', 'cli-val'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.required = !isPerson;
+      });
+      ['cli-person-name', 'cli-person-phone', 'cli-person-location'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.required = isPerson;
+      });
+    }
+
     function addClient(e) {
       e.preventDefault();
       if (!enforceEditPermission('ku daro macmiil cusub')) return;
-      const name = document.getElementById('cli-name').value.trim();
-      const contact = document.getElementById('cli-contact').value.trim();
-      const phone = document.getElementById('cli-phone').value.trim();
-      const value = parseFloat(document.getElementById('cli-val').value) || 0;
-      if (!name || !contact || !phone) return;
+      const cliType = document.getElementById('cli-type')?.value || 'company';
+      let name = '';
+      let contact = '';
+      let phone = '';
+      let address = 'Muqdisho';
+      let stage = 'Heshiis Cusub';
+      let value = 0;
+
+      if (cliType === 'person') {
+        name = (document.getElementById('cli-person-name')?.value || '').trim();
+        phone = (document.getElementById('cli-person-phone')?.value || '').trim();
+        address = (document.getElementById('cli-person-location')?.value || '').trim();
+        contact = name;
+        stage = 'Macmiil Qof ah';
+        if (!name || !phone || !address) return;
+      } else {
+        name = document.getElementById('cli-name').value.trim();
+        contact = document.getElementById('cli-contact').value.trim();
+        phone = document.getElementById('cli-phone').value.trim();
+        value = parseFloat(document.getElementById('cli-val').value) || 0;
+        if (!name || !contact || !phone) return;
+      }
 
       appState.clients.unshift({
         id: `CUS-${String((appState.clients || []).length + 1).padStart(3, '0')}`,
+        type: cliType,
         name,
         contact,
         phone,
-        address: 'Muqdisho',
-        stage: 'Heshiis Cusub',
+        address,
+        stage,
         value
       });
       appState.activeCustomerSubTab = 'list';
@@ -9183,6 +10086,234 @@
       pushRealtimeDatabaseUpdate('add-vendor');
       showToast(`Vendor-ka ${company} waa la diiwaangeliyay!`, 'success');
       renderVendorsTab(document.getElementById('ws-content-area'));
+    }
+
+    function getNextPurchaseOrderId() {
+      const orders = appState.purchaseOrders || [];
+      let maxNum = 1000;
+      orders.forEach(p => {
+        const m = String(p && p.id || '').match(/(\d+)$/);
+        if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+      });
+      return `PO-${maxNum + 1}`;
+    }
+
+    function setVendorOrderReportFilter(filterKey) {
+      window._vendorOrderReportFilter = filterKey || 'all';
+      renderVendorsTab(document.getElementById('ws-content-area'));
+    }
+
+    function setVendorOrderReportSearch(val) {
+      window._vendorOrderReportSearch = val || '';
+      renderVendorsTab(document.getElementById('ws-content-area'));
+    }
+
+    function setVendorInventoryFilter(filterKey) {
+      window._vendorInventoryFilter = filterKey || 'all';
+      renderVendorsTab(document.getElementById('ws-content-area'));
+    }
+
+    function setVendorInventorySearch(val) {
+      window._vendorInventorySearch = val || '';
+      renderVendorsTab(document.getElementById('ws-content-area'));
+    }
+
+    function onVendorOrderItemInput(val) {
+      const name = (val || '').trim().toLowerCase();
+      if (!name) return;
+      const inv = (appState.inventory || []).find(i => (i.name || '').trim().toLowerCase() === name);
+      if (!inv) return;
+      const catEl = document.getElementById('vo-item-category');
+      const costEl = document.getElementById('vo-unit-cost');
+      const priceEl = document.getElementById('vo-unit-price');
+      if (catEl && !catEl.value) catEl.value = inv.category || '';
+      if (costEl && !costEl.value) costEl.value = inv.cost || '';
+      if (priceEl && !priceEl.value) priceEl.value = inv.price || '';
+      updateVendorOrderLiveTotal();
+    }
+
+    function updateVendorOrderLiveTotal() {
+      const qty = Math.max(0, parseInt(document.getElementById('vo-qty')?.value || '0', 10) || 0);
+      const cost = Math.max(0, parseFloat(document.getElementById('vo-unit-cost')?.value || '0') || 0);
+      const el = document.getElementById('vo-live-total');
+      if (el) el.textContent = formatMoney(qty * cost);
+    }
+
+    function openPurchaseOrderReceiptModal(poId) {
+      const po = (appState.purchaseOrders || []).find(p => p.id === poId);
+      if (!po) return;
+
+      const isRec = po.status === 'received';
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      const orgName = (appState.user && appState.user.org) ? appState.user.org : 'Xogmaal Platform';
+
+      content.innerHTML = `
+        <div id="printable-pos-receipt" class="space-y-4">
+          <div class="flex items-start justify-between border-b-2 border-slate-900 pb-4">
+            <div>
+              <div class="font-display font-extrabold text-xl text-slate-900">${orgName}</div>
+              <div class="text-xs text-slate-500">Rasiidka Dalabka Alaabta (Purchase Order Receipt)</div>
+            </div>
+            <div class="text-right">
+              <div class="font-mono font-extrabold text-sm text-amber-700">${po.id}</div>
+              <div class="text-xs text-slate-500">${po.date || '-'}</div>
+              <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isRec ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                ${isRec ? 'La Helay ✓' : 'La Dalbay / Sugaya'}
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+            <div>
+              <span class="text-slate-400 block">Shirkadda laga Dalbay (Vendor):</span>
+              <strong class="text-slate-900">${po.vendorLabel || 'Vendor Guud'}</strong>
+            </div>
+            <div class="text-right">
+              <span class="text-slate-400 block">Habka Lacagta (Qorsheysan):</span>
+              <strong class="text-slate-900">${po.paymentMethod || 'Cash'}</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block">Taariikhda La Filayo:</span>
+              <strong class="text-slate-900">${po.expectedDate || 'Aan la xusin'}</strong>
+            </div>
+            <div class="text-right">
+              <span class="text-slate-400 block">${isRec ? 'Waqtiga la Helay:' : 'Xisaabaadka:'}</span>
+              <strong class="text-slate-900">${isRec ? (po.receivedAt || '-') : 'Weli ma galin'}</strong>
+            </div>
+            ${po.notes ? `
+              <div class="col-span-2 pt-2 border-t border-slate-200">
+                <span class="text-slate-400 block">Faahfaahin / Notes:</span>
+                <strong class="text-slate-800 whitespace-pre-wrap">${String(po.notes).replace(/</g, '&lt;')}</strong>
+              </div>
+            ` : ''}
+          </div>
+
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-300 text-slate-500 uppercase">
+                <th class="py-2">Alaabta &amp; Nooca</th>
+                <th class="py-2 text-center">Tirada la Dalbay</th>
+                <th class="py-2 text-center">Tirada la Helay</th>
+                <th class="py-2 text-right">Qiimaha / Xabbo</th>
+                <th class="py-2 text-right">Wadarta</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              ${(po.items || []).map(it => {
+                const ordQty = Number(it.orderQty || 0);
+                const recQty = isRec && it.receivedQty !== undefined ? Number(it.receivedQty) : null;
+                const calcQty = recQty !== null ? recQty : ordQty;
+                const cost = Number(it.unitCost || 0);
+                return `
+                  <tr>
+                    <td class="py-2.5 font-bold text-slate-800">
+                      ${it.name || '-'}
+                      ${it.category ? `<span class="block font-normal text-[10px] text-slate-400">${it.category}</span>` : ''}
+                      ${it.discrepancyQty > 0 ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">${it.discrepancyQty}x ${it.discrepancyLabel || 'Dhiman'}${it.discrepancyNote ? ` — ${String(it.discrepancyNote).replace(/</g, '&lt;')}` : ''}</span>` : ''}
+                    </td>
+                    <td class="py-2.5 text-center font-bold text-slate-700">${ordQty}</td>
+                    <td class="py-2.5 text-center font-bold ${recQty !== null ? (recQty < ordQty ? 'text-rose-700' : 'text-emerald-700') : 'text-slate-400'}">${recQty !== null ? recQty : 'Sugaya'}</td>
+                    <td class="py-2.5 text-right font-mono">${formatMoney(cost)}</td>
+                    <td class="py-2.5 text-right font-mono font-bold text-slate-900">${formatMoney(calcQty * cost)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+            <tfoot>
+              ${po.discrepancyQty > 0 ? `
+                <tr class="border-t border-rose-200 bg-rose-50/60 text-xs font-bold text-rose-800">
+                  <td colspan="4" class="py-2 px-2 text-right">Wadarta Dhiman / Qaribmay:</td>
+                  <td class="py-2 px-2 text-right font-mono">${po.discrepancyQty} xabbo</td>
+                </tr>
+              ` : ''}
+              <tr class="border-t-2 border-slate-900 text-sm font-display font-extrabold">
+                <td colspan="4" class="py-3 text-right uppercase">Wadarta (Total):</td>
+                <td class="py-3 text-right font-mono text-amber-700">${formatMoney(po.totalCost || 0)}</td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div class="text-center text-[11px] text-slate-400 pt-2 border-t border-dashed border-slate-200">
+            Rasiidkan waa keydka rasmiga ah ee dalabka alaabta • Nidaamka Xogmaal OS
+          </div>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-200 flex items-center justify-end gap-2.5 no-print">
+          <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Xir</button>
+          <button type="button" onclick="printPosReceiptNow()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shadow">
+            <i class="fa-solid fa-print"></i>
+            <span>Daabac / PDF</span>
+          </button>
+        </div>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function submitVendorOrderGoods(e) {
+      e.preventDefault();
+      if (!enforceEditPermission('dalbo alaab cusub')) return;
+
+      const vendorRef = document.getElementById('vo-vendor-select')?.value || '';
+      const matchedVendor = findUnifiedVendor(vendorRef);
+      const vendorLabel = matchedVendor ? `${matchedVendor.company} (${matchedVendor.phone})` : '';
+      const itemName = (document.getElementById('vo-item-name')?.value || '').trim();
+      const category = (document.getElementById('vo-item-category')?.value || '').trim() || 'Alaab Guud';
+      const orderQty = Math.max(1, parseInt(document.getElementById('vo-qty')?.value || '0', 10) || 0);
+      const unitCost = Math.max(0, parseFloat(document.getElementById('vo-unit-cost')?.value || '0') || 0);
+      const rawPrice = parseFloat(document.getElementById('vo-unit-price')?.value || '0');
+      const unitPrice = !isNaN(rawPrice) && rawPrice > 0 ? rawPrice : unitCost;
+      const paymentChannel = document.getElementById('vo-payment-channel')?.value || 'cash';
+      const channelMeta = getPaymentChannelMeta(paymentChannel);
+      const expectedDate = document.getElementById('vo-expected-date')?.value || '';
+      const notes = (document.getElementById('vo-notes')?.value || '').trim();
+
+      if (!vendorLabel || !itemName || orderQty < 1 || isNaN(unitCost)) {
+        showToast('Fadlan buuxi shirkadda, magaca alaabta, tirada, iyo qiimaha.', 'warning');
+        return;
+      }
+
+      const matchedInv = (appState.inventory || []).find(i => (i.name || '').trim().toLowerCase() === itemName.toLowerCase());
+      if (!Array.isArray(appState.purchaseOrders)) appState.purchaseOrders = [];
+
+      const poId = getNextPurchaseOrderId();
+      const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      const totalCost = orderQty * unitCost;
+
+      appState.purchaseOrders.unshift({
+        id: poId,
+        date: nowStr,
+        expectedDate,
+        vendorId: matchedVendor ? matchedVendor.id : '',
+        vendorCompany: matchedVendor ? matchedVendor.company : vendorLabel,
+        vendorPhone: matchedVendor ? matchedVendor.phone : '',
+        vendorLabel,
+        paymentChannel,
+        paymentMethod: channelMeta.label,
+        notes,
+        status: 'pending',
+        items: [{
+          sku: matchedInv ? matchedInv.sku : '',
+          name: itemName,
+          category,
+          currentStock: matchedInv ? matchedInv.stock : 0,
+          orderQty,
+          unitCost,
+          unitPrice
+        }],
+        totalCost,
+        receivedAt: null,
+        journalEntryId: null
+      });
+
+      // Accounting and Inventory are intentionally NOT touched here.
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('create-vendor-order');
+      showToast(`Dalabka ${poId} waa la diiwaangeliyay! Kuma darsoomin xisaabaadka ilaa laga helo qaybta "Hel Alaab".`, 'success');
+      renderVendorsTab(document.getElementById('ws-content-area'));
+      openPurchaseOrderReceiptModal(poId);
     }
 
     function renderVendorsTab(container) {
@@ -9259,6 +10390,508 @@
             </button>
           </form>
         `;
+      } else if (sub === 'order_goods' || sub === 'purchase') {
+        const filterKey = window._vendorOrderReportFilter || 'all';
+        const searchQ = (window._vendorOrderReportSearch || '').trim().toLowerCase();
+        const pendingOrders = purchaseOrders.filter(p => p && p.status !== 'received');
+        const receivedOrders = purchaseOrders.filter(p => p && p.status === 'received');
+        const totalPendingValue = pendingOrders.reduce((s, p) => s + (Number(p.totalCost) || 0), 0);
+        const totalReceivedValue = receivedOrders.reduce((s, p) => s + (Number(p.totalCost) || 0), 0);
+        const allUnifiedVendors = getAllVendorsUnified();
+        const invList = appState.inventory || [];
+        const canDeletePo = isCurrentUserSuperOrAdmin() || Boolean(getCurrentAccessUser()?.actions?.delete);
+
+        const filteredOrders = purchaseOrders.filter(po => {
+          if (!po) return false;
+          if (filterKey === 'pending' && po.status === 'received') return false;
+          if (filterKey === 'received' && po.status !== 'received') return false;
+          if (!searchQ) return true;
+          const itemsStr = (po.items || []).map(it => `${it.name || ''} ${it.category || ''} ${it.sku || ''}`).join(' ').toLowerCase();
+          return (
+            (po.id || '').toLowerCase().includes(searchQ) ||
+            (po.vendorLabel || '').toLowerCase().includes(searchQ) ||
+            (po.date || '').toLowerCase().includes(searchQ) ||
+            itemsStr.includes(searchQ)
+          );
+        });
+
+        bodyHtml = `
+          <div class="grid sm:grid-cols-3 gap-4 no-print">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-slate-400">Wadarta Dalabyada</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-slate-900">${purchaseOrders.length}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Qiime guud: <strong>${formatMoney(totalPendingValue + totalReceivedValue)}</strong></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-amber-600">Sugaya Helid (Xisaab Ma Galin)</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-amber-600">${pendingOrders.length}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Qiimaha sugaya: <strong>${formatMoney(totalPendingValue)}</strong></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-emerald-600">La Helay &amp; Xisaabta Galay</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-emerald-600">${receivedOrders.length}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Qiimaha la helay: <strong>${formatMoney(totalReceivedValue)}</strong></div>
+            </div>
+          </div>
+
+          <form onsubmit="submitVendorOrderGoods(event)" class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 no-print">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-sm"><i class="fa-solid fa-clipboard-list"></i></span>
+                <div>
+                  <h2 class="font-display font-bold text-base text-slate-900">Dalab Alaab Cusub</h2>
+                  <p class="text-[11px] text-slate-500">Dalabkani kuma darsoomayo xisaabaadka ama bakhaarka ilaa laga xaqiijiyo qaybta <strong>Hel Alaab</strong>.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 self-start sm:self-center">
+                <button type="button" onclick="restockLowItems()" ${!canEditVendors ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl ${canEditVendors ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold">
+                  + Alaab Gabaabsi
+                </button>
+                <button type="button" onclick="setVendorSubTab('add')" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">
+                  + Vendor Cusub
+                </button>
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+              <div class="lg:col-span-4">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Shirkadda laga Dalbayo (Vendor) *</label>
+                <select id="vo-vendor-select" required class="w-full px-3 py-2.5 rounded-xl border border-amber-300 bg-amber-50/40 text-xs font-bold text-slate-900">
+                  <option value="">-- Dooro Shirkad / Vendor (${allUnifiedVendors.length}) --</option>
+                  ${allUnifiedVendors.map(v => `<option value="${v._uid}">${v.company} (${v.phone})</option>`).join('')}
+                </select>
+              </div>
+              <div class="lg:col-span-4">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Alaabta *</label>
+                <input type="text" id="vo-item-name" list="vo-inv-datalist" oninput="onVendorOrderItemInput(this.value)" required placeholder="Tusaale: Printer HP LaserJet" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-medium" />
+                <datalist id="vo-inv-datalist">
+                  ${invList.map(i => `<option value="${i.name}">${i.category || ''} — $${i.cost}</option>`).join('')}
+                </datalist>
+              </div>
+              <div class="lg:col-span-4">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Nooca Alaabta (Category)</label>
+                <input type="text" id="vo-item-category" placeholder="Tusaale: Qalab Xafiis / Raashin" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-medium" />
+              </div>
+
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tirada *</label>
+                <input type="number" id="vo-qty" min="1" value="1" oninput="updateVendorOrderLiveTotal()" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-center" />
+              </div>
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Qiimaha Gadashada ($) *</label>
+                <input type="number" id="vo-unit-cost" min="0" step="0.01" oninput="updateVendorOrderLiveTotal()" required placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-right" />
+              </div>
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Qiimaha Iibka ($)</label>
+                <input type="number" id="vo-unit-price" min="0" step="0.01" placeholder="Ikhtiyaari" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs text-right" />
+              </div>
+              <div class="lg:col-span-3">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Habka Lacagta (Marka la helo)</label>
+                <select id="vo-payment-channel" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+                  <option value="cash">Cash (Caddaan)</option>
+                  <option value="bank">Bank / Mobile Money</option>
+                  <option value="credit">Dayn (Accounts Payable)</option>
+                </select>
+              </div>
+              <div class="lg:col-span-3">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Taariikhda La Filayo</label>
+                <input type="date" id="vo-expected-date" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
+              </div>
+
+              <div class="lg:col-span-8">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Faahfaahin / Notes</label>
+                <input type="text" id="vo-notes" placeholder="Qoraal kooban oo ku saabsan dalabka..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div class="lg:col-span-4 flex items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+                <div>
+                  <div class="text-[10px] font-bold uppercase text-slate-400">Wadarta Dalabka</div>
+                  <div id="vo-live-total" class="font-display font-extrabold text-base text-slate-900">$0.00</div>
+                </div>
+                <button type="submit" ${!canEditVendors ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl ${canEditVendors ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} font-extrabold text-xs whitespace-nowrap">
+                  <i class="fa-solid fa-paper-plane mr-1"></i> Dalbo Alaab
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-display font-bold text-base text-slate-900">Warbixinta Alaabta la Dalbay (Purchase Order Report)</h3>
+                <p class="text-xs text-slate-500">Waqtiga la dalbay, nooca alaabta, qiimaha, shirkadda laga dalbay, iyo xaaladda dalabka.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 no-print">
+                <input type="text" value="${(window._vendorOrderReportSearch || '').replace(/"/g, '&quot;')}" oninput="setVendorOrderReportSearch(this.value)" placeholder="Raadi ID, vendor, alaab..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-44" />
+                <div class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
+                  <button type="button" onclick="setVendorOrderReportFilter('all')" class="px-2.5 py-1 rounded-lg ${filterKey === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Dhammaan</button>
+                  <button type="button" onclick="setVendorOrderReportFilter('pending')" class="px-2.5 py-1 rounded-lg ${filterKey === 'pending' ? 'bg-amber-100 text-amber-900' : 'text-slate-500'}">Sugaya</button>
+                  <button type="button" onclick="setVendorOrderReportFilter('received')" class="px-2.5 py-1 rounded-lg ${filterKey === 'received' ? 'bg-emerald-100 text-emerald-800' : 'text-slate-500'}">La Helay</button>
+                </div>
+                <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+                  <i class="fa-solid fa-print mr-1"></i> Daabac
+                </button>
+              </div>
+            </div>
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">Order ID</th>
+                  <th class="px-4 py-3">Waqtiga la Dalbay</th>
+                  <th class="px-4 py-3">Shirkadda laga Dalbay</th>
+                  <th class="px-4 py-3">Nooca Alaabta &amp; Tirada</th>
+                  <th class="px-4 py-3 text-right">Wadarta ($)</th>
+                  <th class="px-4 py-3">Xaaladda</th>
+                  <th class="px-4 py-3 text-right no-print">Ficil</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filteredOrders.length > 0 ? filteredOrders.map(po => {
+                  const isRec = po.status === 'received';
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-3 font-mono text-xs font-extrabold text-amber-700 whitespace-nowrap">${po.id}</td>
+                      <td class="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
+                        <div class="font-bold">${po.date || '-'}</div>
+                        ${po.expectedDate ? `<div class="text-[11px] text-slate-400">La filayo: ${po.expectedDate}</div>` : ''}
+                      </td>
+                      <td class="px-4 py-3 text-xs">
+                        <div class="font-bold text-slate-900">${po.vendorLabel || 'Vendor Guud'}</div>
+                        <div class="text-[11px] text-slate-500">${po.paymentMethod || 'Cash'}</div>
+                      </td>
+                      <td class="px-4 py-3 text-xs">
+                        <div class="flex flex-col gap-1">
+                          ${(po.items || []).map(it => `
+                            <div class="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-800">
+                              <strong>${it.orderQty}x</strong> ${it.name}${it.category ? ` <span class="text-slate-400">(${it.category})</span>` : ''} — <span class="font-mono font-bold">$${Number(it.unitCost || 0).toFixed(2)}</span>/xabbo
+                              ${isRec && it.receivedQty !== undefined ? `<span class="ml-1 text-emerald-700 font-bold">(Helay: ${it.receivedQty})</span>` : ''}
+                              ${it.discrepancyQty > 0 ? `<div class="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"><i class="fa-solid fa-triangle-exclamation"></i> ${it.discrepancyQty}x ${it.discrepancyLabel || 'Dhiman'}${it.discrepancyNote ? ` — ${it.discrepancyNote}` : ''}</div>` : ''}
+                            </div>
+                          `).join('')}
+                        </div>
+                        ${po.notes ? `<div class="text-[11px] text-slate-400 italic mt-1">${po.notes}</div>` : ''}
+                      </td>
+                      <td class="px-4 py-3 text-right font-display font-extrabold text-slate-900 whitespace-nowrap">${formatMoney(po.totalCost || 0)}</td>
+                      <td class="px-4 py-3 whitespace-nowrap">
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${isRec ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                          ${isRec ? 'La Helay ✓' : 'La Dalbay / Sugaya'}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap no-print">
+                        <div class="inline-flex items-center gap-1.5">
+                          <button type="button" onclick="openPurchaseOrderReceiptModal('${po.id}')" title="Fur Rasiidka si aad u daabacdo ama PDF uga dhigto" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold">
+                            <i class="fa-solid fa-print"></i>
+                          </button>
+                          <button type="button" onclick="openEditPurchaseOrderModal('${po.id}')" ${!canEditVendors ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canEditVendors ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                          </button>
+                          ${!isRec ? `
+                            <button type="button" onclick="setVendorSubTab('receive_goods')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Hel →</button>
+                            <button type="button" onclick="deletePurchaseOrder('${po.id}')" ${!canDeletePo ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${canDeletePo ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px]">
+                              <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                          ` : `<span class="text-[11px] text-slate-400 ml-1">${po.receivedAt || ''}</span>`}
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `<tr><td colspan="7" class="px-5 py-8 text-center text-xs text-slate-400">Weli ma jirto alaab la dalbay oo ku habboon raadinta.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (sub === 'receive_goods') {
+        const pendingOrders = purchaseOrders.filter(p => p && p.status !== 'received');
+        const receivedOrders = purchaseOrders.filter(p => p && p.status === 'received');
+        const totalPendingValue = pendingOrders.reduce((s, p) => s + (Number(p.totalCost) || 0), 0);
+
+        bodyHtml = `
+          <div class="grid sm:grid-cols-3 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-amber-600">Sugaya in la Helo</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-amber-600">${pendingOrders.length}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-slate-400">Qiimaha Alaabta Sugaysa</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-slate-900">${formatMoney(totalPendingValue)}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-emerald-600">La Helay &amp; Xisaabta Galay</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-emerald-600">${receivedOrders.length}</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-base text-slate-900">Alaabta Sugaysa in la Helo / La Xaqiijiyo</h3>
+                <p class="text-xs text-slate-500">Marka alaabtu timaaddo, guji <strong>"Hel &amp; Xaqiiji"</strong> si ay ugu darsanto bakhaarka iyo xisaabaadka oo dhan.</p>
+              </div>
+              <button type="button" onclick="setVendorSubTab('order_goods')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold self-start sm:self-center">
+                + Dalab Alaab Cusub
+              </button>
+            </div>
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">Order ID</th>
+                  <th class="px-4 py-3">Waqtiga la Dalbay</th>
+                  <th class="px-4 py-3">Shirkadda laga Dalbay</th>
+                  <th class="px-4 py-3">Alaabta la Sugayo</th>
+                  <th class="px-4 py-3 text-right">Wadarta ($)</th>
+                  <th class="px-4 py-3 text-right">Xaqiijin</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${pendingOrders.length > 0 ? pendingOrders.map(po => `
+                  <tr class="hover:bg-amber-50/30">
+                    <td class="px-4 py-3.5 font-mono text-xs font-extrabold text-amber-700">${po.id}</td>
+                    <td class="px-4 py-3.5 text-xs text-slate-700 whitespace-nowrap">${po.date || '-'}</td>
+                    <td class="px-4 py-3.5 text-xs">
+                      <div class="font-bold text-slate-900">${po.vendorLabel || 'Vendor Guud'}</div>
+                      <div class="text-[11px] text-slate-500">${po.paymentMethod || 'Cash'}</div>
+                    </td>
+                    <td class="px-4 py-3.5 text-xs">
+                      <div class="flex flex-wrap gap-1.5">
+                        ${(po.items || []).map(it => `
+                          <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800">
+                            <strong>${it.orderQty}x</strong> ${it.name} ($${Number(it.unitCost || 0).toFixed(2)})
+                          </span>
+                        `).join('')}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5 text-right font-display font-extrabold text-slate-900 whitespace-nowrap">${formatMoney(po.totalCost || 0)}</td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button type="button" onclick="openPurchaseOrderReceiptModal('${po.id}')" title="Daabac / PDF rasiidka dalabka" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold">
+                          <i class="fa-solid fa-print"></i>
+                        </button>
+                        <button type="button" onclick="openEditPurchaseOrderModal('${po.id}')" ${!canEditVendors ? 'disabled' : ''} class="px-2.5 py-2 rounded-xl ${canEditVendors ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                          <i class="fa-solid fa-pen-to-square"></i>
+                          <span>Edit</span>
+                        </button>
+                        <button type="button" onclick="openVerifyPurchaseOrderModal('${po.id}')" ${!canEditVendors ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl ${canEditVendors ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} text-xs font-extrabold inline-flex items-center gap-1.5">
+                          <i class="fa-solid fa-box-open"></i>
+                          <span>Hel &amp; Xaqiiji</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('') : `<tr><td colspan="6" class="px-5 py-8 text-center text-xs text-slate-400">Ma jiraan alaab sugaysa in la helo.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <div class="p-4 sm:p-5 border-b border-slate-200">
+              <h3 class="font-display font-bold text-base text-slate-900">Diiwaanka Alaabta la Helay (Ku Darsamay Bakhaar &amp; Xisaab)</h3>
+            </div>
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">Order ID</th>
+                  <th class="px-4 py-3">Waqtiga la Helay</th>
+                  <th class="px-4 py-3">Shirkadda</th>
+                  <th class="px-4 py-3">Alaabta la Xareeyay</th>
+                  <th class="px-4 py-3 text-right">Wadarta ($)</th>
+                  <th class="px-4 py-3">Tixraaca Xisaabta</th>
+                  <th class="px-4 py-3 text-right no-print">Edit</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${receivedOrders.length > 0 ? receivedOrders.map(po => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-xs font-extrabold text-emerald-700">${po.id}</td>
+                    <td class="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
+                      <div class="font-bold">${po.receivedAt || '-'}</div>
+                      <div class="text-[11px] text-slate-400">Dalab: ${po.date || '-'}</div>
+                    </td>
+                    <td class="px-4 py-3 text-xs">
+                      <div class="font-bold text-slate-900">${po.vendorLabel || 'Vendor Guud'}</div>
+                      <div class="text-[11px] text-slate-500">${po.paymentMethod || 'Cash'}</div>
+                    </td>
+                    <td class="px-4 py-3 text-xs">
+                      ${(po.items || []).map(it => `
+                        <span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900">
+                          <strong>${it.receivedQty !== undefined ? it.receivedQty : it.orderQty}/${it.orderQty}x</strong> ${it.name}
+                        </span>
+                        ${it.discrepancyQty > 0 ? `<span class="inline-flex items-center gap-1 mr-1 mb-1 px-2 py-0.5 rounded bg-rose-100 border border-rose-200 text-[10px] font-bold text-rose-800" title="${(it.discrepancyNote || '').replace(/"/g, '&quot;')}"><i class="fa-solid fa-triangle-exclamation"></i> ${it.discrepancyQty}x ${it.discrepancyLabel || 'Dhiman'}${it.discrepancyNote ? ` (${it.discrepancyNote})` : ''}</span>` : ''}
+                      `).join('')}
+                    </td>
+                    <td class="px-4 py-3 text-right font-display font-extrabold text-slate-900 whitespace-nowrap">${formatMoney(po.totalCost || 0)}</td>
+                    <td class="px-4 py-3 text-xs whitespace-nowrap">
+                      <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-mono text-[11px] font-bold">${po.journalEntryId || 'JE-Xareeyay'} ✓</span>
+                    </td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap no-print">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button type="button" onclick="openPurchaseOrderReceiptModal('${po.id}')" title="Daabac / PDF warbixinta oo faahfaahsan" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold">
+                          <i class="fa-solid fa-print"></i>
+                        </button>
+                        <button type="button" onclick="openEditPurchaseOrderModal('${po.id}')" ${!canEditVendors ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canEditVendors ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                          <i class="fa-solid fa-pen-to-square"></i> Edit
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('') : `<tr><td colspan="7" class="px-5 py-8 text-center text-xs text-slate-400">Weli ma jirto alaab la helay oo la xaqiijiyay.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (sub === 'inventory') {
+        const invList = appState.inventory || [];
+        const filterKey = window._vendorInventoryFilter || 'all';
+        const searchQ = (window._vendorInventorySearch || '').trim().toLowerCase();
+
+        // Map last received date per SKU / name from received purchaseOrders
+        const lastReceivedMap = {};
+        (appState.purchaseOrders || []).forEach(po => {
+          if (!po || po.status !== 'received' || !po.receivedAt) return;
+          (po.items || []).forEach(it => {
+            const skuKey = (it.sku || '').trim().toLowerCase();
+            const nameKey = (it.name || '').trim().toLowerCase();
+            if (skuKey && (!lastReceivedMap[skuKey] || po.receivedAt > lastReceivedMap[skuKey])) {
+              lastReceivedMap[skuKey] = po.receivedAt;
+            }
+            if (nameKey && (!lastReceivedMap[nameKey] || po.receivedAt > lastReceivedMap[nameKey])) {
+              lastReceivedMap[nameKey] = po.receivedAt;
+            }
+          });
+        });
+
+        const totalUnits = invList.reduce((s, it) => s + Math.max(0, Number(it.stock) || 0), 0);
+        const totalCostVal = invList.reduce((s, it) => s + (Math.max(0, Number(it.stock) || 0) * (Number(it.cost) || 0)), 0);
+        const totalSaleVal = invList.reduce((s, it) => s + (Math.max(0, Number(it.stock) || 0) * (Number(it.price) || 0)), 0);
+        const lowCount = invList.filter(it => (Number(it.stock) || 0) > 0 && (Number(it.stock) || 0) < 5).length;
+        const outCount = invList.filter(it => (Number(it.stock) || 0) <= 0).length;
+
+        const filteredInv = invList.filter(it => {
+          if (!it) return false;
+          const st = Number(it.stock) || 0;
+          if (filterKey === 'in_stock' && st < 5) return false;
+          if (filterKey === 'low' && !(st > 0 && st < 5)) return false;
+          if (filterKey === 'out' && st > 0) return false;
+          if (!searchQ) return true;
+          return (
+            (it.sku || '').toLowerCase().includes(searchQ) ||
+            (it.name || '').toLowerCase().includes(searchQ) ||
+            (it.category || '').toLowerCase().includes(searchQ) ||
+            (it.vendorName || '').toLowerCase().includes(searchQ)
+          );
+        });
+
+        bodyHtml = `
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-slate-400">Noocyada Alaabta (SKUs)</div>
+              <div class="mt-2 font-display font-extrabold text-3xl text-slate-900">${invList.length}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Wadarta tirada: <strong>${totalUnits}</strong> xabbo</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-indigo-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-indigo-600">Qiimaha Gadashada (Cost)</div>
+              <div class="mt-2 font-display font-extrabold text-2xl sm:text-3xl text-indigo-700">${formatMoney(totalCostVal)}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Hantida taalla bakhaarka</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm">
+              <div class="text-xs font-bold uppercase text-emerald-600">Qiimaha Iibka la Filayo</div>
+              <div class="mt-2 font-display font-extrabold text-2xl sm:text-3xl text-emerald-700">${formatMoney(totalSaleVal)}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Faa'iido qiyaas: <strong>${formatMoney(Math.max(0, totalSaleVal - totalCostVal))}</strong></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border ${lowCount + outCount > 0 ? 'border-rose-200' : 'border-slate-200'} shadow-sm">
+              <div class="text-xs font-bold uppercase ${lowCount + outCount > 0 ? 'text-rose-600' : 'text-slate-400'}">Gabaabsi / Dhammaaday</div>
+              <div class="mt-2 font-display font-extrabold text-3xl ${lowCount + outCount > 0 ? 'text-rose-600' : 'text-emerald-600'}">${lowCount + outCount}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Gabaabsi: <strong>${lowCount}</strong> • Dhammaaday: <strong>${outCount}</strong></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-display font-bold text-base text-slate-900">Bakhaarka Alaabta (Inventory)</h3>
+                <p class="text-xs text-slate-500">Akhbaarta alaabta oo dhameystiran: SKU, nooca, vendor-ka, tirada, qiimaha gadashada, iibka, faa'iidada, iyo waqtiga ugu dambeysay ee la helay.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 no-print">
+                <input type="text" value="${(window._vendorInventorySearch || '').replace(/"/g, '&quot;')}" oninput="setVendorInventorySearch(this.value)" placeholder="Raadi SKU, alaab, nooc, vendor..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-48" />
+                <div class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
+                  <button type="button" onclick="setVendorInventoryFilter('all')" class="px-2.5 py-1 rounded-lg ${filterKey === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Dhammaan</button>
+                  <button type="button" onclick="setVendorInventoryFilter('in_stock')" class="px-2.5 py-1 rounded-lg ${filterKey === 'in_stock' ? 'bg-emerald-100 text-emerald-800' : 'text-slate-500'}">Diyaar</button>
+                  <button type="button" onclick="setVendorInventoryFilter('low')" class="px-2.5 py-1 rounded-lg ${filterKey === 'low' ? 'bg-amber-100 text-amber-900' : 'text-slate-500'}">Gabaabsi</button>
+                  <button type="button" onclick="setVendorInventoryFilter('out')" class="px-2.5 py-1 rounded-lg ${filterKey === 'out' ? 'bg-rose-100 text-rose-800' : 'text-slate-500'}">Dhammaaday</button>
+                </div>
+                <button type="button" onclick="setVendorSubTab('order_goods')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">+ Dalab Alaab</button>
+                <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+                  <i class="fa-solid fa-print mr-1"></i> Daabac
+                </button>
+              </div>
+            </div>
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">SKU</th>
+                  <th class="px-4 py-3">Alaabta &amp; Nooca</th>
+                  <th class="px-4 py-3">Vendor-ka</th>
+                  <th class="px-4 py-3 text-center">Tirada</th>
+                  <th class="px-4 py-3 text-right">Gadasho</th>
+                  <th class="px-4 py-3 text-right">Iib</th>
+                  <th class="px-4 py-3 text-right">Faa'iido / Xabbo</th>
+                  <th class="px-4 py-3 text-right">Qiimaha Guud</th>
+                  <th class="px-4 py-3">Xaaladda &amp; Ugu Dambeysay</th>
+                  <th class="px-4 py-3 text-right no-print">Edit</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filteredInv.length > 0 ? filteredInv.map(it => {
+                  const st = Number(it.stock) || 0;
+                  const cost = Number(it.cost) || 0;
+                  const price = Number(it.price) || 0;
+                  const unitProfit = price - cost;
+                  const marginPct = price > 0 ? Math.round((unitProfit / price) * 100) : 0;
+                  const rowCostTotal = Math.max(0, st) * cost;
+                  const rowSaleTotal = Math.max(0, st) * price;
+                  const statusBadge = st <= 0
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Dhammaaday</span>'
+                    : (st < 5
+                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Gabaabsi</span>'
+                      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Diyaar</span>');
+                  const lastRec = lastReceivedMap[(it.sku || '').trim().toLowerCase()] || lastReceivedMap[(it.name || '').trim().toLowerCase()] || '';
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-3 font-mono text-xs font-extrabold text-indigo-700 whitespace-nowrap">${it.sku || '-'}</td>
+                      <td class="px-4 py-3 text-xs">
+                        <div class="font-bold text-slate-900">${it.name || '-'}</div>
+                        <span class="inline-block mt-0.5 px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-600">${it.category || 'Alaab Guud'}</span>
+                      </td>
+                      <td class="px-4 py-3 text-xs text-slate-700">${it.vendorName || 'Vendor Guud'}</td>
+                      <td class="px-4 py-3 text-center font-display font-extrabold text-sm ${st <= 0 ? 'text-rose-600' : (st < 5 ? 'text-amber-700' : 'text-slate-900')}">${st}</td>
+                      <td class="px-4 py-3 text-right font-mono text-xs text-slate-700 whitespace-nowrap">${formatMoney(cost)}</td>
+                      <td class="px-4 py-3 text-right font-mono text-xs font-bold text-emerald-700 whitespace-nowrap">${formatMoney(price)}</td>
+                      <td class="px-4 py-3 text-right font-mono text-xs whitespace-nowrap ${unitProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">
+                        <div class="font-bold">${formatMoney(unitProfit)}</div>
+                        <div class="text-[10px] text-slate-400">${marginPct}%</div>
+                      </td>
+                      <td class="px-4 py-3 text-right font-mono text-xs whitespace-nowrap">
+                        <div class="font-extrabold text-slate-900">${formatMoney(rowCostTotal)}</div>
+                        <div class="text-[10px] text-emerald-600">Iib: ${formatMoney(rowSaleTotal)}</div>
+                      </td>
+                      <td class="px-4 py-3 text-xs whitespace-nowrap">
+                        <div>${statusBadge}</div>
+                        <div class="text-[10px] text-slate-400 mt-1">${lastRec ? `Helay: ${lastRec}` : 'Taariikh ma diiwaangashana'}</div>
+                        ${it.lastDiscrepancy && it.lastDiscrepancy.discrepancyQty > 0 ? `<button type="button" onclick="openPurchaseOrderReceiptModal('${it.lastDiscrepancy.poId || ''}')" class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 border border-rose-200 text-rose-800 font-bold text-[10px] cursor-pointer transition-colors" title="Guji si aad u aragto una daabacdo faahfaahinta ${it.lastDiscrepancy.poId || ''}"><i class="fa-solid fa-triangle-exclamation"></i> ${it.lastDiscrepancy.discrepancyQty}x ${it.lastDiscrepancy.label || 'Dhiman'} (${it.lastDiscrepancy.poId || ''})</button>` : ''}
+                      </td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap no-print">
+                        <div class="inline-flex items-center gap-1.5">
+                          ${it.lastDiscrepancy && it.lastDiscrepancy.poId ? `<button type="button" onclick="openPurchaseOrderReceiptModal('${it.lastDiscrepancy.poId}')" title="Daabac / PDF faahfaahinta ${it.lastDiscrepancy.poId}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold"><i class="fa-solid fa-print"></i></button>` : ''}
+                          <button type="button" onclick="openEditVendorInventoryModal('${it.sku}')" ${!canEditVendors ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canEditVendors ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `<tr><td colspan="10" class="px-5 py-8 text-center text-xs text-slate-400">Ma jirto alaab ku habboon raadinta ama shaandhaynta.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
       } else if (sub === 'orders') {
         bodyHtml = `
           <div class="grid sm:grid-cols-3 gap-4">
@@ -9319,14 +10952,17 @@
         subtitle: 'Bog u gaar ah maamulka suppliers-ka, diiwaangelinta, dalabyada iyo deymaha (Accounts Payable).',
         badgeText: 'Standalone Module',
         headerActionsHtml: `
-          <button type="button" onclick="appState.activeProcurementSubTab='purchase'; switchWorkspaceTab('procurement');" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold">
-            <i class="fa-solid fa-boxes-stacked mr-1"></i> Soo Iibso Alaab
+          <button type="button" onclick="setVendorSubTab('order_goods')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold">
+            <i class="fa-solid fa-clipboard-list mr-1"></i> Dalab Alaab
           </button>
         `,
-        activeKey: sub,
+        activeKey: sub === 'purchase' ? 'order_goods' : sub,
         menuItems: [
           { key: 'list', label: 'Liiska Vendors-ka', icon: 'fa-building', badge: vendors.length, onClick: "setVendorSubTab('list')" },
           { key: 'add', label: 'Ku Dar Vendor', icon: 'fa-plus-circle', onClick: "setVendorSubTab('add')" },
+          { key: 'order_goods', label: 'Dalab Alaab', icon: 'fa-clipboard-list', badge: purchaseOrders.length > 0 ? purchaseOrders.length : null, onClick: "setVendorSubTab('order_goods')" },
+          { key: 'receive_goods', label: 'Hel Alaab', icon: 'fa-box-open', badge: purchaseOrders.filter(p => p && p.status !== 'received').length > 0 ? purchaseOrders.filter(p => p && p.status !== 'received').length : null, onClick: "setVendorSubTab('receive_goods')" },
+          { key: 'inventory', label: 'Bakhaarka Alaabta', icon: 'fa-warehouse', badge: (appState.inventory || []).length > 0 ? (appState.inventory || []).length : null, onClick: "setVendorSubTab('inventory')" },
           { key: 'orders', label: 'Dalabyada & Deymaha (AP)', icon: 'fa-file-invoice-dollar', badge: purchaseOrders.length, onClick: "setVendorSubTab('orders')" },
           { key: 'docs', label: 'Dukumiintiyada', icon: 'fa-file-lines', onClick: "openDocumentationDirect()" }
         ],
@@ -15525,17 +17161,30 @@
         }
       }
 
-      if (restored && restored.isWorkspaceOpen) {
-        const currentUser = getCurrentAccessUser();
-        const compObj = getUserCompany(currentUser);
-        if (getCompanyEffectiveStatus(compObj) === 'active') {
-          openWorkspaceDemo(appState.activeWorkspaceTab || 'overview', true);
-        } else {
-          document.documentElement.classList.remove('xogmaal-boot-ws');
-        }
-      } else {
-        document.documentElement.classList.remove('xogmaal-boot-ws');
+      // Always exit workspace and Platform Admin when page is reopened or restarted
+      document.documentElement.classList.remove('xogmaal-boot-ws');
+      const wsViewOnBoot = document.getElementById('workspace-view');
+      const landingViewOnBoot = document.getElementById('landing-view');
+      if (wsViewOnBoot) wsViewOnBoot.classList.add('hidden');
+      if (landingViewOnBoot) landingViewOnBoot.classList.remove('hidden');
+
+      if (appState && appState.platformAdmin) {
+        appState.platformAdmin.authenticated = false;
       }
+      const platModalOnBoot = document.getElementById('platform-admin-modal');
+      if (platModalOnBoot) {
+        platModalOnBoot.classList.add('hidden');
+        platModalOnBoot.classList.remove('flex');
+      }
+      const authModalOnBoot = document.getElementById('auth-modal');
+      if (authModalOnBoot) {
+        authModalOnBoot.classList.add('hidden');
+        authModalOnBoot.classList.remove('flex');
+      }
+      try {
+        window.localStorage.setItem(XOGMAAL_SESSION_OPEN_KEY, '0');
+        window.localStorage.setItem('XOGMAAL_SESSION_OPEN_V3', '0');
+      } catch (e) {}
     });
 
     // -----------------------------------------------------------------------
@@ -16637,9 +18286,16 @@ xmlns="http://www.w3.org/TR/REC-html40">
       if (container) renderDocumentationTab(container);
     }
 
-    window.addEventListener('beforeunload', () => {
+    function clearXogmaalOpenSessionOnExit() {
+      try {
+        window.localStorage.setItem(XOGMAAL_SESSION_OPEN_KEY, '0');
+        window.localStorage.setItem('XOGMAAL_SESSION_OPEN_V3', '0');
+      } catch (e) {}
       persistAllDataImmediately();
-    });
+    }
+
+    window.addEventListener('beforeunload', clearXogmaalOpenSessionOnExit);
+    window.addEventListener('pagehide', clearXogmaalOpenSessionOnExit);
   </script>
 
   <!-- ===================================================================== -->
@@ -16827,6 +18483,9 @@ xmlns="http://www.w3.org/TR/REC-html40">
         'Liiska Vendors-ka': { en: 'Vendor List', ar: 'قائمة الموردين', fr: 'Liste fournisseurs', es: 'Lista de proveedores', de: 'Lieferantenliste' },
         'Ku Dar Vendor': { en: 'Add Vendor', ar: 'إضافة مورد', fr: 'Ajouter fournisseur', es: 'Añadir proveedor', de: 'Lieferant hinzufügen' },
         'Soo Iibsashada & Orders': { en: 'Purchases & Orders', ar: 'المشتريات والطلبات', fr: 'Achats & Commandes', es: 'Compras y pedidos', de: 'Einkauf & Bestellungen' },
+        'Dalab Alaab': { en: 'Order Goods', ar: 'طلب البضائع', fr: 'Commander', es: 'Pedir mercancía', de: 'Ware bestellen' },
+        'Hel Alaab': { en: 'Receive Goods', ar: 'استلام البضائع', fr: 'Réceptionner', es: 'Recibir mercancía', de: 'Ware erhalten' },
+        'Bakhaarka Alaabta': { en: 'Inventory', ar: 'مخزن البضائع', fr: 'Inventaire', es: 'Inventario', de: 'Lagerbestand' },
         'Dalabyada & Deymaha (AP)': { en: 'Orders & Payables (AP)', ar: 'الطلبات والالتزامات (AP)', fr: 'Commandes & Dettes (AP)', es: 'Pedidos y por pagar (AP)', de: 'Verbindlichkeiten (AP)' },
         'Deynta Macaamiisha (AR)': { en: 'Customer Receivables (AR)', ar: 'ذمم العملاء (AR)', fr: 'Créances clients (AR)', es: 'Cuentas por cobrar (AR)', de: 'Forderungen (AR)' },
         'General Journal': { en: 'General Journal', ar: 'دفتر اليومية العام', fr: 'Journal général', es: 'Diario general', de: 'Grundbuch (Journal)' },
