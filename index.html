@@ -886,7 +886,15 @@
               <i class="fa-solid fa-comments"></i>
               <span>La Hadal Support (Chat)</span>
             </button>
-            <button type="button" onclick="openSupportChatWidget('admin')" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition-all">
+            <a href="https://wa.me/252612536316?text=Salaam%20Xogmaal%2C%20waxaan%20rabaa%20caawimo." target="_blank" rel="noopener noreferrer" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-600/20 transition-all">
+              <i class="fa-brands fa-whatsapp text-sm"></i>
+              <span>WhatsApp</span>
+            </a>
+            <a href="tel:+252612536316" class="px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all">
+              <i class="fa-solid fa-phone"></i>
+              <span>+252 61 253 6316</span>
+            </a>
+            <button type="button" id="footer-support-admin-btn" onclick="openSupportChatWidget('admin')" class="hidden px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold items-center gap-1.5 transition-all">
               <i class="fa-solid fa-inbox"></i>
               <span>Fariimaha</span>
               <span id="footer-support-unread" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">0</span>
@@ -1631,6 +1639,22 @@
         ]
       },
       {
+        id: 'meeting_room',
+        name: 'Meeting Room (Shirarka)',
+        subtitle: 'Cod & Qoraal Live ah — Shaqaalaha',
+        icon: 'fa-users-rectangle',
+        color: 'indigo',
+        minTier: 'free',
+        tierLabel: 'Free+',
+        shortDesc: 'Qol shirarka shaqaalaha oo leh cod toos ah (Live Call), voice notes, iyo qoraal live ah meelaha fog fog.',
+        features: [
+          'Shir cod toos ah oo meelaha fog fog ah',
+          'Qoraal live ah iyo Voice Notes',
+          'Qolal badan (General, Maamulka, iwm)',
+          'Firebase Live Sync & Online list'
+        ]
+      },
+      {
         id: 'education',
         name: 'Waxbarasho & Tababar',
         subtitle: 'Koorsooyin, Arday & Horumar Qofeed',
@@ -1838,7 +1862,7 @@
         yearlyPrice: 15,
         maxModules: 2,
         desc: 'Ku habboon bilowga, ardayda, ama baahi qofeed — ilaa 2 module & 1 user.',
-        defaultModules: ['education', 'accounting']
+        defaultModules: ['education', 'accounting', 'meeting_room']
       },
       advance: {
         name: 'Advance',
@@ -1846,7 +1870,7 @@
         yearlyPrice: 39,
         maxModules: 5,
         desc: 'Ganacsiyada koraya — ilaa 5 module, Income Statement, Trial Balance & ilaa 15 users.',
-        defaultModules: ['business', 'accounting', 'procurement', 'hr']
+        defaultModules: ['business', 'accounting', 'procurement', 'hr', 'meeting_room']
       },
       super: {
         name: 'Super Advance',
@@ -1854,7 +1878,7 @@
         yearlyPrice: 79,
         maxModules: 99,
         desc: 'Dhammaan Modules-ka + Full Financial Statements (Balance Sheet) + Custom Builder.',
-        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'cooperative', 'service_provider']
+        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider']
       },
       demo: {
         name: 'Tijaabo (Demo)',
@@ -1862,7 +1886,7 @@
         yearlyPrice: 0,
         maxModules: 99,
         desc: 'Tijaabo (Demo) 1 bil ah — dhammaan Modules-ka oo furan si aad ugu tababarato.',
-        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'cooperative', 'service_provider', 'access_roles']
+        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider', 'access_roles']
       }
     };
 
@@ -1909,7 +1933,7 @@
         selectedPlan: 'super',
         activeWorkspaceTab: 'overview',
         activeAccountingSubTab: 'journal',
-        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'education', 'production', 'documentation', 'cooperative', 'service_provider'],
+        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider'],
         customModules: [
           {
             id: 'custom_fleet',
@@ -3908,6 +3932,9 @@
     function renderWorkspaceSidebarModules() {
       const nav = document.getElementById('ws-active-modules-nav');
       if (!nav) return;
+      if (Array.isArray(appState.enabledModules) && !appState.enabledModules.includes('meeting_room')) {
+        appState.enabledModules.push('meeting_room');
+      }
       const activeUser = getCurrentAccessUser();
       const activeObjs = MODULES_CATALOG.filter(m => {
         if (!appState.enabledModules.includes(m.id)) return false;
@@ -4028,6 +4055,7 @@
       else if (tabId === 'accounting') renderAccountingTab(container);
       else if (tabId === 'procurement') renderProcurementTab(container);
       else if (tabId === 'hr') renderHRTab(container);
+      else if (tabId === 'meeting_room') renderMeetingRoomTab(container);
       else if (tabId === 'education' || tabId === 'production') renderEducationProductionTab(container, tabId);
       else if (tabId === 'business') renderBusinessCRMTab(container);
       else if (tabId === 'vendors') renderVendorsTab(container);
@@ -11935,6 +11963,427 @@
       else renderProcurementTab(wsArea);
     }
 
+
+    // =========================================================================
+    // 11B. MEETING ROOM MODULE (COD & QORAAL LIVE — SHAQAALAHA MEELAHA FOG FOG)
+    // =========================================================================
+    const MEETING_STORAGE_KEY = 'XOGMAAL_MEETING_ROOMS_V1';
+    const MEETING_FB_PATH = 'xogmaal_platform/meeting_rooms_v1';
+    window._activeMeetingRoomId = window._activeMeetingRoomId || 'shirka-guud';
+    window._meetingLiveCallOpen = Boolean(window._meetingLiveCallOpen);
+    window._meetingFbUnsub = null;
+    window._meetingFbListening = false;
+    window._meetingFbEngine = '';
+    window._meetingVoiceRecorder = null;
+    window._meetingVoiceChunks = [];
+    window._meetingVoiceRecording = false;
+    window._meetingVoiceError = '';
+
+    function getMeetingCurrentUser() {
+      const u = typeof getCurrentAccessUser === 'function' ? getCurrentAccessUser() : null;
+      return {
+        id: (u && (u.id || u.email)) ? String(u.id || u.email) : (window._meetingGuestId || (window._meetingGuestId = 'staff_' + Math.random().toString(36).slice(2, 8))),
+        name: (u && u.name) ? u.name : ((u && u.email) ? u.email.split('@')[0] : 'Shaqaale'),
+        role: (u && u.role) ? u.role : 'Xubin'
+      };
+    }
+
+    function escMeetingHtml(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getDefaultMeetingData() {
+      const now = new Date().toISOString();
+      return {
+        updatedAt: now,
+        rooms: [
+          {
+            id: 'shirka-guud',
+            name: 'Shirka Guud (General)',
+            topic: 'Isgaarsiinta maalinlaha ah ee dhammaan shaqaalaha',
+            createdAt: now,
+            createdBy: 'Maamulka',
+            participants: {},
+            messages: [
+              { id: 'sys_welcome', senderId: 'system', senderName: 'Xogmaal', type: 'system', text: 'Ku soo dhawoow Qolka Shirarka (Meeting Room). Halkan cod iyo qoraal ayaad ku wada shiri kartaan.', time: now }
+            ]
+          }
+        ]
+      };
+    }
+
+    function loadMeetingData() {
+      try {
+        const raw = window.localStorage.getItem(MEETING_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.rooms) && parsed.rooms.length > 0) {
+            window._meetingDataCache = parsed;
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      if (window._meetingDataCache && Array.isArray(window._meetingDataCache.rooms) && window._meetingDataCache.rooms.length > 0) {
+        return window._meetingDataCache;
+      }
+      const def = getDefaultMeetingData();
+      window._meetingDataCache = def;
+      return def;
+    }
+
+    function saveMeetingData(data, skipRemote) {
+      const payload = {
+        updatedAt: new Date().toISOString(),
+        rooms: Array.isArray(data && data.rooms) && data.rooms.length > 0 ? data.rooms : getDefaultMeetingData().rooms
+      };
+      window._meetingDataCache = payload;
+      try { window.localStorage.setItem(MEETING_STORAGE_KEY, JSON.stringify(payload)); } catch (e) {}
+      if (!skipRemote) pushMeetingDataToFirebase(payload);
+    }
+
+    function pushMeetingDataToFirebase(payload) {
+      try {
+        const sdk = window.XogmaalCloudSDK;
+        if (!sdk || typeof firebaseLiveState !== 'object' || !firebaseLiveState || !firebaseLiveState.connected) return;
+        if (firebaseLiveState.engine === 'rtdb' && firebaseLiveState.rtdb) {
+          const ref = sdk.rtdbRef(firebaseLiveState.rtdb, MEETING_FB_PATH);
+          sdk.rtdbSet(ref, payload).catch(() => {});
+        } else if (firebaseLiveState.db) {
+          const dRef = sdk.doc(firebaseLiveState.db, 'xogmaal_platform', 'meeting_rooms_v1');
+          sdk.setDoc(dRef, payload).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function applyRemoteMeetingData(remoteVal) {
+      if (!remoteVal || !Array.isArray(remoteVal.rooms) || remoteVal.rooms.length === 0) return;
+      saveMeetingData(remoteVal, true);
+      if (appState && appState.activeWorkspaceTab === 'meeting_room') {
+        const activeEl = document.activeElement;
+        const activeId = activeEl && activeEl.id === 'meeting-msg-input' ? activeEl.id : '';
+        const draft = activeId ? activeEl.value : '';
+        const sel = activeId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : draft.length;
+        renderMeetingRoomTab(document.getElementById('ws-content-area'));
+        if (activeId) {
+          const r = document.getElementById(activeId);
+          if (r) { r.value = draft; try { r.focus(); r.setSelectionRange(sel, sel); } catch (e) {} }
+        }
+      }
+    }
+
+    window.startMeetingFirebaseListener = function () {
+      try {
+        const sdk = window.XogmaalCloudSDK;
+        if (!sdk || typeof firebaseLiveState !== 'object' || !firebaseLiveState || !firebaseLiveState.connected) return;
+        if (window._meetingFbListening && window._meetingFbEngine === firebaseLiveState.engine) return;
+        if (typeof window._meetingFbUnsub === 'function') {
+          try { window._meetingFbUnsub(); } catch (e) {}
+          window._meetingFbUnsub = null;
+        }
+        if (firebaseLiveState.engine === 'rtdb' && firebaseLiveState.rtdb) {
+          const ref = sdk.rtdbRef(firebaseLiveState.rtdb, MEETING_FB_PATH);
+          const unsub = sdk.rtdbOnValue(ref, (snap) => {
+            const val = snap && snap.exists() ? snap.val() : null;
+            if (val) applyRemoteMeetingData(val);
+          }, () => {});
+          window._meetingFbUnsub = typeof unsub === 'function' ? unsub : () => sdk.rtdbOff(ref);
+          window._meetingFbEngine = 'rtdb';
+          window._meetingFbListening = true;
+        } else if (firebaseLiveState.db) {
+          const dRef = sdk.doc(firebaseLiveState.db, 'xogmaal_platform', 'meeting_rooms_v1');
+          const unsub = sdk.onSnapshot(dRef, (snap) => {
+            const val = snap && snap.exists() ? snap.data() : null;
+            if (val) applyRemoteMeetingData(val);
+          }, () => {});
+          window._meetingFbUnsub = unsub;
+          window._meetingFbEngine = 'firestore';
+          window._meetingFbListening = true;
+        }
+      } catch (e) {}
+    };
+
+    function markMeetingPresence(roomId) {
+      const data = loadMeetingData();
+      const room = data.rooms.find(r => r.id === roomId) || data.rooms[0];
+      if (!room) return;
+      const me = getMeetingCurrentUser();
+      if (!room.participants || typeof room.participants !== 'object') room.participants = {};
+      room.participants[me.id] = { name: me.name, role: me.role, lastSeen: new Date().toISOString() };
+      saveMeetingData(data);
+    }
+
+    function selectMeetingRoom(roomId) {
+      window._activeMeetingRoomId = roomId;
+      window._meetingLiveCallOpen = false;
+      markMeetingPresence(roomId);
+      renderMeetingRoomTab(document.getElementById('ws-content-area'));
+    }
+
+    function toggleMeetingLiveAudioCall() {
+      window._meetingLiveCallOpen = !window._meetingLiveCallOpen;
+      markMeetingPresence(window._activeMeetingRoomId);
+      renderMeetingRoomTab(document.getElementById('ws-content-area'));
+    }
+
+    function createMeetingRoom(e) {
+      e.preventDefault();
+      const nameEl = document.getElementById('new-meeting-name');
+      const topicEl = document.getElementById('new-meeting-topic');
+      const name = (nameEl?.value || '').trim();
+      const topic = (topicEl?.value || '').trim();
+      if (!name) return;
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('qol-' + Date.now());
+      const data = loadMeetingData();
+      const id = data.rooms.some(r => r.id === slug) ? `${slug}-${Math.random().toString(36).slice(2, 5)}` : slug;
+      const me = getMeetingCurrentUser();
+      const now = new Date().toISOString();
+      data.rooms.unshift({
+        id,
+        name,
+        topic: topic || 'Shir kooxeed toos ah',
+        createdAt: now,
+        createdBy: me.name,
+        participants: { [me.id]: { name: me.name, role: me.role, lastSeen: now } },
+        messages: [{ id: 'sys_' + Date.now(), senderId: 'system', senderName: 'Xogmaal', type: 'system', text: `${me.name} ayaa furay qolka "${name}".`, time: now }]
+      });
+      window._activeMeetingRoomId = id;
+      window._meetingLiveCallOpen = false;
+      saveMeetingData(data);
+      if (typeof closePosTxModal === 'function') closePosTxModal();
+      showToast(`Qolka shirka "${name}" waa la furay!`, 'success');
+      renderMeetingRoomTab(document.getElementById('ws-content-area'));
+    }
+
+    function openNewMeetingRoomModal() {
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      if (!modal || !content) return;
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+          <h3 class="font-display font-extrabold text-lg text-slate-900">Fur Qol Shir Cusub</h3>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:bg-slate-100"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="createMeetingRoom(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Qolka *</label>
+            <input type="text" id="new-meeting-name" required placeholder="Tusaale: Shirka Maamulka / Iibka" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Ujeedada / Agenda</label>
+            <input type="text" id="new-meeting-topic" placeholder="Tusaale: Qorshaha usbuucan" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Ka Noqo</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">Fur Qolka</button>
+          </div>
+        </form>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function sendMeetingMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('meeting-msg-input');
+      const text = (input?.value || '').trim();
+      if (!text) return;
+      const data = loadMeetingData();
+      const room = data.rooms.find(r => r.id === window._activeMeetingRoomId) || data.rooms[0];
+      if (!room) return;
+      const me = getMeetingCurrentUser();
+      const now = new Date().toISOString();
+      if (!Array.isArray(room.messages)) room.messages = [];
+      if (!room.participants || typeof room.participants !== 'object') room.participants = {};
+      room.participants[me.id] = { name: me.name, role: me.role, lastSeen: now };
+      room.messages.push({ id: 'm_' + Date.now(), senderId: me.id, senderName: me.name, senderRole: me.role, type: 'text', text, time: now });
+      saveMeetingData(data);
+      if (input) input.value = '';
+      renderMeetingRoomTab(document.getElementById('ws-content-area'));
+    }
+
+    async function toggleMeetingVoiceRecording() {
+      if (window._meetingVoiceRecording && window._meetingVoiceRecorder) {
+        try { window._meetingVoiceRecorder.stop(); } catch (e) {}
+        return;
+      }
+      window._meetingVoiceError = '';
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        window._meetingVoiceError = 'Browser-kani ma taageero duubista codka (mic).';
+        renderMeetingRoomTab(document.getElementById('ws-content-area'));
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        window._meetingVoiceChunks = [];
+        const recorder = new MediaRecorder(stream);
+        window._meetingVoiceRecorder = recorder;
+        window._meetingVoiceRecording = true;
+        const startMs = Date.now();
+        recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) window._meetingVoiceChunks.push(ev.data); };
+        recorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          window._meetingVoiceRecording = false;
+          const durSec = Math.max(1, Math.round((Date.now() - startMs) / 1000));
+          const blob = new Blob(window._meetingVoiceChunks, { type: recorder.mimeType || 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const data = loadMeetingData();
+            const room = data.rooms.find(r => r.id === window._activeMeetingRoomId) || data.rooms[0];
+            if (!room) return;
+            const me = getMeetingCurrentUser();
+            const now = new Date().toISOString();
+            if (!Array.isArray(room.messages)) room.messages = [];
+            room.messages.push({ id: 'v_' + Date.now(), senderId: me.id, senderName: me.name, senderRole: me.role, type: 'audio', audioUrl: reader.result, durationSec: durSec, text: `Cod (${durSec}s)`, time: now });
+            saveMeetingData(data);
+            renderMeetingRoomTab(document.getElementById('ws-content-area'));
+          };
+          reader.readAsDataURL(blob);
+        };
+        recorder.start();
+        renderMeetingRoomTab(document.getElementById('ws-content-area'));
+      } catch (err) {
+        window._meetingVoiceRecording = false;
+        window._meetingVoiceError = 'Fadlan u oggolow browser-ka isticmaalka Microphone-ka.';
+        renderMeetingRoomTab(document.getElementById('ws-content-area'));
+      }
+    }
+
+    window.addEventListener('storage', (ev) => {
+      if (ev && ev.key === MEETING_STORAGE_KEY && ev.newValue) {
+        try { applyRemoteMeetingData(JSON.parse(ev.newValue)); } catch (e) {}
+      }
+    });
+
+    function renderMeetingRoomTab(container) {
+      if (!container) return;
+      if (typeof window.startMeetingFirebaseListener === 'function') window.startMeetingFirebaseListener();
+      const data = loadMeetingData();
+      const room = data.rooms.find(r => r.id === window._activeMeetingRoomId) || data.rooms[0];
+      if (!room) return;
+      window._activeMeetingRoomId = room.id;
+
+      const me = getMeetingCurrentUser();
+      const isFbLive = typeof firebaseLiveState === 'object' && firebaseLiveState && firebaseLiveState.connected;
+      const participantsObj = (room.participants && typeof room.participants === 'object') ? room.participants : {};
+      const activeParticipants = Object.values(participantsObj).filter(p => p && p.lastSeen && (Date.now() - Date.parse(p.lastSeen)) < 180000);
+      const jitsiRoomName = `Xogmaal-${room.id.replace(/[^a-zA-Z0-9-]/g, '')}`;
+      const jitsiUrl = `https://meet.jit.si/${jitsiRoomName}#config.startWithVideoMuted=true&config.prejoinPageEnabled=false&userInfo.displayName=${encodeURIComponent(me.name)}`;
+
+      const msgs = Array.isArray(room.messages) ? room.messages : [];
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="font-display font-extrabold text-xl text-slate-900">Meeting Room (Qolka Shirarka)</h1>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isFbLive ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                  ${isFbLive ? 'Firebase Live ✓' : 'Local Sync'}
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Shir cod iyo qoraal ah oo dhammaan shaqaalaha u furan xitaa meelaha fog fog.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openNewMeetingRoomModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold">
+                <i class="fa-solid fa-plus mr-1"></i> Qol Cusub
+              </button>
+              <button type="button" onclick="toggleMeetingLiveAudioCall()" class="px-4 py-2 rounded-xl ${window._meetingLiveCallOpen ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} text-xs font-extrabold shadow-sm">
+                <i class="fa-solid ${window._meetingLiveCallOpen ? 'fa-phone-slash' : 'fa-headset'} mr-1"></i>
+                ${window._meetingLiveCallOpen ? 'Ka Bax Codka' : 'Cod Toos ah (Live)'}
+              </button>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-4 space-y-3">
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 space-y-2">
+                <div class="text-[11px] font-bold uppercase text-slate-400 px-1">Qolalka Shirarka (${data.rooms.length})</div>
+                <div class="space-y-1.5 max-h-64 overflow-y-auto">
+                  ${data.rooms.map(r => `
+                    <button type="button" onclick="selectMeetingRoom('${escMeetingHtml(r.id)}')" class="w-full text-left p-2.5 rounded-xl border transition-colors ${r.id === room.id ? 'bg-indigo-50 border-indigo-300 text-indigo-900' : 'bg-slate-50/60 hover:bg-slate-100 border-slate-200 text-slate-800'}">
+                      <div class="font-bold text-xs truncate">${escMeetingHtml(r.name)}</div>
+                      <div class="text-[10px] text-slate-500 truncate mt-0.5">${escMeetingHtml(r.topic || '')}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 space-y-2">
+                <div class="text-[11px] font-bold uppercase text-slate-400 px-1">Shaqaalaha Online (${activeParticipants.length})</div>
+                <div class="space-y-1.5">
+                  ${activeParticipants.length > 0 ? activeParticipants.map(p => `
+                    <div class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-emerald-50/60 border border-emerald-100 text-xs">
+                      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                      <span class="font-bold text-slate-800 truncate">${escMeetingHtml(p.name)}</span>
+                      <span class="text-[10px] text-slate-500 ml-auto shrink-0">${escMeetingHtml(p.role || '')}</span>
+                    </div>
+                  `).join('') : `<div class="text-[11px] text-slate-400 px-2">Hadda shaqaale online ah ma muuqdaan.</div>`}
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-8 flex flex-col gap-3">
+              ${window._meetingLiveCallOpen ? `
+                <div class="bg-slate-900 rounded-2xl border border-slate-700 overflow-hidden shadow-sm">
+                  <div class="px-4 py-2 bg-slate-800 flex items-center justify-between text-xs text-white">
+                    <span class="font-bold flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Shirka Codka ee Tooska ah — ${escMeetingHtml(room.name)}</span>
+                    <a href="${jitsiUrl}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-sky-300 hover:underline">Fur Tab Cusub ↗</a>
+                  </div>
+                  <iframe src="${jitsiUrl}" allow="camera; microphone; fullscreen; display-capture; autoplay" class="w-full" style="height: 360px; border: 0;"></iframe>
+                </div>
+              ` : ''}
+
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden" style="min-height: 430px;">
+                <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                  <div>
+                    <div class="font-display font-bold text-sm text-slate-900">${escMeetingHtml(room.name)}</div>
+                    <div class="text-[11px] text-slate-500">${escMeetingHtml(room.topic || '')}</div>
+                  </div>
+                  <span class="text-[11px] font-mono text-slate-400">${msgs.length} fariin</span>
+                </div>
+
+                <div id="meeting-chat-scroll" class="flex-1 p-4 space-y-2.5 bg-slate-50 overflow-y-auto" style="max-height: 380px;">
+                  ${msgs.map(m => {
+                    if (m.type === 'system' || m.senderId === 'system') {
+                      return `<div class="flex justify-center py-1"><span class="px-3 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[10px] font-semibold">${escMeetingHtml(m.text)}</span></div>`;
+                    }
+                    const isMe = m.senderId === me.id;
+                    const tStr = m.time ? new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                    return `
+                      <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+                        <div class="max-w-[82%] px-3 py-2 rounded-2xl text-xs ${isMe ? 'bg-indigo-600 text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'}">
+                          <div class="text-[10px] font-bold mb-0.5 ${isMe ? 'text-indigo-200' : 'text-indigo-700'}">${escMeetingHtml(m.senderName || 'Shaqaale')} ${m.senderRole ? `• ${escMeetingHtml(m.senderRole)}` : ''}</div>
+                          ${m.type === 'audio' && m.audioUrl
+                            ? `<audio controls preload="metadata" src="${m.audioUrl}" class="w-56 h-8 mt-1"></audio><div class="text-[10px] opacity-80 mt-0.5"><i class="fa-solid fa-microphone mr-1"></i>Cod (${m.durationSec || 0}s)</div>`
+                            : `<div class="whitespace-pre-wrap break-words">${escMeetingHtml(m.text)}</div>`}
+                          <div class="text-[9px] mt-1 ${isMe ? 'text-indigo-200' : 'text-slate-400'}">${tStr}</div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+
+                <div class="p-3 bg-white border-t border-slate-200">
+                  ${window._meetingVoiceError ? `<div class="text-[11px] font-bold text-rose-600 mb-1.5">${escMeetingHtml(window._meetingVoiceError)}</div>` : ''}
+                  <form onsubmit="sendMeetingMessage(event)" class="flex items-center gap-2">
+                    <button type="button" onclick="toggleMeetingVoiceRecording()" title="Duub cod oo dir" class="px-3 py-2.5 rounded-xl text-xs font-bold shrink-0 ${window._meetingVoiceRecording ? 'bg-rose-600 text-white animate-pulse' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
+                      <i class="fa-solid ${window._meetingVoiceRecording ? 'fa-stop' : 'fa-microphone'}"></i>
+                    </button>
+                    <input type="text" id="meeting-msg-input" required placeholder="Qor fariintaada shirka..." class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
+                      <i class="fa-solid fa-paper-plane mr-1"></i> Dir
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      const sc = document.getElementById('meeting-chat-scroll');
+      if (sc) sc.scrollTop = sc.scrollHeight;
+    }
+
     // -----------------------------------------------------------------------
     // 11. HR & PAYROLL TAB
     // -----------------------------------------------------------------------
@@ -16615,6 +17064,7 @@
           business: () => renderBusinessCRMTab(container),
           accounting: () => renderAccountingTab(container),
           hr: () => renderHRTab(container),
+          meeting_room: () => renderMeetingRoomTab(container),
           education: () => renderEducationProductionTab(container, 'education'),
           production: () => renderEducationProductionTab(container, 'production')
         };
@@ -18991,6 +19441,7 @@
           firebaseLiveState.lastCloudSync = new Date().toISOString();
 
           updateFirebaseStatusIndicators();
+          if (typeof window.startSupportFirebaseListener === 'function') window.startSupportFirebaseListener();
           if (!silent) {
             showToast(`Si guul ah ayaa loogu xiray Firebase Realtime Database (${cleanConfig.projectId})!`, 'success');
           }
@@ -19079,6 +19530,7 @@
         firebaseLiveState.lastCloudSync = new Date().toISOString();
 
         updateFirebaseStatusIndicators();
+        if (typeof window.startSupportFirebaseListener === 'function') window.startSupportFirebaseListener();
         if (!silent) {
           if (isOfflineMode) {
             showToast(`Firebase (${config.projectId}) waa lagu xiray (Offline Queue Active).`, 'warning');
@@ -24205,6 +24657,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
           type="button"
           id="support-mode-toggle-btn"
           onclick="toggleSupportChatMode()"
+          style="display:none;"
           class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-700 transition-colors"
         >
           Maamulka
@@ -24217,6 +24670,17 @@ xmlns="http://www.w3.org/TR/REC-html40">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
+    </div>
+
+    <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <a href="https://wa.me/252612536316?text=Salaam%20Xogmaal%2C%20waxaan%20rabaa%20caawimo." target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors">
+        <i class="fa-brands fa-whatsapp text-sm"></i>
+        <span>WhatsApp</span>
+      </a>
+      <a href="tel:+252612536316" class="flex-1 py-1.5 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors">
+        <i class="fa-solid fa-phone text-[11px]"></i>
+        <span>+252 61 253 6316</span>
+      </a>
     </div>
 
     <div id="support-chat-body" class="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-3" style="min-height: 260px; max-height: 420px;">
@@ -24232,8 +24696,13 @@ xmlns="http://www.w3.org/TR/REC-html40">
     (function () {
       const SUPPORT_STORAGE_KEY = 'XOGMAAL_SUPPORT_CHATS_V1';
       const SUPPORT_VISITOR_KEY = 'XOGMAAL_SUPPORT_VISITOR_V1';
+      const SUPPORT_FB_PATH = 'xogmaal_platform/support_chats_v1';
 
       window._supportChatMode = 'visitor'; // 'visitor' | 'admin'
+      window._supportFbUnsub = null;
+      window._supportFbEngine = '';
+      window._supportFbListening = false;
+      window._supportLastUnreadTotal = 0;
       window._supportActiveAdminThreadId = null;
       window._supportMemoryThreads = Array.isArray(window._supportMemoryThreads) ? window._supportMemoryThreads : [];
       window._supportMemoryVisitor = window._supportMemoryVisitor || null;
@@ -24277,7 +24746,196 @@ xmlns="http://www.w3.org/TR/REC-html40">
           } catch (e) {}
         }
         window.updateSupportUnreadBadges();
+        if (!window._supportIsApplyingRemote) {
+          pushSupportThreadsToFirebase(list);
+        }
       }
+
+      let _supportTypingTimer = null;
+      let _supportTypingLastPush = 0;
+
+      function playSupportChime(kind) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const freq = kind === 'join' ? 587.33 : (kind === 'admin' ? 783.99 : 659.25);
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.18, ctx.currentTime + 0.1);
+          gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.25);
+        } catch (e) {}
+      }
+
+      function isSupportRecentlyActive(isoStr, windowMs) {
+        if (!isoStr) return false;
+        const ts = Date.parse(isoStr);
+        return !isNaN(ts) && (Date.now() - ts) < (windowMs || 120000);
+      }
+
+      function isThreadTypingFor(thread, targetRole) {
+        if (!thread || thread.typingBy !== targetRole || !thread.typingAt) return false;
+        return isSupportRecentlyActive(thread.typingAt, 4500);
+      }
+
+      window.onSupportTypingInput = function (role) {
+        const nowMs = Date.now();
+        if (nowMs - _supportTypingLastPush < 1200) return;
+        _supportTypingLastPush = nowMs;
+        const threads = loadSupportThreads().slice();
+        let thread = null;
+        if (role === 'admin') {
+          if (!window._supportActiveAdminThreadId) return;
+          thread = threads.find(t => t.id === window._supportActiveAdminThreadId);
+        } else {
+          const profile = loadVisitorProfile();
+          if (!profile) return;
+          thread = threads.find(t => t.id === profile.id);
+        }
+        if (!thread || thread.status === 'closed') return;
+        const nowIso = new Date().toISOString();
+        thread.typingBy = role;
+        thread.typingAt = nowIso;
+        if (role === 'visitor') thread.lastSeenVisitor = nowIso;
+        else thread.lastSeenAdmin = nowIso;
+        saveSupportThreads(threads);
+        if (_supportTypingTimer) clearTimeout(_supportTypingTimer);
+        _supportTypingTimer = setTimeout(() => {
+          const list = loadSupportThreads().slice();
+          const t = list.find(x => x.id === thread.id);
+          if (t && t.typingBy === role) {
+            t.typingBy = '';
+            t.typingAt = '';
+            saveSupportThreads(list);
+          }
+        }, 3800);
+      };
+
+      function applyRemoteSupportThreads(remoteArr) {
+        if (!Array.isArray(remoteArr)) return;
+        const prevThreads = loadSupportThreads();
+        const prevUnread = prevThreads.reduce((sum, t) => sum + (Number(t.unreadForAdmin) || 0), 0);
+        const nextUnread = remoteArr.reduce((sum, t) => sum + (Number(t.unreadForAdmin) || 0), 0);
+
+        const profile = loadVisitorProfile();
+        const prevMyAdminCount = profile
+          ? ((prevThreads.find(t => t.id === profile.id)?.messages || []).filter(m => m.sender === 'admin').length)
+          : 0;
+        const nextMyAdminCount = profile
+          ? ((remoteArr.find(t => t.id === profile.id)?.messages || []).filter(m => m.sender === 'admin').length)
+          : 0;
+
+        window._supportIsApplyingRemote = true;
+        window._supportMemoryThreads = remoteArr;
+        try { window.localStorage.setItem(SUPPORT_STORAGE_KEY, JSON.stringify(remoteArr)); } catch (e) {}
+        if (typeof appState === 'object' && appState) {
+          appState.supportThreads = remoteArr;
+        }
+        window._supportIsApplyingRemote = false;
+        window.updateSupportUnreadBadges();
+
+        // Preserve active input focus & value across live remote updates
+        const widget = document.getElementById('support-chat-widget');
+        if (widget && widget.style.display !== 'none' && window.getComputedStyle(widget).display !== 'none') {
+          const activeEl = document.activeElement;
+          const activeId = activeEl && (activeEl.id === 'support-admin-reply-input' || activeEl.id === 'support-visitor-msg-input') ? activeEl.id : '';
+          const draftVal = activeId ? activeEl.value : '';
+          const selStart = activeId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : draftVal.length;
+          window.renderSupportChatWidget();
+          if (activeId) {
+            const restored = document.getElementById(activeId);
+            if (restored) {
+              restored.value = draftVal;
+              try {
+                restored.focus();
+                restored.setSelectionRange(selStart, selStart);
+              } catch (e) {}
+            }
+          }
+        }
+
+        if (canAccessSupportAdminInbox() && nextUnread > prevUnread && nextUnread > window._supportLastUnreadTotal) {
+          const newest = remoteArr.slice().sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
+          const isNewJoin = remoteArr.length > prevThreads.length && newest && (newest.messages || []).length <= 1;
+          playSupportChime(isNewJoin ? 'join' : 'visitor');
+          if (typeof showToast === 'function') {
+            showToast(
+              isNewJoin && newest
+                ? `${newest.senderName || 'Macmiil cusub'} ayaa hadda Live Chat-ka soo galay!`
+                : `Fariin cusub (${newest && newest.senderName ? newest.senderName : 'Macmiil'}) ayaa soo dhacday!`,
+              'info'
+            );
+          }
+        } else if (!canAccessSupportAdminInbox() && nextMyAdminCount > prevMyAdminCount) {
+          playSupportChime('admin');
+        }
+        window._supportLastUnreadTotal = nextUnread;
+      }
+
+      function pushSupportThreadsToFirebase(list) {
+        try {
+          const sdk = window.XogmaalCloudSDK;
+          if (!sdk || typeof firebaseLiveState !== 'object' || !firebaseLiveState || !firebaseLiveState.connected) return;
+          const payload = {
+            updatedAt: new Date().toISOString(),
+            threads: Array.isArray(list) ? list : []
+          };
+          if (firebaseLiveState.engine === 'rtdb' && firebaseLiveState.rtdb) {
+            const ref = sdk.rtdbRef(firebaseLiveState.rtdb, SUPPORT_FB_PATH);
+            sdk.rtdbSet(ref, payload).catch(() => {});
+          } else if (firebaseLiveState.db) {
+            const dRef = sdk.doc(firebaseLiveState.db, 'xogmaal_platform', 'support_chats_v1');
+            sdk.setDoc(dRef, payload).catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      window.startSupportFirebaseListener = function () {
+        try {
+          const sdk = window.XogmaalCloudSDK;
+          if (!sdk || typeof firebaseLiveState !== 'object' || !firebaseLiveState || !firebaseLiveState.connected) return;
+          if (window._supportFbListening && window._supportFbEngine === firebaseLiveState.engine) return;
+          if (typeof window._supportFbUnsub === 'function') {
+            try { window._supportFbUnsub(); } catch (e) {}
+            window._supportFbUnsub = null;
+          }
+          if (firebaseLiveState.engine === 'rtdb' && firebaseLiveState.rtdb) {
+            const ref = sdk.rtdbRef(firebaseLiveState.rtdb, SUPPORT_FB_PATH);
+            const unsub = sdk.rtdbOnValue(ref, (snap) => {
+              const val = snap && snap.exists() ? snap.val() : null;
+              if (val && Array.isArray(val.threads)) {
+                applyRemoteSupportThreads(val.threads);
+              }
+            }, () => {});
+            window._supportFbUnsub = typeof unsub === 'function' ? unsub : () => sdk.rtdbOff(ref);
+            window._supportFbEngine = 'rtdb';
+            window._supportFbListening = true;
+          } else if (firebaseLiveState.db) {
+            const dRef = sdk.doc(firebaseLiveState.db, 'xogmaal_platform', 'support_chats_v1');
+            const unsub = sdk.onSnapshot(dRef, (snap) => {
+              const val = snap && snap.exists() ? snap.data() : null;
+              if (val && Array.isArray(val.threads)) {
+                applyRemoteSupportThreads(val.threads);
+              }
+            }, () => {});
+            window._supportFbUnsub = unsub;
+            window._supportFbEngine = 'firestore';
+            window._supportFbListening = true;
+          }
+          const sub = document.getElementById('support-widget-subtitle');
+          if (sub && window._supportChatMode !== 'admin') {
+            sub.textContent = 'Firebase Live ✓ • La hadal maamulka';
+          }
+        } catch (e) {}
+      };
 
       function loadVisitorProfile() {
         try {
@@ -24310,25 +24968,59 @@ xmlns="http://www.w3.org/TR/REC-html40">
         }
       }
 
+      function canAccessSupportAdminInbox() {
+        return typeof isCurrentUserSuperOrAdmin === 'function' && isCurrentUserSuperOrAdmin() === true;
+      }
+
+      window.syncSupportAdminVisibility = function () {
+        const isAllowed = canAccessSupportAdminInbox();
+        const toggleBtn = document.getElementById('support-mode-toggle-btn');
+        const footerAdminBtn = document.getElementById('footer-support-admin-btn');
+        if (toggleBtn) toggleBtn.style.display = isAllowed ? 'inline-flex' : 'none';
+        if (footerAdminBtn) {
+          footerAdminBtn.classList.toggle('hidden', !isAllowed);
+          footerAdminBtn.classList.toggle('flex', isAllowed);
+        }
+        if (!isAllowed && window._supportChatMode === 'admin') {
+          window._supportChatMode = 'visitor';
+          window._supportActiveAdminThreadId = null;
+        }
+      };
+
       window.updateSupportUnreadBadges = function () {
+        window.syncSupportAdminVisibility();
+        const isAllowed = canAccessSupportAdminInbox();
         const threads = loadSupportThreads();
-        const unreadCount = threads.reduce((sum, t) => sum + (Number(t.unreadForAdmin) || 0), 0);
+        const unreadCount = isAllowed ? threads.reduce((sum, t) => sum + (Number(t.unreadForAdmin) || 0), 0) : 0;
         const floatBadge = document.getElementById('support-unread-badge');
         const footerBadge = document.getElementById('footer-support-unread');
         if (floatBadge) {
           floatBadge.textContent = String(unreadCount);
-          floatBadge.style.display = unreadCount > 0 ? 'flex' : 'none';
+          floatBadge.style.display = (isAllowed && unreadCount > 0) ? 'flex' : 'none';
         }
         if (footerBadge) {
           footerBadge.textContent = String(unreadCount);
-          footerBadge.classList.toggle('hidden', unreadCount <= 0);
+          footerBadge.classList.toggle('hidden', !isAllowed || unreadCount <= 0);
         }
       };
 
       window.openSupportChatWidget = function (mode) {
-        if (mode === 'admin' || mode === 'visitor') {
-          window._supportChatMode = mode;
+        if (mode === 'admin') {
+          if (!canAccessSupportAdminInbox()) {
+            window._supportChatMode = 'visitor';
+            if (typeof showToast === 'function') {
+              showToast('Fariimaha maamulka waxaa geli kara oo keliya Admin-ka soo galay (Log In).', 'warning');
+            }
+          } else {
+            window._supportChatMode = 'admin';
+          }
+        } else if (mode === 'visitor') {
+          window._supportChatMode = 'visitor';
+        } else if (!canAccessSupportAdminInbox()) {
+          window._supportChatMode = 'visitor';
         }
+        window.syncSupportAdminVisibility();
+        if (typeof window.startSupportFirebaseListener === 'function') window.startSupportFirebaseListener();
         const widget = document.getElementById('support-chat-widget');
         if (!widget) return;
         widget.style.display = 'flex';
@@ -24356,6 +25048,15 @@ xmlns="http://www.w3.org/TR/REC-html40">
       };
 
       window.toggleSupportChatMode = function () {
+        if (!canAccessSupportAdminInbox()) {
+          window._supportChatMode = 'visitor';
+          window._supportActiveAdminThreadId = null;
+          if (typeof showToast === 'function') {
+            showToast('Qeybta Maamulka waxaa furan kara oo keliya Admin-ka soo galay.', 'warning');
+          }
+          window.renderSupportChatWidget();
+          return;
+        }
         window._supportChatMode = window._supportChatMode === 'admin' ? 'visitor' : 'admin';
         window._supportActiveAdminThreadId = null;
         window.renderSupportChatWidget();
@@ -24370,6 +25071,32 @@ xmlns="http://www.w3.org/TR/REC-html40">
         const visitorId = existing && existing.id ? existing.id : ('vis_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
         window._supportSessionClosedNotice = false;
         saveVisitorProfile({ id: visitorId, name, contact });
+        const threads = loadSupportThreads().slice();
+        const now = new Date().toISOString();
+        let thread = threads.find(t => t.id === visitorId);
+        if (!thread) {
+          thread = {
+            id: visitorId,
+            senderName: name,
+            contact: contact || '',
+            status: 'open',
+            unreadForAdmin: 1,
+            lastSeenVisitor: now,
+            updatedAt: now,
+            typingBy: '',
+            typingAt: '',
+            messages: [{ sender: 'system', text: `${name} ayaa ku soo biiray Live Chat-ka.`, time: now }]
+          };
+          threads.unshift(thread);
+        } else {
+          thread.senderName = name;
+          thread.contact = contact || thread.contact || '';
+          thread.status = 'open';
+          thread.lastSeenVisitor = now;
+          thread.updatedAt = now;
+          thread.unreadForAdmin = (Number(thread.unreadForAdmin) || 0) + 1;
+        }
+        saveSupportThreads(threads);
         window.renderSupportChatWidget();
         setTimeout(() => {
           const msgInput = document.getElementById('support-visitor-msg-input');
@@ -24406,6 +25133,10 @@ xmlns="http://www.w3.org/TR/REC-html40">
         if (!Array.isArray(thread.messages)) thread.messages = [];
         thread.messages.push({ sender: 'visitor', text, time: now });
         thread.updatedAt = now;
+        thread.lastSeenVisitor = now;
+        thread.status = 'open';
+        thread.typingBy = '';
+        thread.typingAt = '';
         thread.unreadForAdmin = (Number(thread.unreadForAdmin) || 0) + 1;
         saveSupportThreads(threads);
         if (input) input.value = '';
@@ -24441,6 +25172,9 @@ xmlns="http://www.w3.org/TR/REC-html40">
         if (!Array.isArray(thread.messages)) thread.messages = [];
         thread.messages.push({ sender: 'admin', text, time: now });
         thread.updatedAt = now;
+        thread.lastSeenAdmin = now;
+        thread.typingBy = '';
+        thread.typingAt = '';
         thread.unreadForAdmin = 0;
         saveSupportThreads(threads);
         if (input) input.value = '';
@@ -24634,7 +25368,8 @@ xmlns="http://www.w3.org/TR/REC-html40">
         const toggleBtn = document.getElementById('support-mode-toggle-btn');
         if (!body || !footer) return;
 
-        const isAdmin = window._supportChatMode === 'admin';
+        window.syncSupportAdminVisibility();
+        const isAdmin = window._supportChatMode === 'admin' && canAccessSupportAdminInbox();
         if (toggleBtn) toggleBtn.textContent = isAdmin ? 'Booqdaha' : 'Maamulka';
         if (subtitle) subtitle.textContent = isAdmin ? 'Fariimaha dadka ku soo xiriiray' : 'La hadal maamulka si toos ah';
 
@@ -24655,7 +25390,10 @@ xmlns="http://www.w3.org/TR/REC-html40">
                 </button>
                 <div class="flex items-center gap-2 min-w-0">
                   <div class="text-right min-w-0">
-                    <div class="text-xs font-bold text-slate-900 truncate">${escSupportHtml(thread.senderName)}</div>
+                    <div class="text-xs font-bold text-slate-900 truncate flex items-center justify-end gap-1">
+                      ${thread.status !== 'closed' && isSupportRecentlyActive(thread.lastSeenVisitor, 120000) ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Online"></span>` : ''}
+                      <span class="truncate">${escSupportHtml(thread.senderName)}</span>
+                    </div>
                     ${thread.contact ? `<div class="text-[10px] text-slate-500 truncate">${escSupportHtml(thread.contact)}</div>` : ''}
                   </div>
                   ${thread.status !== 'closed' ? `
@@ -24687,6 +25425,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
               ? `<div class="text-[11px] font-semibold text-slate-500 text-center py-1">Session-kan waa la xiray.</div>`
               : `
               ${window._supportVoiceError ? `<div class="text-[10px] text-rose-600 font-semibold mb-1.5">${escSupportHtml(window._supportVoiceError)}</div>` : ''}
+              ${isThreadTypingFor(thread, 'visitor') ? `<div class="text-[10px] font-bold text-indigo-600 mb-1 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span><span>${escSupportHtml(thread.senderName)} wuu qorayaa...</span></div>` : ''}
               <form onsubmit="sendAdminSupportReply(event)" class="flex items-center gap-2">
                 <button
                   type="button"
@@ -24697,7 +25436,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
                   <i class="fa-solid ${supportRecordingRole === 'admin' ? 'fa-stop' : 'fa-microphone'}"></i>
                   ${supportRecordingRole === 'admin' ? `<span id="support-rec-timer" class="font-mono text-[10px]">0:00</span>` : ''}
                 </button>
-                <input type="text" id="support-admin-reply-input" required placeholder="Qor jawaabtaada..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <input type="text" id="support-admin-reply-input" oninput="window.onSupportTypingInput('admin')" required placeholder="Qor jawaabtaada..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0">
                   <i class="fa-solid fa-paper-plane"></i>
                 </button>
@@ -24722,6 +25461,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
                 <button type="button" onclick="openAdminSupportThread('${escSupportHtml(t.id)}')" class="w-full text-left p-3 rounded-2xl bg-white hover:bg-indigo-50/60 border border-slate-200 transition-colors flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
+                      ${t.status !== 'closed' && isSupportRecentlyActive(t.lastSeenVisitor, 120000) ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Live / Online"></span>` : ''}
                       <span class="font-bold text-xs text-slate-900 truncate">${escSupportHtml(t.senderName)}</span>
                       ${t.status === 'closed' ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-200 text-slate-600">Xiran</span>` : ''}
                       ${unread > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-500 text-white">${unread}</span>` : ''}
@@ -24793,6 +25533,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
         `;
         footer.innerHTML = `
           ${window._supportVoiceError ? `<div class="text-[10px] text-rose-600 font-semibold mb-1.5">${escSupportHtml(window._supportVoiceError)}</div>` : ''}
+          ${myThread && isThreadTypingFor(myThread, 'admin') ? `<div class="text-[10px] font-bold text-emerald-600 mb-1 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>Maamulku wuu qorayaa...</span></div>` : ''}
           <form onsubmit="sendVisitorSupportMessage(event)" class="flex items-center gap-2">
             <button
               type="button"
@@ -24803,7 +25544,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
               <i class="fa-solid ${supportRecordingRole === 'visitor' ? 'fa-stop' : 'fa-microphone'}"></i>
               ${supportRecordingRole === 'visitor' ? `<span id="support-rec-timer" class="font-mono text-[10px]">0:00</span>` : ''}
             </button>
-            <input type="text" id="support-visitor-msg-input" required placeholder="Qor fariintaada..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input type="text" id="support-visitor-msg-input" oninput="window.onSupportTypingInput('visitor')" required placeholder="Qor fariintaada..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
               <i class="fa-solid fa-paper-plane"></i>
             </button>
@@ -24811,6 +25552,15 @@ xmlns="http://www.w3.org/TR/REC-html40">
         `;
         body.scrollTop = body.scrollHeight;
       };
+
+      window.addEventListener('storage', function (ev) {
+        if (ev && ev.key === SUPPORT_STORAGE_KEY && ev.newValue) {
+          try {
+            const parsed = JSON.parse(ev.newValue);
+            if (Array.isArray(parsed)) applyRemoteSupportThreads(parsed);
+          } catch (e) {}
+        }
+      });
 
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', window.updateSupportUnreadBadges);
