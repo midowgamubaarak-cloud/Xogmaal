@@ -12126,6 +12126,50 @@
       renderMeetingRoomTab(document.getElementById('ws-content-area'));
     }
 
+    function toggleMeetingRaiseHand() {
+      const data = loadMeetingData();
+      const room = data.rooms.find(r => r.id === window._activeMeetingRoomId) || data.rooms[0];
+      if (!room) return;
+      const me = getMeetingCurrentUser();
+      const now = new Date().toISOString();
+      if (!room.raisedHands || typeof room.raisedHands !== 'object') room.raisedHands = {};
+      if (!room.participants || typeof room.participants !== 'object') room.participants = {};
+      if (!Array.isArray(room.messages)) room.messages = [];
+      room.participants[me.id] = { name: me.name, role: me.role, lastSeen: now };
+      if (room.raisedHands[me.id]) {
+        delete room.raisedHands[me.id];
+        showToast('Gacantaadii waad dejisay.', 'info');
+      } else {
+        room.raisedHands[me.id] = { id: me.id, name: me.name, role: me.role, raisedAt: now };
+        showToast('Gacantaadii waa la taagay!', 'success');
+      }
+      saveMeetingData(data);
+      renderMeetingRoomTab(document.getElementById('ws-content-area'));
+    }
+
+    function lowerMeetingHand(userId) {
+      const data = loadMeetingData();
+      const room = data.rooms.find(r => r.id === window._activeMeetingRoomId) || data.rooms[0];
+      if (!room || !room.raisedHands || !room.raisedHands[userId]) return;
+      delete room.raisedHands[userId];
+      saveMeetingData(data);
+      renderMeetingRoomTab(document.getElementById('ws-content-area'));
+    }
+
+    function grantMeetingFloor(userId, userName) {
+      const data = loadMeetingData();
+      const room = data.rooms.find(r => r.id === window._activeMeetingRoomId) || data.rooms[0];
+      if (!room) return;
+      const now = new Date().toISOString();
+      if (room.raisedHands && room.raisedHands[userId]) delete room.raisedHands[userId];
+      if (!Array.isArray(room.messages)) room.messages = [];
+      room.activeSpeaker = { id: userId, name: userName, since: now };
+      room.messages.push({ id: 'fl_' + Date.now(), senderId: 'system', senderName: 'Xogmaal', type: 'system', text: `🎤 ${userName} ayaa la siiyay hadalka (Floor Granted)!`, time: now });
+      saveMeetingData(data);
+      showToast(`${userName} ayaa la siiyay hadalka!`, 'success');
+      renderMeetingRoomTab(document.getElementById('ws-content-area'));
+    }
+
     function createMeetingRoom(e) {
       e.preventDefault();
       const nameEl = document.getElementById('new-meeting-name');
@@ -12266,7 +12310,13 @@
       const me = getMeetingCurrentUser();
       const isFbLive = typeof firebaseLiveState === 'object' && firebaseLiveState && firebaseLiveState.connected;
       const participantsObj = (room.participants && typeof room.participants === 'object') ? room.participants : {};
-      const activeParticipants = Object.values(participantsObj).filter(p => p && p.lastSeen && (Date.now() - Date.parse(p.lastSeen)) < 180000);
+      const activeParticipants = Object.entries(participantsObj)
+        .filter(([pid, p]) => p && ((p.lastSeen && (Date.now() - Date.parse(p.lastSeen)) < 180000) || Boolean(room.raisedHands && room.raisedHands[pid])))
+        .map(([pid, p]) => ({ id: pid, ...p }));
+      const raisedMap = (room.raisedHands && typeof room.raisedHands === 'object') ? room.raisedHands : {};
+      const raisedQueue = Object.values(raisedMap).filter(Boolean).sort((a, b) => String(a.raisedAt || '').localeCompare(String(b.raisedAt || '')));
+      const myHandRaised = Boolean(raisedMap[me.id]);
+      const canGrantFloor = (typeof isCurrentUserSuperOrAdmin === 'function' && isCurrentUserSuperOrAdmin()) || room.createdBy === me.name;
       const jitsiRoomName = `Xogmaal-${room.id.replace(/[^a-zA-Z0-9-]/g, '')}`;
       const jitsiUrl = `https://meet.jit.si/${jitsiRoomName}#config.startWithVideoMuted=true&config.prejoinPageEnabled=false&userInfo.displayName=${encodeURIComponent(me.name)}`;
 
@@ -12284,6 +12334,9 @@
               <p class="text-xs text-slate-500 mt-0.5">Shir cod iyo qoraal ah oo dhammaan shaqaalaha u furan xitaa meelaha fog fog.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="toggleMeetingRaiseHand()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-colors ${myHandRaised ? 'bg-amber-400 hover:bg-amber-500 text-slate-950 border-amber-500 shadow-sm' : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'}">
+                <i class="fa-solid fa-hand mr-1"></i> ${myHandRaised ? 'Gacanta Deji ✋' : 'Raise Hand'}
+              </button>
               <button type="button" onclick="openNewMeetingRoomModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold">
                 <i class="fa-solid fa-plus mr-1"></i> Qol Cusub
               </button>
@@ -12311,13 +12364,22 @@
               <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 space-y-2">
                 <div class="text-[11px] font-bold uppercase text-slate-400 px-1">Shaqaalaha Online (${activeParticipants.length})</div>
                 <div class="space-y-1.5">
-                  ${activeParticipants.length > 0 ? activeParticipants.map(p => `
-                    <div class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-emerald-50/60 border border-emerald-100 text-xs">
-                      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                      <span class="font-bold text-slate-800 truncate">${escMeetingHtml(p.name)}</span>
-                      <span class="text-[10px] text-slate-500 ml-auto shrink-0">${escMeetingHtml(p.role || '')}</span>
-                    </div>
-                  `).join('') : `<div class="text-[11px] text-slate-400 px-2">Hadda shaqaale online ah ma muuqdaan.</div>`}
+                  ${activeParticipants.length > 0 ? activeParticipants.map(p => {
+                    const isHandUp = Boolean(raisedMap[p.id]);
+                    return `
+                      <div class="flex items-center gap-2 px-2 py-1.5 rounded-lg ${isHandUp ? 'bg-amber-50 border border-amber-300' : 'bg-emerald-50/60 border border-emerald-100'} text-xs">
+                        ${isHandUp
+                          ? `<span title="Gacanta wuu taagay" class="text-sm leading-none shrink-0">✋</span>`
+                          : `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>`}
+                        <span class="font-bold text-slate-800 truncate">${escMeetingHtml(p.name)}</span>
+                        <div class="ml-auto flex items-center gap-1 shrink-0">
+                          ${isHandUp && canGrantFloor ? `
+                            <button type="button" onclick="grantMeetingFloor('${escMeetingHtml(p.id)}', '${escMeetingHtml(p.name).replace(/'/g, '&#39;')}')" class="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">Sii Hadalka</button>
+                          ` : `<span class="text-[10px] text-slate-500">${escMeetingHtml(p.role || '')}</span>`}
+                        </div>
+                      </div>
+                    `;
+                  }).join('') : `<div class="text-[11px] text-slate-400 px-2">Hadda shaqaale online ah ma muuqdaan.</div>`}
                 </div>
               </div>
             </div>
