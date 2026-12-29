@@ -675,14 +675,23 @@
               <option value="de">Deutsch</option>
             </select>
           </div>
-          <button type="button" onclick="openAuthModal('login')" class="px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl shadow-sm transition-all flex items-center gap-2">
-            <i class="fa-solid fa-right-to-bracket text-indigo-600"></i>
-            <span>Log In</span>
-          </button>
-          <button type="button" onclick="openAuthModal('signup')" class="px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md shadow-indigo-600/20 transition-all flex items-center gap-2">
-            <i class="fa-solid fa-user-plus"></i>
-            <span>Sign Up</span>
-          </button>
+          <div class="relative shrink-0" id="landing-auth-menu-wrap">
+            <button type="button" id="landing-auth-menu-btn" onclick="toggleLandingAuthMenu(event)" aria-haspopup="menu" aria-expanded="false" class="px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md shadow-indigo-600/20 transition-all flex items-center gap-2 whitespace-nowrap">
+              <i class="fa-solid fa-user"></i>
+              <span>Akoon</span>
+              <i class="fa-solid fa-chevron-down text-[10px] opacity-90"></i>
+            </button>
+            <div id="landing-auth-menu-dropdown" role="menu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-2xl border border-slate-200 shadow-xl py-1.5 z-50">
+              <button type="button" role="menuitem" onclick="closeLandingAuthMenu(); openAuthModal('login');" class="w-full px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors">
+                <i class="fa-solid fa-right-to-bracket text-indigo-600 w-4 text-center"></i>
+                <span>Log In (Gal)</span>
+              </button>
+              <button type="button" role="menuitem" onclick="closeLandingAuthMenu(); openAuthModal('signup');" class="w-full px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold text-indigo-700 hover:bg-indigo-50 flex items-center gap-2.5 transition-colors border-t border-slate-100">
+                <i class="fa-solid fa-user-plus text-indigo-600 w-4 text-center"></i>
+                <span>Sign Up (Is-diiwaangeli)</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       <!-- Mobile Page Switcher -->
@@ -25975,6 +25984,30 @@ xmlns="http://www.w3.org/TR/REC-html40">
         navigator.serviceWorker.register('./sw.js').catch(function () {});
       });
     }
+  </script>
+  <script>
+    function toggleLandingAuthMenu(ev) {
+      if (ev) ev.stopPropagation();
+      var menu = document.getElementById('landing-auth-menu-dropdown');
+      var btn = document.getElementById('landing-auth-menu-btn');
+      if (!menu) return;
+      var willOpen = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !willOpen);
+      if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    }
+    function closeLandingAuthMenu() {
+      var menu = document.getElementById('landing-auth-menu-dropdown');
+      var btn = document.getElementById('landing-auth-menu-btn');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    document.addEventListener('click', function (ev) {
+      var wrap = document.getElementById('landing-auth-menu-wrap');
+      if (wrap && !wrap.contains(ev.target)) closeLandingAuthMenu();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') closeLandingAuthMenu();
+    });
   </script>
 </body>
 </html>
