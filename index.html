@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Xogmaal — Nidaamka Dhammaystiran ee Ganacsiga & Maamulka Platform-ka</title>
+  <!-- PWA Manifest & Mobile App Meta -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Xogmaal" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Plus Jakarta Sans -->
@@ -8389,14 +8398,18 @@
                 ${hasProcInvDateFilter ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">${filteredProcInv.length} / ${allProcInv.length}</span>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-2.5">
-                <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 no-print">
-                  <span class="text-[10px] font-bold text-slate-400 uppercase hidden sm:inline">Taariikh</span>
-                  <input type="date" id="proc-inventory-date-from" value="${procInvFrom}" onchange="setProcInventoryDateFilter('from', this.value)" title="Ka bilow (From)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
-                  <span class="text-slate-300 text-xs">→</span>
-                  <input type="date" id="proc-inventory-date-to" value="${procInvTo}" onchange="setProcInventoryDateFilter('to', this.value)" title="Ilaa (To)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
-                  ${hasProcInvDateFilter ? `<button type="button" onclick="clearProcInventoryDateFilter()" title="Nadiifi taariikhda" class="ml-0.5 text-slate-400 hover:text-rose-600 text-xs px-1"><i class="fa-solid fa-xmark"></i></button>` : ''}
+                <div class="inline-flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 no-print">
+                  <div class="inline-flex items-center gap-1">
+                    <label for="proc-inventory-date-from" class="text-[11px] font-extrabold text-slate-900 uppercase whitespace-nowrap">Laga bilaabo (From):</label>
+                    <input type="date" id="proc-inventory-date-from" value="${procInvFrom}" onchange="setProcInventoryDateFilter('from', this.value)" aria-label="Taariikhda bilowga (From)" title="Taariikhda bilowga (From)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
+                  </div>
+                  <div class="inline-flex items-center gap-1">
+                    <label for="proc-inventory-date-to" class="text-[11px] font-extrabold text-slate-900 uppercase whitespace-nowrap">Ilaa (To):</label>
+                    <input type="date" id="proc-inventory-date-to" value="${procInvTo}" onchange="setProcInventoryDateFilter('to', this.value)" aria-label="Taariikhda dhammaadka (To)" title="Taariikhda dhammaadka (To)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
+                  </div>
+                  ${hasProcInvDateFilter ? `<button type="button" onclick="clearProcInventoryDateFilter()" title="Nadiifi taariikhda" class="text-slate-400 hover:text-rose-600 text-xs px-1"><i class="fa-solid fa-xmark"></i></button>` : ''}
                 </div>
-                <button type="button" onclick="setProcurementSubTab('purchase')" class="text-xs font-bold text-indigo-600 hover:underline">+ Soo Iibso Alaab Cusub →</button>
+                <button type="button" onclick="setProcurementSubTab('purchase')" class="text-xs font-bold text-indigo-600 hover:underline">Iib Samee</button>
               </div>
             </div>
             <table class="w-full text-left text-sm">
@@ -8449,12 +8462,16 @@
               <p class="text-xs text-slate-500">Waad sixi kartaa (Edit), tirtiri kartaa (Delete), ama daabici kartaa (Print) rasiidh kasta.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5 self-start xl:self-center">
-              <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 no-print">
-                <span class="text-[10px] font-bold text-slate-400 uppercase hidden sm:inline">Taariikh</span>
-                <input type="date" id="pos-sales-date-from" value="${posDateFrom}" onchange="setPosSalesDateFilter('from', this.value)" title="Ka bilow (From)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
-                <span class="text-slate-300 text-xs">→</span>
-                <input type="date" id="pos-sales-date-to" value="${posDateTo}" onchange="setPosSalesDateFilter('to', this.value)" title="Ilaa (To)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
-                ${hasPosDateFilter ? `<button type="button" onclick="clearPosSalesDateFilter()" title="Nadiifi taariikhda" class="ml-0.5 text-slate-400 hover:text-rose-600 text-xs px-1"><i class="fa-solid fa-xmark"></i></button>` : ''}
+              <div class="inline-flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 no-print">
+                <div class="inline-flex items-center gap-1">
+                  <label for="pos-sales-date-from" class="text-[11px] font-extrabold text-slate-900 uppercase whitespace-nowrap">Laga bilaabo (From):</label>
+                  <input type="date" id="pos-sales-date-from" value="${posDateFrom}" onchange="setPosSalesDateFilter('from', this.value)" aria-label="Taariikhda bilowga (From)" title="Taariikhda bilowga (From)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
+                </div>
+                <div class="inline-flex items-center gap-1">
+                  <label for="pos-sales-date-to" class="text-[11px] font-extrabold text-slate-900 uppercase whitespace-nowrap">Ilaa (To):</label>
+                  <input type="date" id="pos-sales-date-to" value="${posDateTo}" onchange="setPosSalesDateFilter('to', this.value)" aria-label="Taariikhda dhammaadka (To)" title="Taariikhda dhammaadka (To)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
+                </div>
+                ${hasPosDateFilter ? `<button type="button" onclick="clearPosSalesDateFilter()" title="Nadiifi taariikhda" class="text-slate-400 hover:text-rose-600 text-xs px-1"><i class="fa-solid fa-xmark"></i></button>` : ''}
               </div>
               <span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 whitespace-nowrap">
                 ${hasPosDateFilter ? `${filteredPosTxs.length} / ${allPosTxs.length}` : allPosTxs.length} Transactions
@@ -14157,12 +14174,16 @@
               </div>
               <div class="flex flex-wrap items-center gap-2 no-print">
                 <input type="text" id="vendor-inventory-search" value="${(window._vendorInventorySearch || '').replace(/"/g, '&quot;')}" oninput="setVendorInventorySearch(this.value)" placeholder="Raadi SKU, alaab, nooc, vendor..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-48" />
-                <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 no-print">
-                  <span class="text-[10px] font-bold text-slate-400 uppercase hidden sm:inline">Taariikh</span>
-                  <input type="date" id="vendor-inventory-date-from" value="${invDateFrom}" onchange="setVendorInventoryDateFilter('from', this.value)" title="Ka bilow (From)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
-                  <span class="text-slate-300 text-xs">→</span>
-                  <input type="date" id="vendor-inventory-date-to" value="${invDateTo}" onchange="setVendorInventoryDateFilter('to', this.value)" title="Ilaa (To)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
-                  ${hasVendorInvDateFilter ? `<button type="button" onclick="clearVendorInventoryDateFilter()" title="Nadiifi taariikhda" class="ml-0.5 text-slate-400 hover:text-rose-600 text-xs px-1"><i class="fa-solid fa-xmark"></i></button>` : ''}
+                <div class="inline-flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 no-print">
+                  <div class="inline-flex items-center gap-1">
+                    <label for="vendor-inventory-date-from" class="text-[11px] font-extrabold text-slate-900 uppercase whitespace-nowrap">Laga bilaabo (From):</label>
+                    <input type="date" id="vendor-inventory-date-from" value="${invDateFrom}" onchange="setVendorInventoryDateFilter('from', this.value)" aria-label="Taariikhda bilowga (From)" title="Taariikhda bilowga (From)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
+                  </div>
+                  <div class="inline-flex items-center gap-1">
+                    <label for="vendor-inventory-date-to" class="text-[11px] font-extrabold text-slate-900 uppercase whitespace-nowrap">Ilaa (To):</label>
+                    <input type="date" id="vendor-inventory-date-to" value="${invDateTo}" onchange="setVendorInventoryDateFilter('to', this.value)" aria-label="Taariikhda dhammaadka (To)" title="Taariikhda dhammaadka (To)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none w-[118px]" />
+                  </div>
+                  ${hasVendorInvDateFilter ? `<button type="button" onclick="clearVendorInventoryDateFilter()" title="Nadiifi taariikhda" class="text-slate-400 hover:text-rose-600 text-xs px-1"><i class="fa-solid fa-xmark"></i></button>` : ''}
                 </div>
                 <div class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
                   <button type="button" onclick="setVendorInventoryFilter('all')" class="px-2.5 py-1 rounded-lg ${filterKey === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Dhammaan</button>
@@ -25948,5 +25969,12 @@ xmlns="http://www.w3.org/TR/REC-html40">
     })();
   </script>
 
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>

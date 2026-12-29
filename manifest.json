@@ -1,0 +1,26 @@
+{
+  "name": "Xogmaal — Ganacsiga & Maamulka",
+  "short_name": "Xogmaal",
+  "description": "Nidaamka dhammaystiran ee iibka (POS), bakhaarka, xisaabaadka, shaqaalaha, iyo maamulka ganacsiga.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "lang": "so",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
