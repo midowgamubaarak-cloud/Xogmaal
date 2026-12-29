@@ -1027,9 +1027,21 @@
     <!-- Workspace Main Layout -->
     <div class="flex-1 flex relative">
       
+      <!-- Mobile Sidebar Backdrop -->
+      <div id="ws-sidebar-backdrop" onclick="closeMobileSidebar()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 hidden lg:hidden no-print"></div>
+
       <!-- Sidebar Navigation -->
-      <aside id="ws-sidebar" class="fixed lg:sticky lg:top-[76px] inset-y-0 left-0 z-20 w-64 lg:h-[calc(100vh-76px)] shrink-0 bg-white border-r border-slate-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between pt-16 lg:pt-0 no-print">
-        <div class="flex-1 min-h-0 p-4 space-y-6 overflow-auto ws-sidebar-scroll">
+      <aside id="ws-sidebar" class="fixed lg:sticky lg:top-[76px] inset-y-0 left-0 z-50 lg:z-20 w-72 max-w-[85vw] lg:w-64 lg:h-[calc(100vh-76px)] shrink-0 bg-white border-r border-slate-200 shadow-2xl lg:shadow-none transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between no-print">
+        <div class="lg:hidden px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white shrink-0">
+          <div class="flex items-center gap-2 font-display font-extrabold text-sm">
+            <i class="fa-solid fa-bars text-indigo-400"></i>
+            <span>Menu-ga Xogmaal</span>
+          </div>
+          <button type="button" onclick="closeMobileSidebar()" aria-label="Xir Menu-ga" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="flex-1 min-h-0 p-4 space-y-6 overflow-y-auto overflow-x-hidden ws-sidebar-scroll">
           
           <div>
             <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Xarunta Maamulka</p>
@@ -1043,7 +1055,7 @@
 
           <div>
             <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Qaybahaaga Furan (Apps)</p>
-            <nav id="ws-active-modules-nav" class="space-y-1 min-w-max pr-2">
+            <nav id="ws-active-modules-nav" class="space-y-1 w-full">
               <!-- Populated dynamically -->
             </nav>
           </div>
@@ -3539,7 +3551,19 @@
     }
 
     function toggleMobileSidebar() {
-      document.getElementById('ws-sidebar').classList.toggle('-translate-x-full');
+      const sb = document.getElementById('ws-sidebar');
+      const bd = document.getElementById('ws-sidebar-backdrop');
+      if (!sb) return;
+      const isClosed = sb.classList.contains('-translate-x-full');
+      sb.classList.toggle('-translate-x-full', !isClosed);
+      if (bd) bd.classList.toggle('hidden', !isClosed);
+    }
+
+    function closeMobileSidebar() {
+      const sb = document.getElementById('ws-sidebar');
+      const bd = document.getElementById('ws-sidebar-backdrop');
+      if (sb) sb.classList.add('-translate-x-full');
+      if (bd) bd.classList.add('hidden');
     }
 
     function switchWorkspacePlan(planKey) {
@@ -4062,7 +4086,7 @@
         activeBtn.classList.add('bg-indigo-50', 'text-indigo-700');
       }
 
-      document.getElementById('ws-sidebar').classList.add('-translate-x-full');
+      closeMobileSidebar();
 
       const container = document.getElementById('ws-content-area');
 
