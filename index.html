@@ -536,8 +536,8 @@
           <label for="signup-plan" class="block text-xs font-bold text-slate-700 mb-1">Xirmada aad Dooratay (Subscription Plan)</label>
           <select id="signup-plan" onchange="onSignupPlanChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
             <option value="demo">Tijaabo (Demo) — Bilaash • 1 Bil (Dhammaan Modules-ka)</option>
-            <option value="normal">Normal ($19/bil — Ilaa 2 Module)</option>
-            <option value="advance">Advance ($49/bil — Ilaa 5 Module)</option>
+            <option value="normal">Normal ($19/bil — Ilaa 5 Module)</option>
+            <option value="advance">Advance ($49/bil — Ilaa 7 Module)</option>
             <option value="super" selected>Super Advance ($99/bil — Unlimited)</option>
           </select>
           <div id="signup-demo-note" class="hidden mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900">
@@ -675,6 +675,10 @@
               <option value="de">Deutsch</option>
             </select>
           </div>
+          <button type="button" id="landing-return-ws-btn" onclick="returnToMyDeviceWorkspace()" class="hidden items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md shadow-emerald-600/20 transition-all whitespace-nowrap shrink-0" title="Ku noqo workspace-kii aad ku shaqaynaysay">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Ku Noqo Workspace-kaaga</span>
+          </button>
           <div class="relative shrink-0" id="landing-auth-menu-wrap">
             <button type="button" id="landing-auth-menu-btn" onclick="toggleLandingAuthMenu(event)" aria-haspopup="menu" aria-expanded="false" class="px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md shadow-indigo-600/20 transition-all flex items-center gap-2 whitespace-nowrap">
               <i class="fa-solid fa-user"></i>
@@ -819,9 +823,9 @@
                 <span id="price-normal" class="font-display font-extrabold text-4xl text-slate-900">$19</span>
                 <span class="text-sm text-slate-500">/ bishii</span>
               </div>
-              <ul class="space-y-2.5 text-sm text-slate-700">
-                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-500 mt-0.5"></i><span>Ilaa <strong>2 Module</strong> (tusaale: Waxbarasho + Xisaabaad)</span></li>
-                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-500 mt-0.5"></i><span>Workspace gaar ah oo xogtiisu xafidan tahay</span></li>
+              <ul id="plan-features-list-normal" class="space-y-2.5 text-sm text-slate-700">
+                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-500 mt-0.5"></i><span id="plan-modules-label-normal">Ilaa <strong>5 Module</strong> (tusaale: Waxbarasho + Xisaabaad)</span></li>
+                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-500 mt-0.5"></i><span id="plan-feature2-normal">Workspace gaar ah oo xogtiisu xafidan tahay</span></li>
               </ul>
             </div>
             <button type="button" id="btn-select-normal" class="mt-6 w-full py-3 rounded-xl font-bold text-sm border border-slate-300 text-slate-700">Dooro Normal</button>
@@ -839,9 +843,9 @@
                 <span id="price-advance" class="font-display font-extrabold text-4xl text-indigo-600">$49</span>
                 <span class="text-sm text-slate-500">/ bishii</span>
               </div>
-              <ul class="space-y-2.5 text-sm text-slate-700">
-                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-indigo-600 mt-0.5"></i><span>Ilaa <strong>5 Module</strong> + POS & HR Payroll</span></li>
-                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-indigo-600 mt-0.5"></i><span>Income Statement & Trial Balance</span></li>
+              <ul id="plan-features-list-advance" class="space-y-2.5 text-sm text-slate-700">
+                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-indigo-600 mt-0.5"></i><span id="plan-modules-label-advance">Ilaa <strong>7 Module</strong> + POS & HR Payroll</span></li>
+                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-indigo-600 mt-0.5"></i><span id="plan-feature2-advance">Income Statement & Trial Balance</span></li>
               </ul>
             </div>
             <button type="button" id="btn-select-advance" class="mt-6 w-full py-3 rounded-xl font-bold text-sm border border-slate-300 text-slate-700">Dooro Advance</button>
@@ -859,9 +863,9 @@
                 <span id="price-super" class="font-display font-extrabold text-4xl text-amber-400">$99</span>
                 <span class="text-sm text-slate-400">/ bishii</span>
               </div>
-              <ul class="space-y-2.5 text-sm text-slate-200">
-                <li class="flex items-start gap-2"><i class="fa-solid fa-crown text-amber-400 mt-0.5"></i><span><strong>Dhammaan Modules-ka</strong> + Custom Builder</span></li>
-                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-400 mt-0.5"></i><span>Full Financial Statements (TB, P&L & Balance Sheet)</span></li>
+              <ul id="plan-features-list-super" class="space-y-2.5 text-sm text-slate-200">
+                <li class="flex items-start gap-2"><i class="fa-solid fa-crown text-amber-400 mt-0.5"></i><span id="plan-modules-label-super"><strong>Dhammaan Modules-ka</strong> + Custom Builder</span></li>
+                <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-400 mt-0.5"></i><span id="plan-feature2-super">Full Financial Statements (TB, P&L & Balance Sheet)</span></li>
               </ul>
             </div>
             <button type="button" id="btn-select-super" class="mt-6 w-full py-3 rounded-xl font-bold text-sm bg-amber-400 text-slate-950">La Doortay: Super Advance ✓</button>
@@ -955,7 +959,7 @@
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <span id="ws-org-name" class="font-display font-bold text-sm sm:text-base leading-tight text-white">Hilaac Trading & Tech Co.</span>
+                <span id="ws-org-name" translate="no" class="notranslate font-display font-bold text-sm sm:text-base leading-tight text-white">Hilaac Trading & Tech Co.</span>
                 <span id="ws-rtdb-status-badge" onclick="openPlatformAdminModal()" title="Auto-Saved in LocalStorage + IndexedDB + Firebase Cloud" class="cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap shrink-0">
                   <i class="fa-solid fa-circle-check text-emerald-400"></i>
                   <span id="ws-rtdb-status-text">Auto-Saved ✓</span>
@@ -1071,6 +1075,10 @@
           <button type="button" onclick="openFinancialReportDirect('income_statement')" class="mt-2.5 w-full py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all">
             Eeg Financial Statements
           </button>
+          <button type="button" id="sidebar-company-data-btn" onclick="openCompanyDataToolsModal()" class="hidden mt-2 w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all items-center justify-center gap-1.5">
+            <i class="fa-solid fa-database"></i>
+            <span>Backup &amp; Export</span>
+          </button>
         </div>
       </aside>
 
@@ -1093,6 +1101,7 @@
     // -----------------------------------------------------------------------
     const XOGMAAL_LOCAL_STORAGE_KEY = 'XOGMAAL_PERMANENT_DB_V3';
     const XOGMAAL_SESSION_OPEN_KEY = 'XOGMAAL_WORKSPACE_OPEN_V3';
+    const XOGMAAL_DEVICE_SESSION_KEY = 'XOGMAAL_DEVICE_ACTIVE_SESSION_V1';
     const XOGMAAL_FB_CONFIG_KEY = 'XOGMAAL_FIREBASE_CLOUD_CONFIG_V1';
     const XOGMAAL_ORACLE_CONFIG_KEY = 'XOGMAAL_ORACLE_CLOUD_CONFIG_V1';
     const XOGMAAL_CLOUD_PROVIDER_KEY = 'XOGMAAL_ACTIVE_CLOUD_PROVIDER_V1';
@@ -1103,6 +1112,8 @@
 
     let persistSaveTimer = null;
     let isRestoringFromStorage = false;
+    let localStorageHadSavedDb = false;
+    let hasUnsyncedLocalDataChange = false;
 
     const XOGMAAL_CLIENT_ID = (() => {
       try {
@@ -1122,6 +1133,7 @@
       engine: 'rtdb', // 'rtdb' | 'firestore'
       rtdbOnline: false,
       permissionError: false,
+      remoteHydrated: false,
       app: null,
       auth: null,
       db: null,
@@ -1137,6 +1149,7 @@
     let oracleLiveState = {
       connected: false,
       errorMessage: '',
+      remoteHydrated: false,
       apiUrl: '',
       apiToken: '',
       stateKey: 'global_state_v1',
@@ -1366,6 +1379,7 @@
         selectedAccessUserId: appState.selectedAccessUserId,
         revealedPasswords: appState.revealedPasswords || {},
         companyBilling: appState.companyBilling || {},
+        customPlans: appState.customPlans || null,
         rtdbConfig: appState.rtdbConfig || {},
         platformAdmin: { ...(appState.platformAdmin || {}), authenticated: false },
         companies: appState.companies || [],
@@ -1399,6 +1413,7 @@
           appState.lastModifiedAt = Date.now();
           appState.lastModifiedBy = XOGMAAL_CLIENT_ID;
           appState.syncRevision = (Number(appState.syncRevision) || 0) + 1;
+          hasUnsyncedLocalDataChange = true;
         }
         const fullState = buildFullPersistentState();
         const serialized = JSON.stringify(fullState);
@@ -1432,9 +1447,9 @@
         }
 
         if (!skipCloudPush && !firebaseLiveState.isApplyingRemote && !oracleLiveState.isApplyingRemote) {
-          if (activeProvider === 'oracle' && oracleLiveState.connected) {
+          if (activeProvider === 'oracle' && oracleLiveState.connected && oracleLiveState.remoteHydrated) {
             pushToOracleCloud(fullState);
-          } else if (activeProvider === 'firebase' && firebaseLiveState.connected) {
+          } else if (activeProvider === 'firebase' && firebaseLiveState.connected && firebaseLiveState.remoteHydrated) {
             pushToFirebaseCloud(fullState);
           }
         }
@@ -1464,17 +1479,30 @@
         if (parsedTime > 0) appState.lastModifiedAt = parsedTime;
         if (saved.lastModifiedBy) appState.lastModifiedBy = saved.lastModifiedBy;
         if (saved.syncRevision !== undefined) appState.syncRevision = Number(saved.syncRevision) || 0;
+        const isRemoteCloudApply = Boolean(firebaseLiveState.isApplyingRemote || oracleLiveState.isApplyingRemote);
+        const deviceSessionNow = (typeof getDeviceActiveSession === 'function') ? getDeviceActiveSession() : null;
         if (saved.billingCycle) appState.billingCycle = saved.billingCycle;
-        if (saved.selectedPlan) appState.selectedPlan = saved.selectedPlan;
-        if (saved.activeAccountingSubTab) appState.activeAccountingSubTab = saved.activeAccountingSubTab;
-        if (saved.activeWorkspaceTab) appState.activeWorkspaceTab = saved.activeWorkspaceTab;
-        if (saved.currentSessionUserId) appState.currentSessionUserId = saved.currentSessionUserId;
-        if (saved.selectedAccessUserId) appState.selectedAccessUserId = saved.selectedAccessUserId;
+        // BADBAADO MULTI-DEVICE: Cloud sync waligii yuu uusan beddelin shirkadda, isticmaalaha,
+        // ama tab-ka uu qofku kaga shaqaynayo aaladdiisa (computer ama mobile).
+        if (!isRemoteCloudApply && !deviceSessionNow) {
+          if (saved.selectedPlan) appState.selectedPlan = saved.selectedPlan;
+          if (saved.activeAccountingSubTab) appState.activeAccountingSubTab = saved.activeAccountingSubTab;
+          if (saved.activeWorkspaceTab) appState.activeWorkspaceTab = saved.activeWorkspaceTab;
+          if (saved.currentSessionUserId) appState.currentSessionUserId = saved.currentSessionUserId;
+          if (saved.selectedAccessUserId) appState.selectedAccessUserId = saved.selectedAccessUserId;
+        }
         if (saved.revealedPasswords && typeof saved.revealedPasswords === 'object') {
           appState.revealedPasswords = saved.revealedPasswords;
         }
         if (saved.companyBilling && typeof saved.companyBilling === 'object') {
           appState.companyBilling = saved.companyBilling;
+        }
+        if (saved.customPlans && typeof saved.customPlans === 'object') {
+          appState.customPlans = saved.customPlans;
+          try {
+            localStorage.setItem(XOGMAAL_PLANS_KEY, JSON.stringify(saved.customPlans));
+          } catch (_) {}
+          if (typeof loadSavedPlanPricing === 'function') loadSavedPlanPricing();
         }
         if (saved.rtdbConfig && typeof saved.rtdbConfig === 'object') {
           appState.rtdbConfig = { ...appState.rtdbConfig, ...saved.rtdbConfig, devicePlatform: detectDevicePlatform() };
@@ -1492,56 +1520,84 @@
         if (saved.userDataById && typeof saved.userDataById === 'object') {
           appState.userDataById = saved.userDataById;
         }
-        if (saved.user && typeof saved.user === 'object') {
-          appState.user = { ...appState.user, ...saved.user };
-        }
-        if (Array.isArray(saved.enabledModules)) {
-          appState.enabledModules = saved.enabledModules;
-        }
-        if (Array.isArray(saved.customModules)) {
-          appState.customModules = saved.customModules;
-        }
-        if (Array.isArray(saved.accounts) && saved.accounts.length > 0) {
-          appState.accounts = saved.accounts;
-        }
-        if (Array.isArray(saved.journalEntries)) {
-          appState.journalEntries = saved.journalEntries;
-        }
-        if (Array.isArray(saved.posTransactions)) {
-          appState.posTransactions = saved.posTransactions;
-        }
-        if (Array.isArray(saved.posCart)) {
-          appState.posCart = saved.posCart;
-        }
-        if (Array.isArray(saved.purchaseOrders)) {
-          appState.purchaseOrders = saved.purchaseOrders;
-        }
-        if (Array.isArray(saved.inventory)) {
-          appState.inventory = saved.inventory;
-        }
-        if (Array.isArray(saved.employees)) {
-          appState.employees = saved.employees;
-        }
-        if (Array.isArray(saved.clients)) {
-          appState.clients = saved.clients;
-        }
-        if (Array.isArray(saved.vendors)) {
-          appState.vendors = saved.vendors;
-        }
-        if (Array.isArray(saved.coursesAndProjects)) {
-          appState.coursesAndProjects = saved.coursesAndProjects;
-        }
-        if (Array.isArray(saved.productionBatches)) {
-          appState.productionBatches = saved.productionBatches;
-        }
-        if (Array.isArray(saved.documents)) {
-          appState.documents = saved.documents;
-        }
-        if (Array.isArray(saved.cooperativeMembers)) {
-          appState.cooperativeMembers = saved.cooperativeMembers;
-        }
-        if (saved.serviceProvider && typeof saved.serviceProvider === 'object') {
-          appState.serviceProvider = normalizeServiceProviderData(saved.serviceProvider);
+        // Haddii xogtu ka timaaddo Cloud sync oo aaladdani leedahay shirkad u gaar ah,
+        // ku hay arrays-ka shaqada xogta shirkadda aaladdan oo keliya (userDataById[companyId]).
+        const keepDeviceCompanyData = isRemoteCloudApply && Boolean(deviceSessionNow && deviceSessionNow.companyId);
+        if (!keepDeviceCompanyData) {
+          if (saved.user && typeof saved.user === 'object') {
+            appState.user = { ...appState.user, ...saved.user };
+          }
+          if (Array.isArray(saved.enabledModules)) {
+            appState.enabledModules = saved.enabledModules;
+          }
+          if (Array.isArray(saved.customModules)) {
+            appState.customModules = saved.customModules;
+          }
+          if (Array.isArray(saved.accounts) && saved.accounts.length > 0) {
+            appState.accounts = saved.accounts;
+          }
+          if (Array.isArray(saved.journalEntries)) {
+            appState.journalEntries = saved.journalEntries;
+          }
+          if (Array.isArray(saved.posTransactions)) {
+            appState.posTransactions = saved.posTransactions;
+          }
+          if (Array.isArray(saved.posCart)) {
+            appState.posCart = saved.posCart;
+          }
+          if (Array.isArray(saved.purchaseOrders)) {
+            appState.purchaseOrders = saved.purchaseOrders;
+          }
+          if (Array.isArray(saved.inventory)) {
+            appState.inventory = saved.inventory;
+          }
+          if (Array.isArray(saved.employees)) {
+            appState.employees = saved.employees;
+          }
+          if (Array.isArray(saved.clients)) {
+            appState.clients = saved.clients;
+          }
+          if (Array.isArray(saved.vendors)) {
+            appState.vendors = saved.vendors;
+          }
+          if (Array.isArray(saved.coursesAndProjects)) {
+            appState.coursesAndProjects = saved.coursesAndProjects;
+          }
+          if (Array.isArray(saved.productionBatches)) {
+            appState.productionBatches = saved.productionBatches;
+          }
+          if (Array.isArray(saved.documents)) {
+            appState.documents = saved.documents;
+          }
+          if (Array.isArray(saved.cooperativeMembers)) {
+            appState.cooperativeMembers = saved.cooperativeMembers;
+          }
+          if (saved.serviceProvider && typeof saved.serviceProvider === 'object') {
+            appState.serviceProvider = normalizeServiceProviderData(saved.serviceProvider);
+          }
+        } else {
+          // Dib u soo akhri xogta shirkadda aaladdan si wixii ay shirkaddani beddeshay u muuqdaan
+          if (Array.isArray(saved.accounts) && saved.accounts.length > 0) {
+            appState.accounts = saved.accounts;
+          }
+          const myWs = appState.userDataById && appState.userDataById[deviceSessionNow.companyId];
+          if (myWs && typeof myWs === 'object') {
+            if (Array.isArray(myWs.enabledModules)) appState.enabledModules = [...myWs.enabledModules];
+            if (Array.isArray(myWs.customModules)) appState.customModules = JSON.parse(JSON.stringify(myWs.customModules));
+            if (Array.isArray(myWs.journalEntries)) appState.journalEntries = JSON.parse(JSON.stringify(myWs.journalEntries));
+            if (Array.isArray(myWs.posTransactions)) appState.posTransactions = JSON.parse(JSON.stringify(myWs.posTransactions));
+            if (Array.isArray(myWs.posCart)) appState.posCart = JSON.parse(JSON.stringify(myWs.posCart));
+            if (Array.isArray(myWs.purchaseOrders)) appState.purchaseOrders = JSON.parse(JSON.stringify(myWs.purchaseOrders));
+            if (Array.isArray(myWs.inventory)) appState.inventory = JSON.parse(JSON.stringify(myWs.inventory));
+            if (Array.isArray(myWs.employees)) appState.employees = JSON.parse(JSON.stringify(myWs.employees));
+            if (Array.isArray(myWs.clients)) appState.clients = JSON.parse(JSON.stringify(myWs.clients));
+            if (Array.isArray(myWs.vendors)) appState.vendors = JSON.parse(JSON.stringify(myWs.vendors));
+            if (Array.isArray(myWs.coursesAndProjects)) appState.coursesAndProjects = JSON.parse(JSON.stringify(myWs.coursesAndProjects));
+            if (Array.isArray(myWs.productionBatches)) appState.productionBatches = JSON.parse(JSON.stringify(myWs.productionBatches));
+            if (Array.isArray(myWs.documents)) appState.documents = JSON.parse(JSON.stringify(myWs.documents));
+            if (Array.isArray(myWs.cooperativeMembers)) appState.cooperativeMembers = JSON.parse(JSON.stringify(myWs.cooperativeMembers));
+            if (myWs.serviceProvider) appState.serviceProvider = normalizeServiceProviderData(myWs.serviceProvider);
+          }
         }
         return true;
       } finally {
@@ -1565,9 +1621,12 @@
       }
 
       if (restoredObj) {
+        const restoredModTime = Number(restoredObj.lastModifiedAt) || (restoredObj.savedAt ? new Date(restoredObj.savedAt).getTime() : 0);
+        localStorageHadSavedDb = restoredModTime > 0 || (Array.isArray(restoredObj.companies) && restoredObj.companies.length > 0);
         applyRestoredFullState(restoredObj);
         return restoredObj;
       }
+      localStorageHadSavedDb = false;
       return null;
     }
 
@@ -1589,6 +1648,38 @@
     // -----------------------------------------------------------------------
     const MODULES_CATALOG = [
       {
+        id: 'vendors_directory',
+        name: 'Vendors (Alaab Qeybiyeyaasha)',
+        subtitle: 'Diiwaanka, Ku Darista & Warbixinta Vendors-ka',
+        icon: 'fa-building',
+        color: 'amber',
+        minTier: 'normal',
+        tierLabel: 'Normal+',
+        shortDesc: 'Bog u gaar ah maamulka vendors-ka, diiwaangelinta vendor cusub, iyo warbixinta deymaha iyo dalabyada vendor walba.',
+        features: [
+          'Liiska buuxa ee alaab-qeybiyeyaasha (Vendors Directory)',
+          'Diiwaangelinta vendor cusub',
+          'Warbixinta Vendors-ka (POs, Iibsiga & AP)',
+          'Dokumentiska'
+        ]
+      },
+      {
+        id: 'vendors',
+        name: 'Ka Soo Iibsiga (Purchase)',
+        subtitle: 'Dalabyada, Helidda Alaabta & Deymaha (AP)',
+        icon: 'fa-truck-field',
+        color: 'amber',
+        minTier: 'normal',
+        tierLabel: 'Normal+',
+        shortDesc: 'Bog u gaar ah dalabyada soo iibsashada (Purchase Orders), helidda alaabta, bakhaarka alaabta, iyo deymaha (AP).',
+        features: [
+          'Dalab Alaab (Purchase Orders)',
+          'Hel Alaab (Receive Goods)',
+          'Bakhaarka Alaabta (Inventory)',
+          'Dalabyada & Deymaha (Payables)'
+        ]
+      },
+      {
         id: 'business',
         name: 'Macaamiisha (Customers)',
         subtitle: 'Diiwaanka, Heshiisyada & Deymaha Macaamiisha',
@@ -1602,38 +1693,6 @@
           'Ku daridda macmiil cusub oo toos ugu xiran POS-ka',
           'Warbixinta guud iyo deymaha macaamiisha (Receivables)',
           'La socodka heshiisyada iyo qiimahooda'
-        ]
-      },
-      {
-        id: 'vendors',
-        name: 'Ka Soo Iibsiga (Alaab Qeybiyeyaasha)',
-        subtitle: 'Suppliers, Dalabyada & Deymaha (AP)',
-        icon: 'fa-truck-field',
-        color: 'amber',
-        minTier: 'normal',
-        tierLabel: 'Normal+',
-        shortDesc: 'Bog u gaar ah maamulka shirkadaha alaabta laga soo iibsado, diiwaangelinta suppliers-ka, iyo la socodka deymaha (AP).',
-        features: [
-          'Liiska buuxa ee alaab-qeybiyeyaasha (Vendors Directory)',
-          'Diiwaangelinta vendor cusub oo toos ugu xiran soo iibsashada',
-          'Dalabyada soo iibsashada (Purchase Orders)',
-          'La socodka deymaha lagu leeyahay shirkadda (Payables)'
-        ]
-      },
-      {
-        id: 'accounting',
-        name: 'Xisaabaad & Maaliyad',
-        subtitle: 'Trial Balance, Income Statement & Balance Sheet',
-        icon: 'fa-file-invoice-dollar',
-        color: 'emerald',
-        minTier: 'normal',
-        tierLabel: 'Normal+',
-        shortDesc: 'Xisaabinta dakhliga, kharashka, faa’iidada, hantida, iyo deymaha oo si toos ah isku xiran.',
-        features: [
-          'Double-Entry General Journal oo toos ah',
-          'Trial Balance (Miisaanka Tijaabada)',
-          'Income Statement (Profit & Loss)',
-          'Balance Sheet (Assets, Liabilities & Equity)'
         ]
       },
       {
@@ -1685,19 +1744,19 @@
         ]
       },
       {
-        id: 'education',
-        name: 'Waxbarasho & Tababar',
-        subtitle: 'Koorsooyin, Arday & Horumar Qofeed',
-        icon: 'fa-graduation-cap',
-        color: 'sky',
+        id: 'accounting',
+        name: 'Xisaabaad & Maaliyad',
+        subtitle: 'Trial Balance, Income Statement & Balance Sheet',
+        icon: 'fa-file-invoice-dollar',
+        color: 'emerald',
         minTier: 'normal',
         tierLabel: 'Normal+',
-        shortDesc: 'Ku habboon ardayda, macallimiinta, xarumaha tababarka, iyo qof kasta oo baranaya xirfad ama koorso.',
+        shortDesc: 'Xisaabinta dakhliga, kharashka, faa’iidada, hantida, iyo deymaha oo si toos ah isku xiran.',
         features: [
-          'Diiwaangelinta koorsooyinka iyo tababarrada',
-          'Cabirka horumarka waxbarashada (%)',
-          'Qorsheynta jadwalka akhriska iyo imtixaanada',
-          'Ku habboon baahi qofeed iyo machadyo'
+          'Double-Entry General Journal oo toos ah',
+          'Trial Balance (Miisaanka Tijaabada)',
+          'Income Statement (Profit & Loss)',
+          'Balance Sheet (Assets, Liabilities & Equity)'
         ]
       },
       {
@@ -1713,6 +1772,21 @@
           'Word-like rich text editor (miis, ciwaanno, midabyo & liisas)',
           'Kaydinta iyo soo dejinta dukumiintiyada qaabka .doc (Word)',
           'Upload-gareynta heshiisyada, mashaariicda, iyo faylasha (.doc/.docx/.txt/.pdf)'
+        ]
+      },
+      {
+        id: 'cooperative',
+        name: 'Iskaashatada',
+        subtitle: 'Xubnaha, Shares-ka, Dhaxlaha & Marqaatiyaasha',
+        icon: 'fa-people-group',
+        color: 'teal',
+        minTier: 'normal',
+        tierLabel: 'Normal+',
+        shortDesc: 'Maamul xubnaha iskaashatada, lacagta saamiyada (shares), cidda dhaxleysa, marqaatiyaasha, iyo heshiisyada.',
+        features: [
+          'Diiwaangelinta xubnaha cusub iyo macluumaadka dhaxlaha',
+          'Xisaabinta wadarta lacagta shares-ka iyo saamiga (%) xubin kasta',
+          'Diiwaanka marqaatiyaasha iyo ku-xirnaanta Dukumiintiyada heshiiska'
         ]
       },
       {
@@ -1732,18 +1806,19 @@
         ]
       },
       {
-        id: 'cooperative',
-        name: 'Iskaashatada',
-        subtitle: 'Xubnaha, Shares-ka, Dhaxlaha & Marqaatiyaasha',
-        icon: 'fa-people-group',
-        color: 'teal',
+        id: 'education',
+        name: 'Waxbarasho & Tababar',
+        subtitle: 'Koorsooyin, Arday & Horumar Qofeed',
+        icon: 'fa-graduation-cap',
+        color: 'sky',
         minTier: 'normal',
         tierLabel: 'Normal+',
-        shortDesc: 'Maamul xubnaha iskaashatada, lacagta saamiyada (shares), cidda dhaxleysa, marqaatiyaasha, iyo heshiisyada.',
+        shortDesc: 'Ku habboon ardayda, macallimiinta, xarumaha tababarka, iyo qof kasta oo baranaya xirfad ama koorso.',
         features: [
-          'Diiwaangelinta xubnaha cusub iyo macluumaadka dhaxlaha',
-          'Xisaabinta wadarta lacagta shares-ka iyo saamiga (%) xubin kasta',
-          'Diiwaanka marqaatiyaasha iyo ku-xirnaanta Dukumiintiyada heshiiska'
+          'Diiwaangelinta koorsooyinka iyo tababarrada',
+          'Cabirka horumarka waxbarashada (%)',
+          'Qorsheynta jadwalka akhriska iyo imtixaanada',
+          'Ku habboon baahi qofeed iyo machadyo'
         ]
       },
       {
@@ -1890,16 +1965,16 @@
         name: 'Normal',
         monthlyPrice: 19,
         yearlyPrice: 15,
-        maxModules: 2,
-        desc: 'Ku habboon bilowga, ardayda, ama baahi qofeed — ilaa 2 module & 1 user.',
+        maxModules: 5,
+        desc: 'Ku habboon bilowga, ardayda, ama baahi qofeed — ilaa 5 module & 1 user.',
         defaultModules: ['education', 'accounting', 'meeting_room']
       },
       advance: {
         name: 'Advance',
         monthlyPrice: 49,
         yearlyPrice: 39,
-        maxModules: 5,
-        desc: 'Ganacsiyada koraya — ilaa 5 module, Income Statement, Trial Balance & ilaa 15 users.',
+        maxModules: 7,
+        desc: 'Ganacsiyada koraya — ilaa 7 module, Income Statement, Trial Balance & ilaa 15 users.',
         defaultModules: ['business', 'accounting', 'procurement', 'hr', 'meeting_room']
       },
       super: {
@@ -1908,7 +1983,7 @@
         yearlyPrice: 79,
         maxModules: 99,
         desc: 'Dhammaan Modules-ka + Full Financial Statements (Balance Sheet) + Custom Builder.',
-        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider']
+        defaultModules: ['business', 'vendors', 'vendors_directory', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider']
       },
       demo: {
         name: 'Tijaabo (Demo)',
@@ -1916,7 +1991,7 @@
         yearlyPrice: 0,
         maxModules: 99,
         desc: 'Tijaabo (Demo) 1 bil ah — dhammaan Modules-ka oo furan si aad ugu tababarato.',
-        defaultModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider', 'access_roles']
+        defaultModules: ['business', 'vendors', 'vendors_directory', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider', 'access_roles']
       }
     };
 
@@ -1963,7 +2038,7 @@
         selectedPlan: 'super',
         activeWorkspaceTab: 'overview',
         activeAccountingSubTab: 'journal',
-        enabledModules: ['business', 'vendors', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider'],
+        enabledModules: ['business', 'vendors', 'vendors_directory', 'accounting', 'procurement', 'hr', 'meeting_room', 'education', 'production', 'documentation', 'cooperative', 'service_provider'],
         customModules: [
           {
             id: 'custom_fleet',
@@ -2124,7 +2199,8 @@
       activeLedgerAccountCode: 'all',
       activeProcurementSubTab: 'pos',
       activeCustomerSubTab: 'list',
-      activeVendorSubTab: 'list',
+      activeVendorSubTab: 'order_goods',
+      activeVendorDirSubTab: 'list',
       activeHRSubTab: 'list',
       activeEduSubTab: 'list',
       activeProdSubTab: 'list',
@@ -2364,8 +2440,11 @@
 
     function getCurrentCompanyStaffUsers() {
       const currentUser = getCurrentAccessUser();
-      const compId = currentUser ? currentUser.companyId : 'comp_hilaac';
-      return (appState.accessUsers || []).filter(u => u.companyId === compId);
+      if (!currentUser) return [];
+      const activeComp = getUserCompany(currentUser);
+      const compId = currentUser.companyId || (activeComp ? activeComp.id : '');
+      if (!compId) return [currentUser];
+      return (appState.accessUsers || []).filter(u => u && u.companyId === compId);
     }
 
     function getWorkspaceStorageKeyForUser(userId) {
@@ -2439,6 +2518,10 @@
       appState.activeWorkspaceTab = 'overview';
       appState.activeAccountingSubTab = data.activeAccountingSubTab || 'journal';
       appState.enabledModules = [...(data.enabledModules || PLANS[appState.selectedPlan].defaultModules)];
+      if (appState.enabledModules.includes('vendors') && !appState.enabledModules.includes('vendors_directory')) {
+        const vIdx = appState.enabledModules.indexOf('vendors');
+        appState.enabledModules.splice(vIdx + 1, 0, 'vendors_directory');
+      }
       appState.customModules = (data.customModules || []).map(cm => ({
         ...cm,
         fields: [...(cm.fields || [])],
@@ -2771,8 +2854,15 @@
           if (saved[k] && PLANS[k]) {
             if (saved[k].monthlyPrice !== undefined) PLANS[k].monthlyPrice = Number(saved[k].monthlyPrice) || 0;
             if (saved[k].yearlyPrice !== undefined) PLANS[k].yearlyPrice = Number(saved[k].yearlyPrice) || 0;
+            if (saved[k].maxModules !== undefined) PLANS[k].maxModules = Math.max(1, Math.min(99, parseInt(saved[k].maxModules, 10) || PLANS[k].maxModules));
             PLANS[k].discountPct = Math.max(0, Math.min(90, Number(saved[k].discountPct) || 0));
             PLANS[k].discountLabel = String(saved[k].discountLabel || '').trim();
+            PLANS[k].customFeature1 = saved[k].customFeature1 !== undefined ? String(saved[k].customFeature1 || '').trim() : (PLANS[k].customFeature1 || '');
+            PLANS[k].customFeature2 = saved[k].customFeature2 !== undefined ? String(saved[k].customFeature2 || '').trim() : (PLANS[k].customFeature2 || '');
+            PLANS[k].customDesc = saved[k].customDesc !== undefined ? String(saved[k].customDesc || '').trim() : (PLANS[k].customDesc || '');
+            if (Array.isArray(saved[k].customFeatures)) {
+              PLANS[k].customFeatures = saved[k].customFeatures.map(x => String(x || '').trim()).filter(Boolean);
+            }
           }
         });
       } catch (_) {}
@@ -2793,6 +2883,45 @@
         const p = PLANS[k];
         if (!p) return;
         const eff = getEffectivePlanPrice(k, isYearly);
+        const maxMods = Number(p.maxModules) || 1;
+        const isUnlimited = maxMods >= 99;
+        const defaultFeat1Text = k === 'normal'
+          ? (isUnlimited ? 'Dhammaan Modules-ka (Unlimited)' : `Ilaa ${maxMods} Module (tusaale: Waxbarasho + Xisaabaad)`)
+          : (k === 'advance'
+              ? (isUnlimited ? 'Dhammaan Modules-ka + POS & HR Payroll' : `Ilaa ${maxMods} Module + POS & HR Payroll`)
+              : (isUnlimited ? 'Dhammaan Modules-ka + Custom Builder' : `Ilaa ${maxMods} Module + Custom Builder`));
+        const defaultFeat2Map = {
+          normal: 'Workspace gaar ah oo xogtiisu xafidan tahay',
+          advance: 'Income Statement & Trial Balance',
+          super: 'Full Financial Statements (TB, P&L & Balance Sheet)'
+        };
+        const listEl = document.getElementById(`plan-features-list-${k}`);
+        if (listEl) {
+          const linesToRender = (Array.isArray(p.customFeatures) && p.customFeatures.length > 0)
+            ? p.customFeatures
+            : [p.customFeature1 || defaultFeat1Text, p.customFeature2 || defaultFeat2Map[k] || ''].filter(Boolean);
+          listEl.innerHTML = linesToRender.map((lineText, idx) => {
+            const iconClass = k === 'super'
+              ? (idx === 0 ? 'fa-crown text-amber-400' : 'fa-circle-check text-emerald-400')
+              : (k === 'advance' ? 'fa-circle-check text-indigo-600' : 'fa-circle-check text-emerald-500');
+            return `<li class="flex items-start gap-2"><i class="fa-solid ${iconClass} mt-0.5"></i><span>${escapeProdAttr(lineText)}</span></li>`;
+          }).join('');
+        }
+        if (p.customDesc) {
+          p.desc = p.customDesc;
+        } else if (k === 'normal') {
+          p.desc = isUnlimited
+            ? 'Ku habboon bilowga, ardayda, ama baahi qofeed — dhammaan modules-ka oo furan.'
+            : `Ku habboon bilowga, ardayda, ama baahi qofeed — ilaa ${maxMods} module & 1 user.`;
+        } else if (k === 'advance') {
+          p.desc = isUnlimited
+            ? 'Ganacsiyada koraya — dhammaan modules-ka, Income Statement, Trial Balance & ilaa 15 users.'
+            : `Ganacsiyada koraya — ilaa ${maxMods} module, Income Statement, Trial Balance & ilaa 15 users.`;
+        } else if (k === 'super') {
+          p.desc = isUnlimited
+            ? 'Dhammaan Modules-ka + Full Financial Statements (Balance Sheet) + Custom Builder.'
+            : `Ilaa ${maxMods} Module + Full Financial Statements (Balance Sheet) + Custom Builder.`;
+        }
         const priceEl = document.getElementById(`price-${k}`);
         if (priceEl) {
           if (eff.disc > 0) {
@@ -2848,7 +2977,11 @@
       const planSelect = document.getElementById('signup-plan');
       if (planSelect) {
         const prevVal = planSelect.value || appState.selectedPlan || 'super';
-        const modLabel = { normal: 'Ilaa 2 Module', advance: 'Ilaa 5 Module', super: 'Unlimited' };
+        const fmtMod = (k) => {
+          const n = Number(PLANS[k] && PLANS[k].maxModules) || 1;
+          return n >= 99 ? 'Unlimited' : `Ilaa ${n} Module`;
+        };
+        const modLabel = { normal: fmtMod('normal'), advance: fmtMod('advance'), super: fmtMod('super') };
         ['normal', 'advance', 'super'].forEach(k => {
           const opt = planSelect.querySelector(`option[value="${k}"]`);
           if (!opt) return;
@@ -3464,6 +3597,8 @@
       document.documentElement.classList.remove('xogmaal-boot-ws');
       document.getElementById('landing-view').classList.add('hidden');
       document.getElementById('workspace-view').classList.remove('hidden');
+      saveDeviceActiveSession(targetTab || appState.activeWorkspaceTab || 'overview');
+      updateReturnToWorkspaceButton();
       if (isInitialRestore) {
         window.scrollTo(0, 0);
       } else {
@@ -3541,12 +3676,95 @@
       }
     });
 
+    function getDeviceActiveSession() {
+      try {
+        const raw = window.localStorage.getItem(XOGMAAL_DEVICE_SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.userId) return null;
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveDeviceActiveSession(tabOverride = null) {
+      try {
+        const userId = appState.currentSessionUserId;
+        if (!userId) return;
+        const userObj = (appState.accessUsers || []).find(u => u.id === userId) || null;
+        const compObj = userObj ? getUserCompany(userObj) : null;
+        const sessionObj = {
+          userId,
+          companyId: compObj ? compObj.id : (getWorkspaceStorageKeyForUser(userId) || ''),
+          companyName: compObj ? compObj.name : ((appState.user && appState.user.org) || ''),
+          activeWorkspaceTab: tabOverride || appState.activeWorkspaceTab || 'overview',
+          activeAccountingSubTab: appState.activeAccountingSubTab || 'journal',
+          updatedAt: Date.now()
+        };
+        window.localStorage.setItem(XOGMAAL_DEVICE_SESSION_KEY, JSON.stringify(sessionObj));
+      } catch (e) {}
+    }
+
+    function clearDeviceActiveSession() {
+      try {
+        window.localStorage.removeItem(XOGMAAL_DEVICE_SESSION_KEY);
+      } catch (e) {}
+    }
+
+    function updateReturnToWorkspaceButton() {
+      const btn = document.getElementById('landing-return-ws-btn');
+      if (!btn) return;
+      const sess = getDeviceActiveSession();
+      const userExists = sess && (appState.accessUsers || []).some(u => u.id === sess.userId);
+      if (sess && userExists) {
+        btn.classList.remove('hidden');
+        btn.classList.add('inline-flex');
+        const labelName = sess.companyName ? `Ku Noqo: ${sess.companyName}` : 'Ku Noqo Workspace-kaaga';
+        btn.setAttribute('title', labelName);
+      } else {
+        btn.classList.add('hidden');
+        btn.classList.remove('inline-flex');
+      }
+    }
+
+    function returnToMyDeviceWorkspace() {
+      const sess = getDeviceActiveSession();
+      if (!sess || !sess.userId) {
+        updateReturnToWorkspaceButton();
+        showToast('Ma jiro workspace kuu furnaa aaladdan. Fadlan soo gal (Log In).', 'info');
+        return;
+      }
+      const targetUser = (appState.accessUsers || []).find(u => u.id === sess.userId);
+      if (!targetUser) {
+        clearDeviceActiveSession();
+        updateReturnToWorkspaceButton();
+        showToast('Akoonkii hore lama helin. Fadlan mar kale soo gal (Log In).', 'warning');
+        return;
+      }
+      const targetComp = getUserCompany(targetUser);
+      loadUserWorkspaceData(
+        targetUser.id,
+        targetUser.fullName,
+        targetComp ? targetComp.name : (sess.companyName || ''),
+        targetUser.email || '',
+        (targetComp && targetComp.plan) || 'super'
+      );
+      if (sess.activeAccountingSubTab) {
+        appState.activeAccountingSubTab = sess.activeAccountingSubTab;
+      }
+      openWorkspaceDemo(sess.activeWorkspaceTab || 'overview', false);
+    }
+
     function backToLanding() {
+      // Kaydi bogga iyo shirkadda uu qofkani ku shaqaynayay aaladdiisa oo keliya
+      saveDeviceActiveSession(appState.activeWorkspaceTab || 'overview');
       snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
       document.documentElement.classList.remove('xogmaal-boot-ws');
       document.getElementById('workspace-view').classList.add('hidden');
       document.getElementById('landing-view').classList.remove('hidden');
       switchLandingPage(currentLandingPage || 'home', false);
+      updateReturnToWorkspaceButton();
       scheduleAutoSave(true, false);
     }
 
@@ -3611,6 +3829,17 @@
       const lockedBadgeBox = document.getElementById('ws-locked-user-badge');
       const lockedTierLabel = document.getElementById('ws-locked-tier-label');
       const nonAdminPill = document.getElementById('ws-edit-status-pill-nonadmin');
+      const companyDataBtn = document.getElementById('sidebar-company-data-btn');
+
+      if (companyDataBtn) {
+        if (isAdminSession) {
+          companyDataBtn.classList.remove('hidden');
+          companyDataBtn.classList.add('flex');
+        } else {
+          companyDataBtn.classList.add('hidden');
+          companyDataBtn.classList.remove('flex');
+        }
+      }
 
       if (adminSwitcherBox && lockedBadgeBox) {
         if (isAdminSession) {
@@ -3718,11 +3947,16 @@
           { key: 'docs', label: 'Dokumentiska', icon: 'fa-folder-open' }
         ],
         vendors: [
-          { key: 'list', label: 'Liiska Vendors-ka', icon: 'fa-building' },
-          { key: 'add', label: 'Ku Dar Vendor', icon: 'fa-plus-circle' },
           { key: 'order_goods', label: 'Dalab Alaab', icon: 'fa-clipboard-list' },
           { key: 'receive_goods', label: 'Hel Alaab', icon: 'fa-box-open' },
-          { key: 'inventory', label: 'Bakhaarka Alaabta', icon: 'fa-warehouse' }
+          { key: 'inventory', label: 'Bakhaarka Alaabta', icon: 'fa-warehouse' },
+          { key: 'orders', label: 'Dalabyada & Deymaha (AP)', icon: 'fa-file-invoice-dollar' }
+        ],
+        vendors_directory: [
+          { key: 'add', label: 'Ku Dar Vendor', icon: 'fa-plus-circle' },
+          { key: 'reports', label: 'Warbixinta Vendors-ka', icon: 'fa-chart-pie' },
+          { key: 'list', label: 'Liiska Vendors-ka', icon: 'fa-building' },
+          { key: 'docs', label: 'Dokumentiska', icon: 'fa-folder-open' }
         ],
         accounting: [
           {
@@ -3792,7 +4026,8 @@
 
     function getActiveSubTabForModule(moduleId) {
       if (moduleId === 'business') return appState.activeCustomerSubTab || 'list';
-      if (moduleId === 'vendors') return appState.activeVendorSubTab || 'list';
+      if (moduleId === 'vendors') return (appState.activeVendorSubTab && appState.activeVendorSubTab !== 'list' && appState.activeVendorSubTab !== 'add') ? appState.activeVendorSubTab : 'order_goods';
+      if (moduleId === 'vendors_directory') return appState.activeVendorDirSubTab || 'list';
       if (moduleId === 'accounting') return appState.activeAccountingSubTab || 'journal';
       if (moduleId === 'procurement') return appState.activeProcurementSubTab || 'pos';
       if (moduleId === 'hr') return appState.activeHRSubTab || 'list';
@@ -3841,6 +4076,12 @@
         } else {
           appState.activeVendorSubTab = subKey;
         }
+      } else if (moduleId === 'vendors_directory') {
+        if (subKey === 'docs') {
+          openDocumentationDirect('list');
+          return;
+        }
+        appState.activeVendorDirSubTab = subKey;
       } else if (moduleId === 'accounting') {
         if (subKey === 'vendor_orders') {
           appState.activeVendorSubTab = 'orders';
@@ -3974,9 +4215,6 @@
     function renderWorkspaceSidebarModules() {
       const nav = document.getElementById('ws-active-modules-nav');
       if (!nav) return;
-      if (Array.isArray(appState.enabledModules) && !appState.enabledModules.includes('meeting_room')) {
-        appState.enabledModules.push('meeting_room');
-      }
       const activeUser = getCurrentAccessUser();
       const activeObjs = MODULES_CATALOG.filter(m => {
         if (!appState.enabledModules.includes(m.id)) return false;
@@ -3986,10 +4224,25 @@
         return true;
       });
 
-      const orderedObjs = [
-        ...activeObjs.filter(m => m.id !== 'accounting'),
-        ...activeObjs.filter(m => m.id === 'accounting')
+      const SIDEBAR_MODULE_ORDER = [
+        'vendors_directory',
+        'vendors',
+        'business',
+        'procurement',
+        'hr',
+        'meeting_room',
+        'accounting',
+        'documentation',
+        'cooperative',
+        'production',
+        'education',
+        'service_provider'
       ];
+      const orderedObjs = [...activeObjs].sort((a, b) => {
+        const ia = SIDEBAR_MODULE_ORDER.indexOf(a.id);
+        const ib = SIDEBAR_MODULE_ORDER.indexOf(b.id);
+        return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+      });
       let html = orderedObjs.map(m => renderSidebarAccordionItem(m, 'text-indigo-600')).join('');
 
       if (appState.customModules.length > 0) {
@@ -4007,7 +4260,7 @@
       const modCountText = planInfo.maxModules === 99
         ? `${(appState.enabledModules || []).length}/∞`
         : `${(appState.enabledModules || []).length}/${planInfo.maxModules}`;
-      const userCountText = (appState.accessUsers || []).length;
+      const userCountText = getCurrentCompanyStaffUsers().length;
 
       html += `
         <div class="pt-2 space-y-0.5">
@@ -4071,7 +4324,10 @@
       if (tabId && String(tabId).startsWith('custom_')) enterCustomCloneScope(tabId);
       else restoreMainScopeArrays();
       appState.activeWorkspaceTab = tabId;
-      if (!fromSync) snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+      if (!fromSync) {
+        snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+        saveDeviceActiveSession(tabId);
+      }
 
       if (getSidebarModuleSubItems(tabId).length > 0) {
         expandedSidebarModules.add(tabId);
@@ -4101,6 +4357,7 @@
       else if (tabId === 'education' || tabId === 'production') renderEducationProductionTab(container, tabId);
       else if (tabId === 'business') renderBusinessCRMTab(container);
       else if (tabId === 'vendors') renderVendorsTab(container);
+      else if (tabId === 'vendors_directory') renderVendorsDirectoryTab(container);
       else if (tabId === 'documentation') renderDocumentationTab(container);
       else if (tabId === 'cooperative') renderCooperativeTab(container);
       else if (tabId === 'service_provider') renderServiceProviderTab(container);
@@ -4359,7 +4616,7 @@
                     <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">Statistics & Falanqaynta Shirkadda</h1>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">Live Charts</span>
                   </div>
-                  <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Aragti buuxda oo ku saabsan iibka, soo iibsiga, faa'iidada, cash flow-ga, iyo horumarka ${appState.user.org}.</p>
+                  <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Aragti buuxda oo ku saabsan iibka, soo iibsiga, faa'iidada, cash flow-ga, iyo horumarka <span translate="no" class="notranslate">${appState.user.org}</span>.</p>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2 self-start lg:self-center">
@@ -4729,7 +4986,7 @@
       container.innerHTML = `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">Guudmar — ${appState.user.org}</h1>
+            <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">Guudmar — <span translate="no" class="notranslate">${appState.user.org}</span></h1>
             <p class="text-sm text-slate-500 mt-0.5">Xogta maaliyadeed, bakhaarka, iyo dhaqdhaqaaqa workspace-kan gaarka ah (Auto-Saved).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 no-print">
@@ -5265,7 +5522,7 @@
           <div id="printable-statement" class="space-y-5">
             <div class="hidden print:flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-4">
               <div>
-                <div class="font-display font-extrabold text-xl text-slate-900">${appState.user.org}</div>
+                <div class="font-display font-extrabold text-xl text-slate-900"><span translate="no" class="notranslate">${appState.user.org}</span></div>
                 <div class="text-sm font-bold text-slate-700">${title}</div>
               </div>
               <div class="text-right text-xs text-slate-500">
@@ -5973,7 +6230,7 @@
             <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 class="font-display font-bold text-lg text-slate-900">Deynta Macaamiisha (Accounts Receivable — AR)</h2>
-                <p class="text-xs text-slate-500">${appState.user.org} • Lacagaha macaamiisha ku maqan</p>
+                <p class="text-xs text-slate-500"><span translate="no" class="notranslate">${appState.user.org}</span> • Lacagaha macaamiisha ku maqan</p>
               </div>
               <div class="relative w-full sm:w-64 no-print">
                 <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
@@ -6035,7 +6292,7 @@
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
               <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">${appState.user.org}</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-indigo-600"><span translate="no" class="notranslate">${appState.user.org}</span></span>
                 <h2 class="font-display font-extrabold text-xl text-slate-900">General Ledgers (Xisaabaadka Gaarka ah)</h2>
                 <p class="text-xs text-slate-500">Si fudud u arag dhammaan ledgers-ka, gaar ahaan <strong>Cash & Bank</strong>, <strong>Accounts Receivable</strong>, iyo <strong>Accounts Payable</strong>.</p>
               </div>
@@ -7008,7 +7265,7 @@
         <div id="printable-pos-receipt" class="space-y-4">
           <div class="flex items-start justify-between border-b-2 border-slate-900 pb-4">
             <div>
-              <div class="font-display font-extrabold text-xl text-slate-900">${appState.user.org}</div>
+              <div class="font-display font-extrabold text-xl text-slate-900"><span translate="no" class="notranslate">${appState.user.org}</span></div>
               <div class="text-xs text-slate-500">${vType.subtitle}</div>
             </div>
             <div class="text-right">
@@ -7230,7 +7487,7 @@
           <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="font-display font-bold text-lg text-slate-900">General Journal (Diiwaanka Dhaqdhaqaaqa)</h2>
-              <p class="text-xs text-slate-500">${appState.user.org} • Ka sax ama tirtir qoraallada khaldama</p>
+              <p class="text-xs text-slate-500"><span translate="no" class="notranslate">${appState.user.org}</span> • Ka sax ama tirtir qoraallada khaldama</p>
             </div>
             <div class="flex items-center gap-2.5 w-full sm:w-auto no-print">
               <div class="relative flex-1 sm:w-64">
@@ -7403,7 +7660,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">${appState.user.org}</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600"><span translate="no" class="notranslate">${appState.user.org}</span></span>
               <h2 class="font-display font-extrabold text-xl text-slate-900">Trial Balance (Miisaanka Tijaabada)</h2>
               <p class="text-xs text-slate-500">Sida ay u kala horreeyaan xisaabaadka ilaa December 2026</p>
             </div>
@@ -7451,7 +7708,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
           <div class="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">${appState.user.org}</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-600"><span translate="no" class="notranslate">${appState.user.org}</span></span>
               <h2 class="font-display font-extrabold text-2xl text-slate-900">Income Statement (Profit & Loss)</h2>
               <p class="text-xs text-slate-500">Warbixinta Dakhliga, Kharashka Alaabta (COGS), Kharashka Guud & Faa'iidada Saafiga ah</p>
             </div>
@@ -7522,7 +7779,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
           <div class="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">${appState.user.org}</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600"><span translate="no" class="notranslate">${appState.user.org}</span></span>
               <h2 class="font-display font-extrabold text-2xl text-slate-900">Balance Sheet (Miisaaniyadda Hantida & Deymaha)</h2>
               <p class="text-xs text-slate-500">Qaaciddada: <strong>Assets = Liabilities + Equity (oo ay ku jirto Net Income)</strong></p>
             </div>
@@ -10628,7 +10885,7 @@
         <div id="printable-pos-receipt" class="space-y-4">
           <div class="flex items-start justify-between border-b-2 border-slate-900 pb-4">
             <div>
-              <div class="font-display font-extrabold text-xl text-slate-900">${appState.user.org}</div>
+              <div class="font-display font-extrabold text-xl text-slate-900"><span translate="no" class="notranslate">${appState.user.org}</span></div>
               <div class="text-xs text-slate-500">Xogmaal POS — Official Sales Receipt</div>
             </div>
             <div class="text-right">
@@ -13209,8 +13466,24 @@
     // 12B. STANDALONE VENDORS / SUPPLIERS MODULE
     // -----------------------------------------------------------------------
     function setVendorSubTab(subTab) {
+      if (subTab === 'list' || subTab === 'add') {
+        appState.activeVendorDirSubTab = subTab;
+        if (!appState.enabledModules.includes('vendors_directory')) {
+          const vIdx = appState.enabledModules.indexOf('vendors');
+          if (vIdx >= 0) appState.enabledModules.splice(vIdx + 1, 0, 'vendors_directory');
+          else appState.enabledModules.push('vendors_directory');
+        }
+        switchWorkspaceTab('vendors_directory');
+        return;
+      }
       appState.activeVendorSubTab = subTab;
       renderVendorsTab(document.getElementById('ws-content-area'));
+      scheduleAutoSave();
+    }
+
+    function setVendorDirSubTab(subTab) {
+      appState.activeVendorDirSubTab = subTab;
+      renderVendorsDirectoryTab(document.getElementById('ws-content-area'));
       scheduleAutoSave();
     }
 
@@ -13239,11 +13512,15 @@
         phone,
         category
       });
-      appState.activeVendorSubTab = 'list';
-      scheduleAutoSave(true);
+      appState.activeVendorDirSubTab = 'list';
+      scheduleAutoSave(true, true);
       pushRealtimeDatabaseUpdate('add-vendor');
       showToast(`Vendor-ka ${company} waa la diiwaangeliyay!`, 'success');
-      renderVendorsTab(document.getElementById('ws-content-area'));
+      if (appState.activeWorkspaceTab === 'vendors_directory') {
+        renderVendorsDirectoryTab(document.getElementById('ws-content-area'));
+      } else {
+        switchWorkspaceTab('vendors_directory');
+      }
     }
 
     function getNextPurchaseOrderId() {
@@ -13649,7 +13926,11 @@
 
     function renderVendorsTab(container) {
       const canEditVendors = canCurrentUserEdit('vendors') || canCurrentUserEdit('procurement');
-      const sub = appState.activeVendorSubTab || 'list';
+      let sub = appState.activeVendorSubTab || 'order_goods';
+      if (sub === 'list' || sub === 'add') {
+        sub = 'order_goods';
+        appState.activeVendorSubTab = 'order_goods';
+      }
       const vendors = appState.vendors || [];
       const vendorSummaries = vendors.map(v => ({ vendor: v, sum: getJournalPartyBalanceSummary('vendor', v) }));
       const totalPayable = vendorSummaries.reduce((s, x) => s + Math.max(0, x.sum.netBalance), 0);
@@ -14355,9 +14636,9 @@
       container.innerHTML = renderModuleShell({
         icon: 'fa-truck-field',
         iconBgClass: 'amber',
-        title: 'Ka Soo Iibsiga (Alaab Qeybiyeyaasha)',
-        subtitle: 'Bog u gaar ah maamulka suppliers-ka, diiwaangelinta, dalabyada iyo deymaha (Accounts Payable).',
-        badgeText: 'Standalone Module',
+        title: 'Ka Soo Iibsiga (Purchase)',
+        subtitle: 'Bog u gaar ah dalabyada soo iibsashada, helidda alaabta, bakhaarka iyo deymaha (Accounts Payable).',
+        badgeText: 'Purchase Module',
         headerActionsHtml: `
           <button type="button" onclick="setVendorSubTab('order_goods')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold">
             <i class="fa-solid fa-clipboard-list mr-1"></i> Dalab Alaab
@@ -14365,8 +14646,6 @@
         `,
         activeKey: sub === 'purchase' ? 'order_goods' : sub,
         menuItems: [
-          { key: 'list', label: 'Liiska Vendors-ka', icon: 'fa-building', badge: vendors.length, onClick: "setVendorSubTab('list')" },
-          { key: 'add', label: 'Ku Dar Vendor', icon: 'fa-plus-circle', onClick: "setVendorSubTab('add')" },
           { key: 'order_goods', label: 'Dalab Alaab', icon: 'fa-clipboard-list', badge: purchaseOrders.length > 0 ? purchaseOrders.length : null, onClick: "setVendorSubTab('order_goods')" },
           { key: 'receive_goods', label: 'Hel Alaab', icon: 'fa-box-open', badge: purchaseOrders.filter(p => p && p.status !== 'received').length > 0 ? purchaseOrders.filter(p => p && p.status !== 'received').length : null, onClick: "setVendorSubTab('receive_goods')" },
           { key: 'inventory', label: 'Bakhaarka Alaabta', icon: 'fa-warehouse', badge: (appState.inventory || []).length > 0 ? (appState.inventory || []).length : null, onClick: "setVendorSubTab('inventory')" },
@@ -14376,6 +14655,188 @@
         bodyHtml
       });
       if (sub === 'order_goods' || sub === 'purchase') renderVendorOrderDraftList();
+    }
+
+    // -----------------------------------------------------------------------
+    // 12C. STANDALONE VENDORS DIRECTORY & REPORTS MODULE (LIKE CUSTOMERS)
+    // -----------------------------------------------------------------------
+    function renderVendorsDirectoryTab(container) {
+      if (!container) return;
+      const canEditVendors = canCurrentUserEdit('vendors') || canCurrentUserEdit('procurement');
+      const isAdmin = isCurrentUserSuperOrAdmin();
+      const sub = appState.activeVendorDirSubTab || 'list';
+      const vendors = appState.vendors || [];
+      const purchaseOrders = appState.purchaseOrders || [];
+
+      const vendorRows = vendors.map(v => {
+        const sum = getJournalPartyBalanceSummary('vendor', v);
+        const vOrders = purchaseOrders.filter(po =>
+          po && (
+            (po.vendorId && po.vendorId === v.id) ||
+            (po.vendorName && v.company && po.vendorName.toLowerCase() === v.company.toLowerCase()) ||
+            (po.vendor && v.company && po.vendor.toLowerCase() === v.company.toLowerCase())
+          )
+        );
+        const totalPurchased = vOrders.reduce((s, po) => s + (Number(po.total) || Number(po.amount) || 0), 0);
+        const payable = Math.max(0, sum.netBalance || 0);
+        return { vendor: v, sum, orderCount: vOrders.length, totalPurchased, payable };
+      });
+
+      const totalPayableAll = vendorRows.reduce((s, r) => s + r.payable, 0);
+      const totalOrdersAll = purchaseOrders.length;
+      const totalPurchasedAll = vendorRows.reduce((s, r) => s + r.totalPurchased, 0);
+
+      let bodyHtml = '';
+
+      if (sub === 'add') {
+        bodyHtml = `
+          <form onsubmit="addVendorStandalone(event)" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 max-w-2xl">
+            <h2 class="font-display font-bold text-base text-slate-900 border-b border-slate-100 pb-3">Diiwaangeli Vendor / Alaab-qeybiye Cusub</h2>
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Shirkadda / Vendor-ka *</label>
+                <input type="text" id="vnd-st-company" required placeholder="Tusaale: Al-Nuur Wholesale Co." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Qofka (Contact) *</label>
+                <input type="text" id="vnd-st-contact" required placeholder="Tusaale: Axmed Nuur" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Telefoonka *</label>
+                <input type="text" id="vnd-st-phone" required placeholder="+252 61 XXXXXXX" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Nooca Alaabta (Category)</label>
+                <input type="text" id="vnd-st-category" placeholder="Tusaale: Qalab Xafiis & IT" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+            <button type="submit" ${!canEditVendors ? 'disabled' : ''} class="px-6 py-2.5 rounded-xl ${canEditVendors ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} font-extrabold text-sm">
+              ${canEditVendors ? '+ Keydi Vendor-ka' : '<i class="fa-solid fa-lock mr-1"></i>Edit Locked'}
+            </button>
+          </form>
+        `;
+      } else if (sub === 'reports') {
+        bodyHtml = `
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-[11px] font-bold text-slate-500 uppercase">Wadarta Vendors-ka</p>
+              <p class="font-display font-extrabold text-2xl text-slate-900 mt-1">${vendors.length}</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-[11px] font-bold text-slate-500 uppercase">Dalabyada (POs)</p>
+              <p class="font-display font-extrabold text-2xl text-indigo-700 mt-1">${totalOrdersAll}</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-[11px] font-bold text-slate-500 uppercase">Wadarta Iibsiga</p>
+              <p class="font-mono font-extrabold text-xl text-emerald-700 mt-1">${formatMoney(totalPurchasedAll)}</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-[11px] font-bold text-slate-500 uppercase">Deymaha (AP)</p>
+              <p class="font-mono font-extrabold text-xl text-rose-700 mt-1">${formatMoney(totalPayableAll)}</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <h3 class="font-display font-bold text-sm text-slate-900">Warbixinta Vendor Walba</h3>
+              <button type="button" onclick="window.print()" class="no-print px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-print"></i>
+                <span>Print</span>
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-extrabold border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">ID</th>
+                    <th class="px-4 py-3">Shirkadda / Vendor</th>
+                    <th class="px-4 py-3">Qaybta</th>
+                    <th class="px-4 py-3">Telefoonka</th>
+                    <th class="px-4 py-3 text-right">Dalabyada</th>
+                    <th class="px-4 py-3 text-right">Wadarta Iibsiga</th>
+                    <th class="px-4 py-3 text-right">Deynta (AP)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${vendorRows.length > 0 ? vendorRows.map(r => `
+                    <tr class="hover:bg-amber-50/40">
+                      <td class="px-4 py-3 font-mono font-bold text-amber-700">${r.vendor.id}</td>
+                      <td class="px-4 py-3 font-bold text-slate-900">${r.vendor.company || '—'}</td>
+                      <td class="px-4 py-3 text-slate-600">${r.vendor.category || 'Supplier'}</td>
+                      <td class="px-4 py-3 font-mono text-slate-600">${r.vendor.phone || '—'}</td>
+                      <td class="px-4 py-3 text-right font-mono font-bold text-slate-800">${r.orderCount}</td>
+                      <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700">${formatMoney(r.totalPurchased)}</td>
+                      <td class="px-4 py-3 text-right font-mono font-extrabold ${r.payable > 0 ? 'text-rose-700' : 'text-emerald-700'}">${formatMoney(r.payable)}</td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Weli vendor laguma darin liiska.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="relative flex-1">
+              <input type="text" oninput="filterVendorDirectoryCards(this.value)" placeholder="Raadi vendor: magaca shirkadda, qofka ama telefoonka..." class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+            </div>
+            <button type="button" onclick="setVendorDirSubTab('add')" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shrink-0">
+              + Ku Dar Vendor Cusub
+            </button>
+          </div>
+
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${vendorRows.length > 0 ? vendorRows.map(r => {
+              const v = r.vendor;
+              return `
+                <div class="vendor-dir-card bg-white p-5 rounded-2xl border border-slate-200 hover:border-amber-400 shadow-sm space-y-2.5 transition-colors" data-search="${((v.company || '') + ' ' + (v.contact || '') + ' ' + (v.phone || '') + ' ' + (v.category || '')).toLowerCase()}">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-[11px] font-extrabold text-amber-700">${v.id}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">${v.category || 'Supplier'}</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-base text-slate-900">${v.company}</h3>
+                    <p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-user mr-1"></i>${v.contact} • <span class="font-mono">${v.phone}</span></p>
+                  </div>
+                  <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <span class="text-slate-500">AP: </span>
+                      <span class="font-mono font-bold ${r.payable > 0 ? 'text-rose-700' : 'text-emerald-700'}">${formatMoney(r.payable)}</span>
+                      <span class="text-slate-400 ml-1">(${r.orderCount} PO)</span>
+                    </div>
+                    <button type="button" onclick="openEditVendorModal('${v.id}')" ${!isAdmin ? 'disabled' : ''} class="no-print px-2.5 py-1 rounded-lg ${isAdmin ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                      <i class="fa-solid ${isAdmin ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                      <span>Edit</span>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('') : `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">Weli vendor laguma darin liiska.</div>`}
+          </div>
+        `;
+      }
+
+      container.innerHTML = renderModuleShell({
+        icon: 'fa-building',
+        iconBgClass: 'amber',
+        title: 'Vendors (Alaab Qeybiyeyaasha)',
+        subtitle: 'Maamulka liiska vendors-ka, diiwaangelinta vendor cusub iyo warbixintooda oo ka madax bannaan Purchase-ka.',
+        badgeText: 'Vendors Module',
+        headerActionsHtml: `
+          <button type="button" onclick="setVendorDirSubTab('add')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">
+            <i class="fa-solid fa-plus-circle mr-1"></i> Ku Dar Vendor
+          </button>
+        `,
+        activeKey: sub,
+        menuItems: [
+          { key: 'add', label: 'Ku Dar Vendor', icon: 'fa-plus-circle', onClick: "setVendorDirSubTab('add')" },
+          { key: 'reports', label: 'Warbixinta Vendors-ka', icon: 'fa-chart-pie', onClick: "setVendorDirSubTab('reports')" },
+          { key: 'list', label: 'Liiska Vendors-ka', icon: 'fa-building', badge: vendors.length, onClick: "setVendorDirSubTab('list')" },
+          { key: 'docs', label: 'Dokumentiska', icon: 'fa-folder-open', onClick: "openDocumentationDirect('list')" }
+        ],
+        bodyHtml
+      });
     }
 
     // -----------------------------------------------------------------------
@@ -18545,7 +19006,7 @@
             </div>
             <div>
               <h3 class="font-display font-extrabold text-lg text-slate-900">Export to Excel (.xlsx)</h3>
-              <p class="text-xs text-slate-500">Dooro qaybaha xogta ee aad rabto inaad u dhoofiso fayl Excel ah.</p>
+              <p class="text-xs text-slate-500">${(() => { const _u = typeof getCurrentAccessUser === 'function' ? getCurrentAccessUser() : null; const _c = _u && typeof getUserCompany === 'function' ? getUserCompany(_u) : null; return _c ? escapeProdAttr(_c.name) + ' — ' : ''; })()}Dooro qaybaha xogta ee aad rabto inaad u dhoofiso fayl Excel ah.</p>
             </div>
           </div>
           <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
@@ -18635,6 +19096,13 @@
         return;
       }
       const dateStamp = new Date().toISOString().slice(0, 10);
+      const activeUser = typeof getCurrentAccessUser === 'function' ? getCurrentAccessUser() : null;
+      const activeComp = activeUser && typeof getUserCompany === 'function' ? getUserCompany(activeUser) : null;
+      const safeCompSlug = String((activeComp && activeComp.name) || 'Xogmaal')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 40) || 'Xogmaal';
+      const exportFileName = `${safeCompSlug}_Export_${dateStamp}.xlsx`;
       const sheetNameMap = {
         accounts: 'Chart of Accounts', journal: 'General Journal', ledgers: 'Ledgers',
         inventory: 'Inventory', sales: 'POS Sales', purchases: 'Purchase Orders',
@@ -18642,51 +19110,275 @@
         production: 'Production', trainings: 'Trainings', projects: 'Projects_Courses'
       };
 
-      if (typeof XLSX !== 'undefined') {
-        const wb = XLSX.utils.book_new();
-        let added = 0;
-        selected.forEach(key => {
-          if (key === 'custom') {
-            (appState.customModules || []).forEach(cm => {
-              const rows = Array.isArray(cm.records) && cm.records.length > 0 ? cm.records : [{ Faallo: 'Xog madhan' }];
-              const ws = XLSX.utils.json_to_sheet(rows);
-              XLSX.utils.book_append_sheet(wb, ws, String(cm.name || 'Custom').slice(0, 30));
+      const runExportWork = () => {
+        if (typeof XLSX !== 'undefined') {
+          const wb = XLSX.utils.book_new();
+          let added = 0;
+          selected.forEach(key => {
+            if (key === 'custom') {
+              (appState.customModules || []).forEach(cm => {
+                const rows = Array.isArray(cm.records) && cm.records.length > 0 ? cm.records : [{ Faallo: 'Xog madhan' }];
+                const ws = XLSX.utils.json_to_sheet(rows);
+                XLSX.utils.book_append_sheet(wb, ws, String(cm.name || 'Custom').slice(0, 30));
+                added += 1;
+              });
+            } else {
+              const rows = buildExcelSheetRows(key);
+              const ws = XLSX.utils.json_to_sheet(rows.length > 0 ? rows : [{ Faallo: 'Wali wax xog ah kuma jiraan' }]);
+              XLSX.utils.book_append_sheet(wb, ws, (sheetNameMap[key] || key).slice(0, 30));
               added += 1;
-            });
-          } else {
-            const rows = buildExcelSheetRows(key);
-            const ws = XLSX.utils.json_to_sheet(rows.length > 0 ? rows : [{ Faallo: 'Wali wax xog ah kuma jiraan' }]);
-            XLSX.utils.book_append_sheet(wb, ws, (sheetNameMap[key] || key).slice(0, 30));
-            added += 1;
+            }
+          });
+          if (added === 0) {
+            showToast('Wax xog ah oo la soo dejiyo ma jiraan.', 'warning');
+            return;
           }
-        });
-        if (added === 0) {
-          showToast('Wax xog ah oo la soo dejiyo ma jiraan.', 'warning');
-          return;
+          XLSX.writeFile(wb, exportFileName);
+          closePosTxModal();
+          showToast(`Faylka Excel (${exportFileName}) oo leh ${added} sheet waa la soo dejiyay!`, 'success');
+        } else {
+          // Offline CSV fallback
+          const key = selected[0];
+          const rows = buildExcelSheetRows(key);
+          if (!rows.length) {
+            showToast('Qaybta la doortay wax xog ah kuma jiraan.', 'warning');
+            return;
+          }
+          const headers = Object.keys(rows[0]);
+          const csv = [headers.join(','), ...rows.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${safeCompSlug}_${key}_${dateStamp}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+          closePosTxModal();
+          showToast("SheetJS internet la'aan lama soo rari karin — CSV ayaa laguugu soo dejiyay.", "info");
         }
-        XLSX.writeFile(wb, `Xogmaal_Export_${dateStamp}.xlsx`);
-        closePosTxModal();
-        showToast(`Faylka Excel (Xogmaal_Export_${dateStamp}.xlsx) oo leh ${added} sheet waa la soo dejiyay!`, 'success');
+      };
+
+      if (typeof withMainScope === 'function') {
+        withMainScope(runExportWork);
       } else {
-        // Offline CSV fallback
-        const key = selected[0];
-        const rows = buildExcelSheetRows(key);
-        if (!rows.length) {
-          showToast('Qaybta la doortay wax xog ah kuma jiraan.', 'warning');
-          return;
-        }
-        const headers = Object.keys(rows[0]);
-        const csv = [headers.join(','), ...rows.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Xogmaal_${key}_${dateStamp}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-        closePosTxModal();
-        showToast("SheetJS internet la'aan lama soo rari karin — CSV ayaa laguugu soo dejiyay.", "info");
+        runExportWork();
       }
+    }
+
+    // -----------------------------------------------------------------------
+    // 18A-2. PER-COMPANY WORKSPACE BACKUP (.JSON), RESTORE & EXCEL EXPORT
+    // -----------------------------------------------------------------------
+    function openCompanyDataToolsModal() {
+      if (!isCurrentUserSuperOrAdmin()) {
+        showToast('Kaliya Admin-ka shirkadda ayaa geli kara Backup & Export.', 'warning');
+        return;
+      }
+      const modal = document.getElementById('pos-tx-modal');
+      const contentEl = document.getElementById('pos-tx-modal-content');
+      if (!modal || !contentEl) return;
+      const activeUser = getCurrentAccessUser();
+      const activeComp = getUserCompany(activeUser);
+      const compName = escapeProdAttr((activeComp && activeComp.name) || (appState.user && appState.user.org) || 'Shirkaddaada');
+
+      modal.classList.add('z-[90]');
+      contentEl.innerHTML = `
+        <div class="flex items-start justify-between border-b border-slate-100 pb-4 mb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-database text-lg"></i>
+            </div>
+            <div>
+              <h3 class="font-display font-extrabold text-lg text-slate-900">Backup, Restore &amp; Export</h3>
+              <p class="text-xs text-slate-500">Xogta shirkadda <strong class="text-slate-800">${compName}</strong> oo keliya</p>
+            </div>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <div class="p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-extrabold text-slate-900">Backup (.json)</p>
+              <p class="text-xs text-slate-600">Soo dejiso xogta shirkaddaada oo dhammaystiran si aad u kaydiso maalin kasta.</p>
+            </div>
+            <button type="button" onclick="downloadCompanyWorkspaceBackup()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 inline-flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-download"></i>
+              <span>Backup</span>
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/60 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-extrabold text-slate-900">Restore (.json)</p>
+              <p class="text-xs text-slate-600">Soo celi xogtii shirkaddaada adigoo soo dooranaya fayl Backup (.json) ah.</p>
+            </div>
+            <label class="cursor-pointer px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-upload"></i>
+              <span>Restore</span>
+              <input type="file" accept=".json,application/json" onchange="handleCompanyRestoreFile(event)" class="hidden" />
+            </label>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-teal-200 bg-teal-50/60 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-extrabold text-slate-900">Export to Excel (.xlsx)</p>
+              <p class="text-xs text-slate-600">U dhoofi xisaabaadka, iibka, bakhaarka, macaamiisha iyo shaqaalaha Excel.</p>
+            </div>
+            <button type="button" onclick="openExcelExportModal()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shrink-0 inline-flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Excel</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-4 mt-4 border-t border-slate-100">
+          <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Xir</button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function downloadCompanyWorkspaceBackup() {
+      if (!isCurrentUserSuperOrAdmin()) {
+        showToast('Kaliya Admin-ka shirkadda ayaa samayn kara Backup.', 'warning');
+        return;
+      }
+      const activeUser = getCurrentAccessUser();
+      const activeComp = getUserCompany(activeUser);
+      const storageKey = getWorkspaceStorageKeyForUser(appState.currentSessionUserId);
+
+      if (typeof snapshotCurrentUserWorkspaceData === 'function') {
+        snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+      }
+      const workspaceData = JSON.parse(JSON.stringify(appState.userDataById[storageKey] || {}));
+      const companyStaff = (appState.accessUsers || [])
+        .filter(u => activeComp && u.companyId === activeComp.id)
+        .map(u => ({ ...u }));
+
+      const backupPayload = {
+        format: 'xogmaal-company-backup',
+        version: '1.0',
+        exportedAt: new Date().toISOString(),
+        companyId: activeComp ? activeComp.id : storageKey,
+        companyName: activeComp ? activeComp.name : (appState.user?.org || 'Shirkad'),
+        company: activeComp ? JSON.parse(JSON.stringify(activeComp)) : null,
+        workspaceData,
+        staffUsers: companyStaff
+      };
+
+      const safeSlug = String(backupPayload.companyName)
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 40) || 'Shirkad';
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      const fileName = `Xogmaal-Backup-${safeSlug}-${stamp}.json`;
+
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Backup-ka shirkadda (${fileName}) waa la soo dejiyay!`, 'success');
+    }
+
+    function handleCompanyRestoreFile(e) {
+      if (!isCurrentUserSuperOrAdmin()) {
+        showToast('Kaliya Admin-ka shirkadda ayaa samayn kara Restore.', 'warning');
+        return;
+      }
+      const inputEl = e.target;
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+
+      const activeUser = getCurrentAccessUser();
+      const activeComp = getUserCompany(activeUser);
+      const storageKey = getWorkspaceStorageKeyForUser(appState.currentSessionUserId);
+      const currentCompId = activeComp ? activeComp.id : storageKey;
+      const currentCompName = activeComp ? activeComp.name : (appState.user?.org || 'Shirkaddaada');
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (!parsed || parsed.format !== 'xogmaal-company-backup' || !parsed.workspaceData || typeof parsed.workspaceData !== 'object') {
+            showToast('Faylkan ma aha Backup shirkad oo sax ah (xogmaal-company-backup).', 'error');
+            return;
+          }
+
+          if (parsed.companyId && parsed.companyId !== currentCompId) {
+            const proceedDifferent = confirm(
+              `Digniin: Backup-kan wuxuu ka socdaa "${parsed.companyName || parsed.companyId}". Ma hubtaa inaad xogtiisa ku soo celiso workspace-ka "${currentCompName}"?`
+            );
+            if (!proceedDifferent) return;
+          } else {
+            const proceedSame = confirm(
+              `Ma hubtaa inaad xogta "${currentCompName}" ku beddesho faylka Backup-ka "${file.name}"? (Shirkadaha kale lama taabanayo.)`
+            );
+            if (!proceedSame) return;
+          }
+
+          const restoredWs = JSON.parse(JSON.stringify(parsed.workspaceData));
+          restoredWs.ownerId = storageKey;
+          appState.userDataById[storageKey] = restoredWs;
+
+          // Reload active workspace arrays cleanly from the restored company data
+          restoreMainScopeArrays();
+          appState.selectedPlan = restoredWs.selectedPlan || appState.selectedPlan;
+          appState.activeAccountingSubTab = restoredWs.activeAccountingSubTab || 'journal';
+          appState.enabledModules = [...(restoredWs.enabledModules || (PLANS[appState.selectedPlan] ? PLANS[appState.selectedPlan].defaultModules : []))];
+          appState.customModules = (restoredWs.customModules || []).map(cm => ({
+            ...cm,
+            fields: [...(cm.fields || [])],
+            records: (cm.records || []).map(r => ({ ...r })),
+            ...(cm.data ? { data: JSON.parse(JSON.stringify(cm.data)) } : {})
+          }));
+          appState.journalEntries = (restoredWs.journalEntries || []).map(je => ({ ...je }));
+          appState.posTransactions = JSON.parse(JSON.stringify(restoredWs.posTransactions || []));
+          appState.posCart = JSON.parse(JSON.stringify(restoredWs.posCart || []));
+          appState.purchaseOrders = JSON.parse(JSON.stringify(restoredWs.purchaseOrders || []));
+          appState.inventory = (restoredWs.inventory || []).map(inv => ({ ...inv }));
+          appState.employees = (restoredWs.employees || []).map(emp => ({ ...emp }));
+          appState.clients = (restoredWs.clients || []).map(c => ({ ...c }));
+          appState.vendors = (restoredWs.vendors || []).map(v => ({ ...v }));
+          appState.coursesAndProjects = (restoredWs.coursesAndProjects || []).map(cp => ({ ...cp }));
+          appState.productionBatches = (restoredWs.productionBatches || []).map(pb => ({ ...pb }));
+          appState.documents = (restoredWs.documents || []).map(d => ({ ...d }));
+          appState.cooperativeMembers = (restoredWs.cooperativeMembers || []).map(m => ({ ...m, witnesses: Array.isArray(m.witnesses) ? m.witnesses.map(w => ({ ...w })) : [] }));
+          appState.serviceProvider = normalizeServiceProviderData(restoredWs.serviceProvider);
+
+          if (Array.isArray(parsed.staffUsers) && parsed.staffUsers.length > 0 && activeComp) {
+            const otherStaff = (appState.accessUsers || []).filter(u => u.companyId !== activeComp.id);
+            const restoredStaff = parsed.staffUsers.map(u => ({ ...u, companyId: activeComp.id }));
+            appState.accessUsers = [...otherStaff, ...restoredStaff];
+            // Ensure currentSessionUserId remains valid
+            if (!appState.accessUsers.some(u => u.id === appState.currentSessionUserId)) {
+              appState.currentSessionUserId = restoredStaff[0].id;
+            }
+          }
+
+          scheduleAutoSave(true, true);
+          if (typeof pushRealtimeDatabaseUpdate === 'function') {
+            pushRealtimeDatabaseUpdate('company-restore-json');
+          }
+          if (typeof refreshActiveUIAfterSync === 'function') {
+            refreshActiveUIAfterSync();
+          }
+          closePosTxModal();
+          showToast(`Xogta shirkadda "${currentCompName}" si guul ah ayaa loo soo celiyay!`, 'success');
+        } catch (err) {
+          console.warn('Company restore error:', err);
+          showToast('Khalad ayaa ka dhacay akhrinta faylka JSON.', 'error');
+        } finally {
+          if (inputEl) inputEl.value = '';
+        }
+      };
+      reader.readAsText(file);
     }
 
     function openSubscriptionPricingModal() {
@@ -18702,8 +19394,8 @@
               <i class="fa-solid fa-tags text-lg"></i>
             </div>
             <div>
-              <h3 class="font-display font-extrabold text-lg text-slate-900">Cusbooneysii Qiimaha &amp; Discount-ga Subscription-ka</h3>
-              <p class="text-xs text-slate-500">Isbeddel kasta si toos ah ayuu uga muuqanayaa qaybta Xirmooyinka ee bogga hore.</p>
+              <h3 class="font-display font-extrabold text-lg text-slate-900">Maamulka Xirmooyinka, Qiimaha &amp; Tirada Modules-ka</h3>
+              <p class="text-xs text-slate-500">Geli qiimaha, discount-ga, iyo tirada modules-ka loo oggol yahay xirmo kasta (99 = Unlimited).</p>
             </div>
           </div>
           <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
@@ -18717,7 +19409,7 @@
             return `
               <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
                 <div class="font-display font-extrabold text-sm text-slate-900">${escapeProdAttr(p.name)}</div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   <div>
                     <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Bisha ($)</label>
                     <input type="number" step="any" min="0" id="plan-m-${k}" value="${p.monthlyPrice}" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono font-bold" />
@@ -18725,6 +19417,10 @@
                   <div>
                     <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Sanadka ($/bil)</label>
                     <input type="number" step="any" min="0" id="plan-y-${k}" value="${p.yearlyPrice}" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-indigo-700 mb-1">Modules (1-99)</label>
+                    <input type="number" step="1" min="1" max="99" id="plan-max-${k}" value="${p.maxModules}" class="w-full px-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-xs sm:text-sm font-mono font-bold text-indigo-800" />
                   </div>
                   <div>
                     <label class="block text-[10px] font-bold uppercase text-emerald-700 mb-1">Discount (%)</label>
@@ -18735,13 +19431,34 @@
                     <input type="text" id="plan-l-${k}" value="${escapeProdAttr(p.discountLabel || '')}" placeholder="20% OFF" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm" />
                   </div>
                 </div>
+                <div class="pt-1">
+                  <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Qodobada Calaamadaha Saxda leh (✓) — hal sadar halkii qodob</label>
+                  <textarea id="plan-features-${k}" rows="3" placeholder="Ku qor hal sadar qodob kasta (tusaale: Ilaa ${p.maxModules >= 99 ? 'Unlimited' : p.maxModules + ' Module'})" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs leading-relaxed">${(() => {
+                    const def1 = k === 'normal'
+                      ? (p.maxModules >= 99 ? 'Dhammaan Modules-ka (Unlimited)' : `Ilaa ${p.maxModules} Module (tusaale: Waxbarasho + Xisaabaad)`)
+                      : (k === 'advance'
+                          ? (p.maxModules >= 99 ? 'Dhammaan Modules-ka + POS & HR Payroll' : `Ilaa ${p.maxModules} Module + POS & HR Payroll`)
+                          : (p.maxModules >= 99 ? 'Dhammaan Modules-ka + Custom Builder' : `Ilaa ${p.maxModules} Module + Custom Builder`));
+                    const def2 = k === 'normal'
+                      ? 'Workspace gaar ah oo xogtiisu xafidan tahay'
+                      : (k === 'advance' ? 'Income Statement & Trial Balance' : 'Full Financial Statements (TB, P&L & Balance Sheet)');
+                    const arr = (Array.isArray(p.customFeatures) && p.customFeatures.length > 0)
+                      ? p.customFeatures
+                      : [p.customFeature1 || def1, p.customFeature2 || def2].filter(Boolean);
+                    return escapeProdAttr(arr.join('\n'));
+                  })()}</textarea>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Sharaxaadda Hoose (Summary)</label>
+                  <input type="text" id="plan-desc-${k}" value="${escapeProdAttr(p.customDesc || '')}" placeholder="Bannaan = sharaxaadda caadiga ah" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+                </div>
               </div>
             `;
           }).join('')}
 
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Ka Noqo</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow">Keydi Qiimaha &amp; Discount</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow">Keydi Isbeddelada</button>
           </div>
         </form>
       `;
@@ -18754,23 +19471,34 @@
       ['normal', 'advance', 'super'].forEach(k => {
         const m = Math.max(0, Number(document.getElementById(`plan-m-${k}`)?.value) || 0);
         const y = Math.max(0, Number(document.getElementById(`plan-y-${k}`)?.value) || 0);
+        const maxMod = Math.max(1, Math.min(99, parseInt(document.getElementById(`plan-max-${k}`)?.value, 10) || PLANS[k].maxModules || 1));
         const d = Math.max(0, Math.min(90, Number(document.getElementById(`plan-d-${k}`)?.value) || 0));
         const l = (document.getElementById(`plan-l-${k}`)?.value || '').trim();
+        const rawFeats = document.getElementById(`plan-features-${k}`)?.value || '';
+        const customFeatures = rawFeats.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const desc = (document.getElementById(`plan-desc-${k}`)?.value || '').trim();
         PLANS[k].monthlyPrice = m;
         PLANS[k].yearlyPrice = y;
+        PLANS[k].maxModules = maxMod;
         PLANS[k].discountPct = d;
         PLANS[k].discountLabel = l;
-        payload[k] = { monthlyPrice: m, yearlyPrice: y, discountPct: d, discountLabel: l };
+        PLANS[k].customFeatures = customFeatures;
+        PLANS[k].customFeature1 = customFeatures[0] || '';
+        PLANS[k].customFeature2 = customFeatures[1] || '';
+        PLANS[k].customDesc = desc;
+        payload[k] = { monthlyPrice: m, yearlyPrice: y, maxModules: maxMod, discountPct: d, discountLabel: l, customFeatures, customFeature1: customFeatures[0] || '', customFeature2: customFeatures[1] || '', customDesc: desc };
       });
       appState.customPlans = payload;
       try {
         localStorage.setItem(XOGMAAL_PLANS_KEY, JSON.stringify(payload));
       } catch (_) {}
       updatePricingUI();
-      scheduleAutoSave(true);
+      if (typeof renderWorkspaceSidebarModules === 'function') renderWorkspaceSidebarModules();
+      if (typeof refreshActiveUIAfterSync === 'function') refreshActiveUIAfterSync();
+      scheduleAutoSave(true, true);
       pushRealtimeDatabaseUpdate('update-plan-pricing');
       closePosTxModal();
-      showToast('Qiimaha subscription-ka iyo discount-ga waa la cusbooneysiiyay — bogga hore way ka muuqdaan!', 'success');
+      showToast('Qiimaha, discount-ga, iyo tirada modules-ka xirmooyinka waa la cusbooneysiiyay!', 'success');
     }
 
     function closePlatformAdminModal() {
@@ -18791,7 +19519,7 @@
       if (userIn === expectedUser && passIn === expectedPass) {
         appState.platformAdmin.authenticated = true;
         renderPlatformAdminModalContent();
-        scheduleAutoSave(true);
+        scheduleAutoSave(true, false);
         showToast('Ku soo dhawoow Maamulka Guud ee Platform-ka Xogmaal!', 'success');
       } else if (errEl) {
         errEl.textContent = 'Username ama Password-ka Platform Super Admin waa khalad!';
@@ -19733,9 +20461,13 @@
           return;
         }
 
-        if (incomingTime > currentTime) {
+        const localIsUninitialized = !localStorageHadSavedDb && !hasUnsyncedLocalDataChange;
+        if (localIsUninitialized || currentTime === 0 || incomingTime > currentTime) {
           firebaseLiveState.lastAppliedSignature = sig;
           firebaseLiveState.isApplyingRemote = true;
+          firebaseLiveState.remoteHydrated = true;
+          localStorageHadSavedDb = true;
+          hasUnsyncedLocalDataChange = false;
           try {
             applyRestoredFullState(incoming);
             persistAllDataImmediately(true, false);
@@ -19787,9 +20519,11 @@
         }
 
         firebaseLiveState.permissionError = false;
+        firebaseLiveState.remoteHydrated = false;
         const useRtdb = Boolean(cleanConfig.databaseURL && sdk.getDatabase);
         const localSnapshot = buildFullPersistentState();
         const localTime = Number(localSnapshot.lastModifiedAt) || 0;
+        const localIsUninitialized = !localStorageHadSavedDb && !hasUnsyncedLocalDataChange;
 
         if (useRtdb) {
           const rtdb = sdk.getDatabase(app, cleanConfig.databaseURL);
@@ -19810,14 +20544,36 @@
               const remoteRaw = val.payload ? val.payload : val;
               const remoteState = typeof remoteRaw === 'string' ? JSON.parse(remoteRaw) : remoteRaw;
               const remoteTime = Number(remoteState?.lastModifiedAt) || (remoteState?.savedAt ? new Date(remoteState.savedAt).getTime() : 0);
+              const remoteHasCompanies = Array.isArray(remoteState?.companies) && remoteState.companies.length > 0;
 
-              if (Array.isArray(remoteState?.companies) && (remoteTime > localTime || localTime === 0)) {
+              // BADBAADO: Haddii aaladdu cusub tahay (localIsUninitialized), ama manual connect la sameeyay (!silent),
+              // ama xogta Firebase ay leedahay shirkado oo aysan aaladdani lahayn isbeddel offline oo dhab ah,
+              // MAR WALBA soo deji xogta Firebase — waligaa ha ku beddelin (overwrite) xogtii hore!
+              const shouldPullRemote = remoteHasCompanies && (
+                localIsUninitialized ||
+                localTime === 0 ||
+                remoteTime >= localTime ||
+                !silent ||
+                !hasUnsyncedLocalDataChange
+              );
+
+              if (shouldPullRemote) {
                 firebaseLiveState.isApplyingRemote = true;
-                applyRestoredFullState(remoteState);
-                persistAllDataImmediately(true, false);
-                refreshActiveUIAfterSync();
-                firebaseLiveState.isApplyingRemote = false;
+                try {
+                  applyRestoredFullState(remoteState);
+                  localStorageHadSavedDb = true;
+                  hasUnsyncedLocalDataChange = false;
+                  persistAllDataImmediately(true, false);
+                  refreshActiveUIAfterSync();
+                } finally {
+                  firebaseLiveState.isApplyingRemote = false;
+                }
+                firebaseLiveState.remoteHydrated = true;
+                if (!silent) {
+                  showToast(`Waxaa Firebase laga soo dejiyay ${remoteState.companies.length} shirkadood iyo xogtoodii.`, 'success');
+                }
               } else {
+                firebaseLiveState.remoteHydrated = true;
                 await sdk.rtdbSet(stateRef, {
                   payload: JSON.stringify(localSnapshot),
                   updatedAt: new Date().toISOString(),
@@ -19825,8 +20581,12 @@
                   lastModifiedBy: XOGMAAL_CLIENT_ID,
                   projectId: cleanConfig.projectId
                 });
+                hasUnsyncedLocalDataChange = false;
+                localStorageHadSavedDb = true;
               }
-            } else {
+            } else if (snap && !snap.exists()) {
+              // Database-ku run ahaantii waa maran yahay — markaas oo keliya geli xogta bilowga ah
+              firebaseLiveState.remoteHydrated = true;
               await sdk.rtdbSet(stateRef, {
                 payload: JSON.stringify(localSnapshot),
                 updatedAt: new Date().toISOString(),
@@ -19834,14 +20594,17 @@
                 lastModifiedBy: XOGMAAL_CLIENT_ID,
                 projectId: cleanConfig.projectId
               });
+              hasUnsyncedLocalDataChange = false;
+              localStorageHadSavedDb = true;
             }
           } catch (rtdbErr) {
+            firebaseLiveState.remoteHydrated = false;
             const errMsg = (rtdbErr?.message || '').toLowerCase();
             if (errMsg.includes('permission_denied') || errMsg.includes('permission denied')) {
               firebaseLiveState.permissionError = true;
               throw new Error('Permission Denied: Fadlan Firebase Console -> Realtime Database -> Rules ka dhig ".read": true iyo ".write": true.');
             }
-            console.warn('RTDB initial sync notice:', rtdbErr);
+            console.warn('RTDB initial sync notice (push paused for safety):', rtdbErr);
           }
 
           firebaseLiveState.unsubscribe = sdk.rtdbOnValue(
@@ -19913,29 +20676,53 @@
         if (snap && snap.exists() && snap.data() && snap.data().payload) {
           const remoteState = JSON.parse(snap.data().payload);
           const remoteTime = Number(remoteState?.lastModifiedAt) || (remoteState?.savedAt ? new Date(remoteState.savedAt).getTime() : 0);
-          if (Array.isArray(remoteState.companies) && (remoteTime > localTime || localTime === 0)) {
+          const remoteHasCompanies = Array.isArray(remoteState.companies) && remoteState.companies.length > 0;
+          const shouldPullRemote = remoteHasCompanies && (
+            localIsUninitialized ||
+            localTime === 0 ||
+            remoteTime >= localTime ||
+            !silent ||
+            !hasUnsyncedLocalDataChange
+          );
+
+          if (shouldPullRemote) {
             firebaseLiveState.isApplyingRemote = true;
-            applyRestoredFullState(remoteState);
-            persistAllDataImmediately(true, false);
-            refreshActiveUIAfterSync();
-            firebaseLiveState.isApplyingRemote = false;
+            try {
+              applyRestoredFullState(remoteState);
+              localStorageHadSavedDb = true;
+              hasUnsyncedLocalDataChange = false;
+              persistAllDataImmediately(true, false);
+              refreshActiveUIAfterSync();
+            } finally {
+              firebaseLiveState.isApplyingRemote = false;
+            }
+            firebaseLiveState.remoteHydrated = !isOfflineMode;
+            if (!silent) {
+              showToast(`Waxaa Firebase laga soo dejiyay ${remoteState.companies.length} shirkadood iyo xogtoodii.`, 'success');
+            }
           } else if (!isOfflineMode) {
-            sdk.setDoc(stateDocRef, {
+            firebaseLiveState.remoteHydrated = true;
+            await sdk.setDoc(stateDocRef, {
               payload: JSON.stringify(localSnapshot),
               updatedAt: new Date().toISOString(),
               lastModifiedAt: localTime || Date.now(),
               lastModifiedBy: XOGMAAL_CLIENT_ID,
               projectId: cleanConfig.projectId
             }, { merge: true }).catch(() => {});
+            hasUnsyncedLocalDataChange = false;
+            localStorageHadSavedDb = true;
           }
-        } else {
-          sdk.setDoc(stateDocRef, {
+        } else if (!isOfflineMode && snap && !snap.exists()) {
+          firebaseLiveState.remoteHydrated = true;
+          await sdk.setDoc(stateDocRef, {
             payload: JSON.stringify(localSnapshot),
             updatedAt: new Date().toISOString(),
             lastModifiedAt: localTime || Date.now(),
             lastModifiedBy: XOGMAAL_CLIENT_ID,
             projectId: cleanConfig.projectId
           }, { merge: true }).catch(() => {});
+          hasUnsyncedLocalDataChange = false;
+          localStorageHadSavedDb = true;
         }
 
         firebaseLiveState.unsubscribe = sdk.onSnapshot(
@@ -19989,7 +20776,7 @@
     }
 
     async function pushToFirebaseCloud(snapshotObj = null) {
-      if (!firebaseLiveState.connected || firebaseLiveState.isApplyingRemote) return;
+      if (!firebaseLiveState.connected || firebaseLiveState.isApplyingRemote || !firebaseLiveState.remoteHydrated) return;
       const sdk = window.XogmaalCloudSDK;
       if (!sdk) return;
 
@@ -20024,6 +20811,8 @@
 
           firebaseLiveState.permissionError = false;
           firebaseLiveState.lastCloudSync = new Date().toISOString();
+          hasUnsyncedLocalDataChange = false;
+          localStorageHadSavedDb = true;
           const statusTextEl = document.getElementById('ws-rtdb-status-text');
           if (statusTextEl) {
             const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -20113,6 +20902,7 @@
       firebaseLiveState.connected = false;
       firebaseLiveState.rtdbOnline = false;
       firebaseLiveState.permissionError = false;
+      firebaseLiveState.remoteHydrated = false;
       firebaseLiveState.app = null;
       firebaseLiveState.auth = null;
       firebaseLiveState.db = null;
@@ -20324,9 +21114,13 @@
         if (oracleLiveState.lastAppliedSignature === sig) return;
         if (incoming.lastModifiedBy === XOGMAAL_CLIENT_ID && incomingRev <= currentRev) return;
 
-        if (incomingTime > currentTime) {
+        const localIsUninitialized = !localStorageHadSavedDb && !hasUnsyncedLocalDataChange;
+        if (localIsUninitialized || currentTime === 0 || incomingTime > currentTime) {
           oracleLiveState.lastAppliedSignature = sig;
           oracleLiveState.isApplyingRemote = true;
+          oracleLiveState.remoteHydrated = true;
+          localStorageHadSavedDb = true;
+          hasUnsyncedLocalDataChange = false;
           try {
             applyRestoredFullState(incoming);
             persistAllDataImmediately(true, false);
@@ -20432,13 +21226,16 @@
       }
 
       oracleLiveState.connected = true;
+      oracleLiveState.remoteHydrated = true;
       startOraclePolling(config);
       updateFirebaseStatusIndicators();
       if (!silent) {
         showToast('Si guul ah ayaa loogu xiray Oracle Cloud API! ✓', 'success');
       }
-      // Push local snapshot once so server holds latest state if remote was empty
-      await pushToOracleCloud();
+      // Push only if this device actually has unsynced local data changes
+      if (hasUnsyncedLocalDataChange && localStorageHadSavedDb) {
+        await pushToOracleCloud();
+      }
       return true;
     }
 
@@ -20591,6 +21388,7 @@
       setBillingCycle(appState.billingCycle || 'monthly', true);
       selectPlan(appState.selectedPlan || 'super', true);
       switchLandingPage(getLandingPageFromHash(), false);
+      updateReturnToWorkspaceButton();
 
       // Si otomaatig ah ugu xir provider-ka uu maamuluhu doortay (Firebase ama Oracle Cloud API)
       const activeProvider = getActiveCloudProvider();
@@ -20734,17 +21532,17 @@
         normal: {
           badge: 'bg-slate-100 text-slate-700',
           desc: 'Ku habboon ganacsiyada yaryar ee raba qaybaha aasaasiga ah.',
-          perks: ['Ilaa 2 Module oo active ah', 'Xirmada Normal keliya ayaa furan', 'Advance & Super Advance waa Inactive']
+          perks: [PLANS.normal.maxModules >= 99 ? 'Unlimited Modules oo active ah' : `Ilaa ${PLANS.normal.maxModules} Module oo active ah`, 'Xirmada Normal keliya ayaa furan', 'Advance & Super Advance waa Inactive']
         },
         advance: {
           badge: 'bg-indigo-100 text-indigo-700',
           desc: 'Ku habboon shirkadaha koraya ee u baahan awood dheeraad ah.',
-          perks: ['Ilaa 5 Module oo active ah', 'Normal & Advance way furan yihiin', 'Super Advance waa Inactive']
+          perks: [PLANS.advance.maxModules >= 99 ? 'Unlimited Modules oo active ah' : `Ilaa ${PLANS.advance.maxModules} Module oo active ah`, 'Normal & Advance way furan yihiin', 'Super Advance waa Inactive']
         },
         super: {
           badge: 'bg-amber-100 text-amber-800',
           desc: 'Awoodda buuxda ee nidaamka Xogmaal oo aan xad lahayn.',
-          perks: ['Unlimited Modules + Custom Builder', 'Normal, Advance & Super Advance dhammaan way furan yihiin', 'Access & Roles + Maamul Buuxa']
+          perks: [PLANS.super.maxModules >= 99 ? 'Unlimited Modules + Custom Builder' : `Ilaa ${PLANS.super.maxModules} Module + Custom Builder`, 'Normal, Advance & Super Advance dhammaan way furan yihiin', 'Access & Roles + Maamul Buuxa']
         }
       };
 
@@ -20753,7 +21551,7 @@
           <div>
             <h3 class="font-display font-extrabold text-xl text-slate-900">Bedel Xirmada (Subscription Plan)</h3>
             <p class="text-xs text-slate-500 mt-0.5">
-              Shirkadda: <strong class="text-slate-800">${activeCompany ? activeCompany.name : appState.user.org}</strong> —
+              Shirkadda: <strong class="text-slate-800"><span translate="no" class="notranslate">${activeCompany ? activeCompany.name : appState.user.org}</span></strong> —
               Xirmada hadda: <strong class="text-indigo-600">${(PLANS[assignedPlan] || PLANS.normal).name}</strong>
             </p>
           </div>
@@ -20893,7 +21691,13 @@
 
     function confirmCloseCompanyWorkspace() {
       closeCloseCompanyConfirmModal();
-      backToLanding();
+      clearDeviceActiveSession();
+      document.documentElement.classList.remove('xogmaal-boot-ws');
+      document.getElementById('workspace-view').classList.add('hidden');
+      document.getElementById('landing-view').classList.remove('hidden');
+      switchLandingPage(currentLandingPage || 'home', false);
+      updateReturnToWorkspaceButton();
+      scheduleAutoSave(true, false);
       showToast('Workspace-ka shirkadda waa la xiray.', 'info');
     }
 
@@ -22077,6 +22881,21 @@ xmlns="http://www.w3.org/TR/REC-html40">
         if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return true;
         // Skip language names inside selector or brand name alone
         if (text === 'Xogmaal' || text === 'OS Platform' || text === 'Soomaali' || text === 'English' || text === 'العربية' || text === 'Français' || text === 'Español' || text === 'Deutsch') return true;
+        // Never translate registered company names (e.g. Sheegow) or active org name
+        const lowText = text.toLowerCase();
+        if (typeof appState === 'object' && appState) {
+          if (appState.user && appState.user.org && String(appState.user.org).trim().toLowerCase() === lowText) return true;
+          if (appState.orgName && String(appState.orgName).trim().toLowerCase() === lowText) return true;
+          if (appState.businessName && String(appState.businessName).trim().toLowerCase() === lowText) return true;
+          if (Array.isArray(appState.companies)) {
+            for (let i = 0; i < appState.companies.length; i++) {
+              const comp = appState.companies[i];
+              if (!comp) continue;
+              if (comp.name && String(comp.name).trim().toLowerCase() === lowText) return true;
+              if (comp.shortName && String(comp.shortName).trim().toLowerCase() === lowText) return true;
+            }
+          }
+        }
         return false;
       }
 
@@ -22242,7 +23061,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
         if (!parent) return;
         const tag = parent.tagName;
         if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'OPTION' || tag === 'TEXTAREA' || tag === 'CODE') return;
-        if (parent.closest && parent.closest('#xg-i18n-indicator')) return;
+        if (parent.closest && parent.closest('#xg-i18n-indicator, #ws-org-name, .notranslate, [translate="no"], [data-no-translate]')) return;
 
         if (typeof node.__xgOrig !== 'string') {
           node.__xgOrig = node.nodeValue;
@@ -22256,7 +23075,10 @@ xmlns="http://www.w3.org/TR/REC-html40">
           return;
         }
 
-        if (shouldSkipTranslation(norm)) return;
+        if (shouldSkipTranslation(norm)) {
+          if (node.nodeValue !== origRaw) node.nodeValue = origRaw;
+          return;
+        }
 
         // Layer 1: Instant curated dictionary
         const entry = DICT[norm];
