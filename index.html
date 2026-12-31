@@ -960,6 +960,9 @@
             <div>
               <div class="flex items-center gap-2">
                 <span id="ws-org-name" translate="no" class="notranslate font-display font-bold text-sm sm:text-base leading-tight text-white">Hilaac Trading & Tech Co.</span>
+                <button type="button" id="ws-edit-org-name-btn" onclick="openEditCompanyNameModal()" title="Bedel magaca shirkadda" aria-label="Bedel magaca shirkadda" class="hidden w-6 h-6 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 items-center justify-center transition-all shrink-0">
+                  <i class="fa-solid fa-pen text-[10px]"></i>
+                </button>
                 <span id="ws-rtdb-status-badge" onclick="openPlatformAdminModal()" title="Auto-Saved in LocalStorage + IndexedDB + Firebase Cloud" class="cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap shrink-0">
                   <i class="fa-solid fa-circle-check text-emerald-400"></i>
                   <span id="ws-rtdb-status-text">Auto-Saved ✓</span>
@@ -1077,7 +1080,7 @@
           </button>
           <button type="button" id="sidebar-company-data-btn" onclick="openCompanyDataToolsModal()" class="hidden mt-2 w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all items-center justify-center gap-1.5">
             <i class="fa-solid fa-database"></i>
-            <span>Backup &amp; Export</span>
+            <span>Backup, Restore &amp; Export</span>
           </button>
         </div>
       </aside>
@@ -1113,7 +1116,14 @@
     let persistSaveTimer = null;
     let isRestoringFromStorage = false;
     let localStorageHadSavedDb = false;
-    let hasUnsyncedLocalDataChange = false;
+    const XOGMAAL_UNSYNCED_LOCAL_KEY = 'XOGMAAL_UNSYNCED_LOCAL_V1';
+    let hasUnsyncedLocalDataChange = (() => {
+      try { return window.localStorage.getItem(XOGMAAL_UNSYNCED_LOCAL_KEY) === '1'; } catch (_) { return false; }
+    })();
+    function setHasUnsyncedLocalDataChange(flag) {
+      hasUnsyncedLocalDataChange = Boolean(flag);
+      try { window.localStorage.setItem(XOGMAAL_UNSYNCED_LOCAL_KEY, hasUnsyncedLocalDataChange ? '1' : '0'); } catch (_) {}
+    }
 
     const XOGMAAL_CLIENT_ID = (() => {
       try {
@@ -1382,6 +1392,8 @@
         customPlans: appState.customPlans || null,
         rtdbConfig: appState.rtdbConfig || {},
         platformAdmin: { ...(appState.platformAdmin || {}), authenticated: false },
+        companyModifiedAt: appState.companyModifiedAt || {},
+        deletedCompanyIds: appState.deletedCompanyIds || {},
         companies: appState.companies || [],
         accessUsers: appState.accessUsers || [],
         userDataById: appState.userDataById || {},
@@ -1410,10 +1422,23 @@
       if (isRestoringFromStorage) return;
       try {
         if (isDataMutation && !firebaseLiveState.isApplyingRemote && !oracleLiveState.isApplyingRemote) {
-          appState.lastModifiedAt = Date.now();
+          const nowTs = Date.now();
+          appState.lastModifiedAt = nowTs;
           appState.lastModifiedBy = XOGMAAL_CLIENT_ID;
           appState.syncRevision = (Number(appState.syncRevision) || 0) + 1;
-          hasUnsyncedLocalDataChange = true;
+          if (!appState.companyModifiedAt || typeof appState.companyModifiedAt !== 'object') {
+            appState.companyModifiedAt = {};
+          }
+          if (appState.currentSessionUserId && typeof getWorkspaceStorageKeyForUser === 'function') {
+            const activeStorageKey = getWorkspaceStorageKeyForUser(appState.currentSessionUserId);
+            if (activeStorageKey) {
+              appState.companyModifiedAt[activeStorageKey] = nowTs;
+              if (appState.userDataById && appState.userDataById[activeStorageKey]) {
+                appState.userDataById[activeStorageKey]._updatedAt = nowTs;
+              }
+            }
+          }
+          setHasUnsyncedLocalDataChange(true);
         }
         const fullState = buildFullPersistentState();
         const serialized = JSON.stringify(fullState);
@@ -1493,6 +1518,12 @@
         }
         if (saved.revealedPasswords && typeof saved.revealedPasswords === 'object') {
           appState.revealedPasswords = saved.revealedPasswords;
+        }
+        if (saved.companyModifiedAt && typeof saved.companyModifiedAt === 'object') {
+          appState.companyModifiedAt = { ...(appState.companyModifiedAt || {}), ...saved.companyModifiedAt };
+        }
+        if (saved.deletedCompanyIds && typeof saved.deletedCompanyIds === 'object') {
+          appState.deletedCompanyIds = { ...(appState.deletedCompanyIds || {}), ...saved.deletedCompanyIds };
         }
         if (saved.companyBilling && typeof saved.companyBilling === 'object') {
           appState.companyBilling = saved.companyBilling;
@@ -2455,6 +2486,9 @@
 
     function snapshotCurrentUserWorkspaceData(userId) {
       if (!userId) return;
+      const ownerUser = (appState.accessUsers || []).find(item => item.id === userId);
+      if (!ownerUser) return;
+      if (ownerUser.companyId && !(appState.companies || []).some(c => c.id === ownerUser.companyId)) return;
       withMainScope(() => {
       const storageKey = getWorkspaceStorageKeyForUser(userId);
       appState.userDataById[storageKey] = {
@@ -2487,8 +2521,8 @@
       });
     }
 
-    function loadUserWorkspaceData(userId, fallbackName = '', fallbackOrg = '', fallbackEmail = '', fallbackPlan = 'super') {
-      snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+    function loadUserWorkspaceData(userId, fallbackName = '', fallbackOrg = '', fallbackEmail = '', fallbackPlan = 'super', skipSnapshot = false) {
+      if (!skipSnapshot) snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
       restoreMainScopeArrays();
 
       const targetUser = (appState.accessUsers || []).find(u => u.id === userId);
@@ -3830,6 +3864,17 @@
       const lockedTierLabel = document.getElementById('ws-locked-tier-label');
       const nonAdminPill = document.getElementById('ws-edit-status-pill-nonadmin');
       const companyDataBtn = document.getElementById('sidebar-company-data-btn');
+      const editOrgNameBtn = document.getElementById('ws-edit-org-name-btn');
+
+      if (editOrgNameBtn) {
+        if (isAdminSession) {
+          editOrgNameBtn.classList.remove('hidden');
+          editOrgNameBtn.classList.add('inline-flex');
+        } else {
+          editOrgNameBtn.classList.add('hidden');
+          editOrgNameBtn.classList.remove('inline-flex');
+        }
+      }
 
       if (companyDataBtn) {
         if (isAdminSession) {
@@ -8238,8 +8283,9 @@
                           <option value="qalab" ${normalizeItemTaxCategory(item) === 'qalab' ? 'selected' : ''}>Qalab</option>
                           <option value="raashiin" ${normalizeItemTaxCategory(item) === 'raashiin' ? 'selected' : ''}>Raashiin</option>
                           <option value="bagaash" ${normalizeItemTaxCategory(item) === 'bagaash' ? 'selected' : ''}>Bagaash</option>
+                          <option value="adeeg" ${normalizeItemTaxCategory(item) === 'adeeg' ? 'selected' : ''}>Adeeg</option>
                         </select>
-                        ${isRaashiinCategory(item) || isBagaashCategory(item) ? `<select onchange="setInventoryItemPackType('${item.sku}', this.value)" ${!canEditProc ? 'disabled' : ''} title="Dooro xirxirka alaabtan" class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer focus:outline-none ${isBagaashCategory(item) ? 'bg-purple-50 border-purple-200 text-purple-800' : 'bg-amber-50 border-amber-200 text-amber-800'}">${buildPackTypeOptionsHtml(item, getItemPackType(item))}</select>` : ''}
+                        ${isRaashiinCategory(item) || isBagaashCategory(item) || isAdeegCategory(item) ? `<select onchange="setInventoryItemPackType('${item.sku}', this.value)" ${!canEditProc ? 'disabled' : ''} title="Dooro xirxirka alaabtan" class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer focus:outline-none ${isBagaashCategory(item) ? 'bg-purple-50 border-purple-200 text-purple-800' : 'bg-amber-50 border-amber-200 text-amber-800'}">${buildPackTypeOptionsHtml(item, getItemPackType(item))}</select>` : ''}
                       </div>
                     </td>
                     <td class="px-4 py-3.5">
@@ -8538,12 +8584,16 @@
                 <option value="Qalab" selected>Qalab</option>
                 <option value="Raashiin">Raashiin</option>
                 <option value="Bagaash">Bagaash</option>
+                <option value="Adeeg">Adeeg</option>
               </select>
             </div>
             <div class="flex items-center gap-1.5">
               <label for="inv-pack-type" class="font-bold text-slate-700"><i class="fa-solid fa-box-open mr-1 text-amber-600"></i>Xirxirka:</label>
               <select id="inv-pack-type" onchange="onInvPackTypeChange()" class="px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50/40 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                 <option value="xabo" selected>Xabo (1)</option>
+                <option value="bagaash_kartoon">Kartoon</option>
+                <option value="bagaash_nus_kartoon">Nus Kartoon</option>
+                <option value="bagaash_dersin">Dersin (12 Xabo)</option>
               </select>
             </div>
             <div id="inv-cfg-kg" class="hidden flex items-center gap-1.5 px-2 py-1 rounded-xl bg-amber-50 border border-amber-200">
@@ -8725,11 +8775,17 @@
                     </td>
                     <td class="px-5 py-3 text-right font-mono text-slate-600">${formatMoney(item.cost)}<span class="text-[10px] text-slate-400">/${getBaseUnitShort(item)}</span></td>
                     <td class="px-5 py-3 text-right font-mono font-bold text-emerald-700">${formatMoney(item.price)}<span class="text-[10px] text-slate-400">/${getBaseUnitShort(item)}</span></td>
-                    <td class="px-5 py-3 text-right no-print">
-                      <button type="button" onclick="openEditInventoryItemModal('${item.sku}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} title="${isCurrentUserSuperOrAdmin() ? 'Wax ka beddel' : 'Admin Only'}" class="px-2.5 py-1.5 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
-                        <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
-                        <span>Edit</span>
-                      </button>
+                    <td class="px-5 py-3 text-right no-print whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button type="button" onclick="openEditInventoryItemModal('${item.sku}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} title="${isCurrentUserSuperOrAdmin() ? 'Wax ka beddel' : 'Admin Only'}" class="px-2.5 py-1.5 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                          <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                          <span>Edit</span>
+                        </button>
+                        <button type="button" onclick="confirmDeleteInventoryItem('${item.sku}', 'procurement')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} title="${isCurrentUserSuperOrAdmin() ? 'Tirtir alaabtan' : 'Admin Only'}" class="px-2.5 py-1.5 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                          <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-trash-can' : 'fa-lock'}"></i>
+                          <span>Tirtir</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 `).join('') : `<tr><td colspan="7" class="px-5 py-8 text-center text-xs text-slate-400">${hasProcInvDateFilter ? 'Ma jirto alaab ku jirta taariikhda aad dooratay.' : 'Bakhaarku waa madhan yahay.'}</td></tr>`}
@@ -9515,10 +9571,14 @@
       return normalizeItemTaxCategory(itemOrCategory) === 'bagaash';
     }
 
+    function isAdeegCategory(itemOrCategory) {
+      return normalizeItemTaxCategory(itemOrCategory) === 'adeeg';
+    }
+
     function getItemPackType(itemOrCategory) {
       if (itemOrCategory && typeof itemOrCategory === 'object' && itemOrCategory.packType) {
         const pt = String(itemOrCategory.packType).trim().toLowerCase();
-        if (['loor', 'kartoon_kg', 'kartoon_liter', 'kartoon_xabo', 'jirgaan', 'bagaash_kartoon', 'bagaash_nus_kartoon', 'bagaash_dersin', 'bagaash_nus_dersin', 'bagaash_xabo', 'bagaash_loor', 'bagaash_caag', 'xabo'].includes(pt)) {
+        if (['loor', 'kartoon_kg', 'kartoon_liter', 'kartoon_xabo', 'jirgaan', 'bagaash_kartoon', 'bagaash_nus_kartoon', 'bagaash_dersin', 'bagaash_nus_dersin', 'bagaash_xabo', 'bagaash_loor', 'bagaash_caag', 'adeeg_hal', 'adeeg_waqti', 'adeeg_mashruuc', 'adeeg_gaadiid', 'adeeg_xirmo', 'xabo'].includes(pt)) {
           return pt;
         }
       }
@@ -9530,6 +9590,7 @@
         return 'loor';
       }
       if (isBagaashCategory(itemOrCategory)) return 'bagaash_kartoon';
+      if (isAdeegCategory(itemOrCategory)) return 'adeeg_hal';
       return 'xabo';
     }
 
@@ -9537,7 +9598,7 @@
       const pt = getItemPackType(item);
       if (pt === 'loor' || pt === 'bagaash_loor') return 50;
       if (pt === 'jirgaan' || pt === 'bagaash_caag') return 20;
-      if (pt === 'xabo' || pt === 'bagaash_xabo') return 1;
+      if (pt === 'xabo' || pt === 'bagaash_xabo' || pt === 'adeeg_hal' || pt === 'adeeg_waqti' || pt === 'adeeg_mashruuc' || pt === 'adeeg_gaadiid' || pt === 'adeeg_xirmo') return 1;
       if (pt === 'bagaash_dersin') return 12;
       if (pt === 'bagaash_nus_dersin') return 6;
       const raw = Number(item && item.packSize);
@@ -9567,6 +9628,11 @@
       if (pt === 'bagaash_xabo') return 'Xabo';
       if (pt === 'bagaash_loor') return 'Loor';
       if (pt === 'bagaash_caag') return 'Caag';
+      if (pt === 'adeeg_hal') return 'Hal Adeeg';
+      if (pt === 'adeeg_waqti') return 'Waqti (Saacad/Maalin/Bil)';
+      if (pt === 'adeeg_mashruuc') return 'Mashruuc / Qandaraas';
+      if (pt === 'adeeg_gaadiid') return 'Gaadiid / Daabul';
+      if (pt === 'adeeg_xirmo') return 'Xirmo / Package';
       if (pt === 'loor') return 'Loor (50kg)';
       return 'Xabo (1)';
     }
@@ -9585,6 +9651,16 @@
           `<option value="bagaash_caag" ${pt === 'bagaash_caag' ? 'selected' : ''}>Caag</option>`
         ].join('');
       }
+      if (norm === 'adeeg') {
+        const pt = ['adeeg_hal', 'adeeg_waqti', 'adeeg_mashruuc', 'adeeg_gaadiid', 'adeeg_xirmo'].includes(selectedPackType) ? selectedPackType : 'adeeg_hal';
+        return [
+          `<option value="adeeg_hal" ${pt === 'adeeg_hal' ? 'selected' : ''}>Hal Adeeg (1)</option>`,
+          `<option value="adeeg_waqti" ${pt === 'adeeg_waqti' ? 'selected' : ''}>Waqti (Saacad / Maalin / Bil)</option>`,
+          `<option value="adeeg_mashruuc" ${pt === 'adeeg_mashruuc' ? 'selected' : ''}>Mashruuc / Qandaraas</option>`,
+          `<option value="adeeg_gaadiid" ${pt === 'adeeg_gaadiid' ? 'selected' : ''}>Gaadiid / Daabul (Safar / Km)</option>`,
+          `<option value="adeeg_xirmo" ${pt === 'adeeg_xirmo' ? 'selected' : ''}>Xirmo / Package</option>`
+        ].join('');
+      }
       if (norm === 'raashiin') {
         const pt = ['loor', 'kartoon_kg', 'kartoon_liter', 'kartoon_xabo', 'jirgaan'].includes(selectedPackType) ? selectedPackType : 'loor';
         return [
@@ -9595,7 +9671,13 @@
           `<option value="jirgaan" ${pt === 'jirgaan' ? 'selected' : ''}>Jirgaan</option>`
         ].join('');
       }
-      return `<option value="xabo" selected>Xabo (1)</option>`;
+      const pt = ['xabo', 'bagaash_kartoon', 'bagaash_nus_kartoon', 'bagaash_dersin'].includes(selectedPackType) ? selectedPackType : 'xabo';
+      return [
+        `<option value="xabo" ${pt === 'xabo' ? 'selected' : ''}>Xabo (1)</option>`,
+        `<option value="bagaash_kartoon" ${pt === 'bagaash_kartoon' ? 'selected' : ''}>Kartoon</option>`,
+        `<option value="bagaash_nus_kartoon" ${pt === 'bagaash_nus_kartoon' ? 'selected' : ''}>Nus Kartoon</option>`,
+        `<option value="bagaash_dersin" ${pt === 'bagaash_dersin' ? 'selected' : ''}>Dersin (12 Xabo)</option>`
+      ].join('');
     }
 
     function getUnitsForCategory(itemOrCategory) {
@@ -9710,6 +9792,48 @@
         ];
       }
 
+      if (pt === 'adeeg_hal') {
+        return [
+          { key: 'adeeg_hal', label: 'Hal Adeeg (1)', short: 'Adeeg', factor: 1 },
+          { key: 'adeeg_mar', label: 'Mar / Jeer', short: 'Mar', factor: 1 }
+        ];
+      }
+
+      if (pt === 'adeeg_waqti') {
+        return [
+          { key: 'saacad', label: 'Saacad (Hour)', short: 'Saacad', factor: 1 },
+          { key: 'maalin', label: 'Maalin (Day)', short: 'Maalin', factor: 1 },
+          { key: 'toddobaad', label: 'Toddobaad (Week)', short: 'Toddobaad', factor: 1 },
+          { key: 'bil', label: 'Bil (Month)', short: 'Bil', factor: 1 },
+          { key: 'sano', label: 'Sano (Year)', short: 'Sano', factor: 1 }
+        ];
+      }
+
+      if (pt === 'adeeg_mashruuc') {
+        return [
+          { key: 'mashruuc', label: 'Mashruuc (1)', short: 'Mashruuc', factor: 1 },
+          { key: 'qandaraas', label: 'Qandaraas', short: 'Qandaraas', factor: 1 },
+          { key: 'marxalad', label: 'Marxalad / Qayb', short: 'Marxalad', factor: 1 }
+        ];
+      }
+
+      if (pt === 'adeeg_gaadiid') {
+        return [
+          { key: 'safar', label: 'Safar (Trip)', short: 'Safar', factor: 1 },
+          { key: 'km', label: 'Kiiloomitir (km)', short: 'km', factor: 1 },
+          { key: 'tan', label: 'Tan (Ton)', short: 'Tan', factor: 1 },
+          { key: 'loor_daabul', label: 'Loor (Daabul)', short: 'Loor', factor: 1 }
+        ];
+      }
+
+      if (pt === 'adeeg_xirmo') {
+        return [
+          { key: 'xirmo', label: 'Xirmo / Package (1)', short: 'Xirmo', factor: 1 },
+          { key: 'nus_xirmo', label: 'Nus Xirmo (0.5)', short: 'Nus Xirmo', factor: 0.5 },
+          { key: 'qof', label: 'Qof / Arday', short: 'Qof', factor: 1 }
+        ];
+      }
+
       if (pt === 'bagaash_caag') {
         return [
           { key: 'caag20', label: 'Caag (20L)', short: 'Caag (20L)', factor: 1 },
@@ -9734,6 +9858,11 @@
       if (pt === 'bagaash_dersin') return 'dersin';
       if (pt === 'bagaash_nus_dersin') return 'nus_dersin';
       if (pt === 'bagaash_loor') return 'loor';
+      if (pt === 'adeeg_hal') return 'adeeg_hal';
+      if (pt === 'adeeg_waqti') return 'saacad';
+      if (pt === 'adeeg_mashruuc') return 'mashruuc';
+      if (pt === 'adeeg_gaadiid') return 'safar';
+      if (pt === 'adeeg_xirmo') return 'xirmo';
       if (pt === 'bagaash_caag') return 'caag20';
       return 'kartoon';
     }
@@ -9746,6 +9875,11 @@
       if (pt === 'bagaash_dersin') return 'Dersin';
       if (pt === 'bagaash_nus_dersin') return 'Nus Dersin';
       if (pt === 'bagaash_loor') return 'Loor';
+      if (pt === 'adeeg_hal') return 'Adeeg';
+      if (pt === 'adeeg_waqti') return 'Waqti';
+      if (pt === 'adeeg_mashruuc') return 'Mashruuc';
+      if (pt === 'adeeg_gaadiid') return 'Safar';
+      if (pt === 'adeeg_xirmo') return 'Xirmo';
       if (pt === 'bagaash_caag') return 'Caag';
       return 'Kartoon';
     }
@@ -9808,6 +9942,11 @@
         const kg = roundStock(qty * 50);
         return `${formatStockNumber(qty)} Loor (${formatStockNumber(kg)} kg)`;
       }
+      if (pt === 'adeeg_hal') return `${formatStockNumber(qty)} Adeeg`;
+      if (pt === 'adeeg_waqti') return `${formatStockNumber(qty)} Waqti`;
+      if (pt === 'adeeg_mashruuc') return `${formatStockNumber(qty)} Mashruuc`;
+      if (pt === 'adeeg_gaadiid') return `${formatStockNumber(qty)} Safar`;
+      if (pt === 'adeeg_xirmo') return `${formatStockNumber(qty)} Xirmo`;
       if (pt === 'bagaash_caag') {
         const totalL = roundStock(qty * 20);
         return `${formatStockNumber(qty)} Caag (${formatStockNumber(totalL)}L)`;
@@ -9824,6 +9963,11 @@
       if (pt === 'bagaash_dersin') return `${formatStockNumber(qty)} Dersin`;
       if (pt === 'bagaash_nus_dersin') return `${formatStockNumber(qty)} Nus Dersin`;
       if (pt === 'bagaash_loor') return `${formatStockNumber(qty)} Loor`;
+      if (pt === 'adeeg_hal') return `${formatStockNumber(qty)} Adeeg`;
+      if (pt === 'adeeg_waqti') return `${formatStockNumber(qty)} Waqti`;
+      if (pt === 'adeeg_mashruuc') return `${formatStockNumber(qty)} Mashruuc`;
+      if (pt === 'adeeg_gaadiid') return `${formatStockNumber(qty)} Safar`;
+      if (pt === 'adeeg_xirmo') return `${formatStockNumber(qty)} Xirmo`;
       if (pt === 'bagaash_caag') return `${formatStockNumber(qty)} Caag`;
       return `${formatStockNumber(qty)} Kartoon`;
     }
@@ -9880,7 +10024,18 @@
     function readPackConfigFromForm(prefix, category) {
       const norm = normalizeItemTaxCategory(category);
       if (norm === 'qalab') {
+        const qPt = document.getElementById(`${prefix}-pack-type`)?.value || 'xabo';
+        if (qPt === 'bagaash_kartoon' || qPt === 'bagaash_nus_kartoon') {
+          const pcs = Math.max(1, parseInt(document.getElementById(`${prefix}-pack-size-pcs`)?.value || '24', 10) || 24);
+          return { packType: qPt, packSize: pcs, packCount: pcs };
+        }
+        if (qPt === 'bagaash_dersin') return { packType: 'bagaash_dersin', packSize: 12, packCount: 12 };
         return { packType: 'xabo', packSize: 1, packCount: 0 };
+      }
+      if (norm === 'adeeg') {
+        const adeegPt = document.getElementById(`${prefix}-pack-type`)?.value || 'adeeg_hal';
+        const validAdeegPt = ['adeeg_hal', 'adeeg_waqti', 'adeeg_mashruuc', 'adeeg_gaadiid', 'adeeg_xirmo'].includes(adeegPt) ? adeegPt : 'adeeg_hal';
+        return { packType: validAdeegPt, packSize: 1, packCount: 1 };
       }
       const packType = document.getElementById(`${prefix}-pack-type`)?.value || (norm === 'bagaash' ? 'bagaash_kartoon' : 'loor');
       if (norm === 'bagaash') {
@@ -9921,7 +10076,7 @@
       const wrapL = document.getElementById(`${prefix}-cfg-liter`);
       const wrapPcs = document.getElementById(`${prefix}-cfg-xabo`);
       const norm = normalizeItemTaxCategory(category);
-      const pt = norm === 'qalab' ? 'xabo' : (document.getElementById(`${prefix}-pack-type`)?.value || (norm === 'bagaash' ? 'bagaash_kartoon' : 'loor'));
+      const pt = document.getElementById(`${prefix}-pack-type`)?.value || (norm === 'qalab' ? 'xabo' : (norm === 'bagaash' ? 'bagaash_kartoon' : (norm === 'adeeg' ? 'adeeg_hal' : 'loor')));
       if (wrapKg) wrapKg.classList.toggle('hidden', pt !== 'kartoon_kg');
       if (wrapL) wrapL.classList.toggle('hidden', pt !== 'kartoon_liter');
       if (wrapPcs) wrapPcs.classList.toggle('hidden', !['kartoon_xabo', 'bagaash_kartoon', 'bagaash_nus_kartoon'].includes(pt));
@@ -9933,7 +10088,7 @@
       const norm = normalizeItemTaxCategory(category);
       if (ptEl) {
         const prevPt = ptEl.value;
-        ptEl.innerHTML = buildPackTypeOptionsHtml(category, norm === 'qalab' ? 'xabo' : prevPt);
+        ptEl.innerHTML = buildPackTypeOptionsHtml(category, prevPt || (norm === 'qalab' ? 'xabo' : ''));
       }
       syncPackFieldsVisibility(prefix, category);
       if (unitEl) {
@@ -9977,7 +10132,10 @@
       const baseQty = roundStock(qty * meta.factor);
       const baseShort = getBaseUnitShort(spec);
 
-      if (isRaashiinCategory(cat) || isBagaashCategory(cat)) {
+      if (isAdeegCategory(cat)) {
+        preview.innerHTML = `<i class="fa-solid fa-briefcase text-sky-600 mr-1"></i>Adeeg: <strong>${formatStockNumber(qty)} ${meta.short}</strong> • Wadarta: <strong>${formatMoney(totalMoney)}</strong>`;
+        preview.classList.remove('hidden');
+      } else if (isRaashiinCategory(cat) || isBagaashCategory(cat)) {
         const fakeItem = { category: cat, ...cfg, stock: baseQty };
         const perBaseCost = meta.factor > 0 ? roundMoney(cost / meta.factor) : 0;
         const perBasePrice = meta.factor > 0 ? roundMoney(price / meta.factor) : 0;
@@ -10016,6 +10174,9 @@
         ? itemOrCategory
         : (itemOrCategory && itemOrCategory.category ? itemOrCategory.category : '');
       const cat = String(raw).trim().toLowerCase();
+      if (cat.includes('adeeg') || cat.includes('service') || cat.includes('shaqo') || cat.includes('dayactir') || cat.includes('kiray') || cat.includes('kirey') || cat.includes('gaadiid') || cat.includes('xamuul') || cat.includes('daabul') || cat.includes('lataliye') || cat.includes('tababar') || cat.includes('qandaraas') || cat.includes('mashruuc')) {
+        return 'adeeg';
+      }
       if (cat.includes('bagaash') || cat.includes('bagash') || cat.includes('saabuun') || cat.includes('shaanbo')) {
         return 'bagaash';
       }
@@ -10036,7 +10197,7 @@
       if (!appState.posTaxByCategory || typeof appState.posTaxByCategory !== 'object') {
         const fallback = parseFloat(appState && appState.posGlobalTaxPct);
         const initVal = (!isNaN(fallback) && fallback > 0) ? Math.min(100, fallback) : 0;
-        appState.posTaxByCategory = { qalab: initVal, raashiin: initVal, bagaash: 0 };
+        appState.posTaxByCategory = { qalab: initVal, raashiin: initVal, bagaash: 0, adeeg: 0 };
         try {
           const raw = localStorage.getItem(POS_TAX_STORAGE_KEY);
           if (raw) {
@@ -10067,6 +10228,9 @@
         }
         if (appState.posTaxByCategory.bagaash === undefined) {
           appState.posTaxByCategory.bagaash = 0;
+        }
+        if (appState.posTaxByCategory.adeeg === undefined) {
+          appState.posTaxByCategory.adeeg = 0;
         }
       }
       return appState.posTaxByCategory;
@@ -11565,9 +11729,9 @@
       const norm = normalizeItemTaxCategory(cat);
       if (ptEl) {
         const prevPt = ptEl.value;
-        ptEl.innerHTML = buildPackTypeOptionsHtml(cat, norm === 'qalab' ? 'xabo' : prevPt);
+        ptEl.innerHTML = buildPackTypeOptionsHtml(cat, prevPt || (norm === 'qalab' ? 'xabo' : ''));
       }
-      const pt = norm === 'qalab' ? 'xabo' : (ptEl ? ptEl.value : (norm === 'bagaash' ? 'bagaash_kartoon' : 'loor'));
+      const pt = ptEl ? ptEl.value : (norm === 'qalab' ? 'xabo' : (norm === 'bagaash' ? 'bagaash_kartoon' : (norm === 'adeeg' ? 'adeeg_hal' : 'loor')));
       const wrapKg = document.getElementById(`edit-po-cfg-kg-${idx}`);
       const wrapL = document.getElementById(`edit-po-cfg-liter-${idx}`);
       const wrapPcs = document.getElementById(`edit-po-cfg-xabo-${idx}`);
@@ -11583,7 +11747,15 @@
 
     function readEditPoPackConfig(idx, category) {
       const norm = normalizeItemTaxCategory(category);
-      if (norm === 'qalab') return { packType: 'xabo', packSize: 1, packCount: 0 };
+      if (norm === 'qalab') {
+        const qPt = document.getElementById(`edit-po-pack-type-${idx}`)?.value || 'xabo';
+        if (qPt === 'bagaash_kartoon' || qPt === 'bagaash_nus_kartoon') {
+          const pcs = Math.max(1, parseInt(document.getElementById(`edit-po-pack-size-pcs-${idx}`)?.value || '24', 10) || 24);
+          return { packType: qPt, packSize: pcs, packCount: pcs };
+        }
+        if (qPt === 'bagaash_dersin') return { packType: 'bagaash_dersin', packSize: 12, packCount: 12 };
+        return { packType: 'xabo', packSize: 1, packCount: 0 };
+      }
       const pt = document.getElementById(`edit-po-pack-type-${idx}`)?.value || (norm === 'bagaash' ? 'bagaash_kartoon' : 'loor');
       if (norm === 'bagaash') {
         if (pt === 'bagaash_kartoon' || pt === 'bagaash_nus_kartoon') {
@@ -11679,7 +11851,7 @@
           <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
             ${(po.items || []).map((it, idx) => {
               const itCatNorm = normalizeItemTaxCategory(it);
-              const itCatVal = itCatNorm === 'raashiin' ? 'Raashiin' : (itCatNorm === 'bagaash' ? 'Bagaash' : 'Qalab');
+              const itCatVal = itCatNorm === 'raashiin' ? 'Raashiin' : (itCatNorm === 'bagaash' ? 'Bagaash' : (itCatNorm === 'adeeg' ? 'Adeeg' : 'Qalab'));
               const itPt = getItemPackType(it);
               const itSize = getItemPackSize(it);
               const itCount = getItemPackCount(it) || 4;
@@ -11698,6 +11870,7 @@
                       <option value="Qalab" ${itCatVal === 'Qalab' ? 'selected' : ''}>Qalab</option>
                       <option value="Raashiin" ${itCatVal === 'Raashiin' ? 'selected' : ''}>Raashiin</option>
                       <option value="Bagaash" ${itCatVal === 'Bagaash' ? 'selected' : ''}>Bagaash</option>
+                      <option value="Adeeg" ${itCatVal === 'Adeeg' ? 'selected' : ''}>Adeeg</option>
                     </select>
                   </div>
                   <div class="col-span-6 sm:col-span-3">
@@ -12088,11 +12261,30 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-indigo-800 mb-1">Habka Lacag Bixinta (Accounting) *</label>
-              <select id="verify-po-payment-channel" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-900">
+              <select id="verify-po-payment-channel" onchange="onVerifyPoPaymentChannelChange()" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-900">
                 <option value="cash" ${poPayChannel === 'cash' ? 'selected' : ''}>Cash (Caddaan — 1010)</option>
                 <option value="bank" ${poPayChannel === 'bank' ? 'selected' : ''}>Bank / Mobile Money (1010)</option>
                 <option value="credit" ${poPayChannel === 'credit' ? 'selected' : ''}>Dayn / Accounts Payable (2010)</option>
+                <option value="partial" ${poPayChannel === 'partial' ? 'selected' : ''}>Qayb Lacag + Qayb Dayn (Split)</option>
               </select>
+            </div>
+          </div>
+
+          <div id="verify-po-partial-box" class="${poPayChannel === 'partial' ? '' : 'hidden'} p-3 rounded-xl bg-rose-50/70 border border-rose-200 grid sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label for="verify-po-paid-amount" class="block text-[11px] font-bold text-rose-900 mb-1">Lacagta La Dhiibay ($)</label>
+              <input type="number" id="verify-po-paid-amount" min="0" step="0.01" value="${Number(po.paidAmount) > 0 ? Number(po.paidAmount) : 0}" oninput="updateVerifyPoSplitPreview(${Number((po.items || []).length)})" class="w-full px-3 py-2 rounded-lg border border-rose-300 bg-white text-xs font-bold text-right text-slate-900" />
+            </div>
+            <div>
+              <label for="verify-po-paid-channel" class="block text-[11px] font-bold text-rose-900 mb-1">Habka Lacagta Hore</label>
+              <select id="verify-po-paid-channel" class="w-full px-3 py-2 rounded-lg border border-rose-300 bg-white text-xs font-bold text-slate-800">
+                <option value="cash" ${po.paidChannel !== 'bank' ? 'selected' : ''}>Cash (Caddaan — 1010)</option>
+                <option value="bank" ${po.paidChannel === 'bank' ? 'selected' : ''}>Bank / Mobile Money (1010)</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-white border border-rose-200">
+              <span class="text-[11px] font-bold text-slate-600">Daynta (2010):</span>
+              <strong id="verify-po-debt-preview" class="text-sm font-display font-extrabold text-rose-700">${formatMoney(Math.max(0, roundMoney((Number(po.totalCost) || 0) - (Number(po.paidAmount) || 0))))}</strong>
             </div>
           </div>
 
@@ -12155,6 +12347,26 @@
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+    }
+
+    function onVerifyPoPaymentChannelChange() {
+      const ch = document.getElementById('verify-po-payment-channel')?.value || 'cash';
+      const box = document.getElementById('verify-po-partial-box');
+      if (box) box.classList.toggle('hidden', ch !== 'partial');
+    }
+
+    function updateVerifyPoSplitPreview(itemCount) {
+      const debtEl = document.getElementById('verify-po-debt-preview');
+      if (!debtEl) return;
+      let total = 0;
+      for (let i = 0; i < (Number(itemCount) || 0); i++) {
+        const q = Math.max(0, parseFloat(document.getElementById(`verify-po-qty-${i}`)?.value || '0') || 0);
+        const c = Math.max(0, parseFloat(document.getElementById(`verify-po-cost-${i}`)?.value || '0') || 0);
+        total += q * c;
+      }
+      total = roundMoney(total);
+      const paid = Math.max(0, parseFloat(document.getElementById('verify-po-paid-amount')?.value || '0') || 0);
+      debtEl.textContent = formatMoney(Math.max(0, roundMoney(total - paid)));
     }
 
     function confirmReceivePurchaseOrder(e, poId) {
@@ -12276,27 +12488,69 @@
       });
 
       const nowTime = new Date().toISOString().slice(11, 16);
+      let finalPaidAmount = selectedChannel === 'credit' ? 0 : totalReceivedCost;
+      let finalDebtAmount = selectedChannel === 'credit' ? totalReceivedCost : 0;
+      let finalPaidChannel = selectedChannel === 'credit' ? 'credit' : (selectedChannel === 'bank' ? 'bank' : 'cash');
+      let finalPaymentMethod = channelMeta.label;
+
+      if (selectedChannel === 'partial') {
+        const rawPaid = Math.max(0, parseFloat(document.getElementById('verify-po-paid-amount')?.value || String(po.paidAmount || 0)) || 0);
+        finalPaidAmount = roundMoney(Math.min(rawPaid, totalReceivedCost));
+        finalDebtAmount = roundMoney(Math.max(0, totalReceivedCost - finalPaidAmount));
+        finalPaidChannel = document.getElementById('verify-po-paid-channel')?.value === 'bank' ? 'bank' : (po.paidChannel === 'bank' ? 'bank' : 'cash');
+        const paidMeta = getPaymentChannelMeta(finalPaidChannel);
+        finalPaymentMethod = `Split: ${paidMeta.shortLabel} ${formatMoney(finalPaidAmount)} + Dayn ${formatMoney(finalDebtAmount)}`;
+      }
+
       po.status = 'received';
       po.paymentChannel = selectedChannel;
-      po.paymentMethod = channelMeta.label;
+      po.paymentMethod = finalPaymentMethod;
+      po.paidAmount = finalPaidAmount;
+      po.debtAmount = finalDebtAmount;
+      po.paidChannel = finalPaidChannel;
       po.totalCost = totalReceivedCost;
       po.receivedAt = `${receivedDateInput} ${nowTime}`;
       po.discrepancyQty = totalDiscrepancyQty;
       po.hasDiscrepancy = totalDiscrepancyQty > 0;
 
       if (totalReceivedCost > 0) {
-        const jeId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
-        const creditAccountForPurchase = selectedChannel === 'credit' ? '2010' : '1010';
-        appState.journalEntries.unshift({
-          id: jeId,
-          date: receivedDateInput,
-          desc: `Helidda Dalabka #${po.id} — Vendor: ${po.vendorLabel || 'Vendor Guud'} [${channelMeta.shortLabel}]: ${summaryParts.join(', ')}`,
-          debitCode: '1030',
-          creditCode: creditAccountForPurchase,
-          amount: totalReceivedCost,
-          source: 'Iib & Soo iibsi'
-        });
-        po.journalEntryId = jeId;
+        if (selectedChannel === 'partial' && finalPaidAmount > 0 && finalDebtAmount > 0) {
+          const paidMeta = getPaymentChannelMeta(finalPaidChannel);
+          const jePaidId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+          appState.journalEntries.unshift({
+            id: jePaidId,
+            date: receivedDateInput,
+            desc: `Helidda Dalabka #${po.id} (Qayb La Bixiyay) — Vendor: ${po.vendorLabel || 'Vendor Guud'} [${paidMeta.shortLabel}]: ${summaryParts.join(', ')}`,
+            debitCode: '1030',
+            creditCode: '1010',
+            amount: finalPaidAmount,
+            source: 'Iib & Soo iibsi'
+          });
+          const jeDebtId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+          appState.journalEntries.unshift({
+            id: jeDebtId,
+            date: receivedDateInput,
+            desc: `Helidda Dalabka #${po.id} (Qayb Dayn ah) — Vendor: ${po.vendorLabel || 'Vendor Guud'} [AP 2010]: ${summaryParts.join(', ')}`,
+            debitCode: '1030',
+            creditCode: '2010',
+            amount: finalDebtAmount,
+            source: 'Iib & Soo iibsi'
+          });
+          po.journalEntryId = `${jePaidId}, ${jeDebtId}`;
+        } else {
+          const jeId = `JE-${String(appState.journalEntries.length + 1).padStart(3, '0')}`;
+          const creditAccountForPurchase = (selectedChannel === 'credit' || (selectedChannel === 'partial' && finalPaidAmount <= 0)) ? '2010' : '1010';
+          appState.journalEntries.unshift({
+            id: jeId,
+            date: receivedDateInput,
+            desc: `Helidda Dalabka #${po.id} — Vendor: ${po.vendorLabel || 'Vendor Guud'} [${channelMeta.shortLabel}]: ${summaryParts.join(', ')}`,
+            debitCode: '1030',
+            creditCode: creditAccountForPurchase,
+            amount: totalReceivedCost,
+            source: 'Iib & Soo iibsi'
+          });
+          po.journalEntryId = jeId;
+        }
       }
 
       closePosTxModal();
@@ -13591,7 +13845,7 @@
       const costEl = document.getElementById('vo-unit-cost');
       const priceEl = document.getElementById('vo-unit-price');
       const _nCat = normalizeItemTaxCategory(inv);
-      const normCat = _nCat === 'raashiin' ? 'Raashiin' : (_nCat === 'bagaash' ? 'Bagaash' : 'Qalab');
+      const normCat = _nCat === 'raashiin' ? 'Raashiin' : (_nCat === 'bagaash' ? 'Bagaash' : (_nCat === 'adeeg' ? 'Adeeg' : 'Qalab'));
       if (catEl) catEl.value = normCat;
       const pt = getItemPackType(inv);
       if (ptEl) ptEl.innerHTML = buildPackTypeOptionsHtml(normCat, pt);
@@ -13749,7 +14003,7 @@
     function readCurrentVendorOrderItemFromForm() {
       const itemName = (document.getElementById('vo-item-name')?.value || '').trim();
       const _voNCat = normalizeItemTaxCategory(document.getElementById('vo-item-category')?.value || 'qalab');
-      const category = _voNCat === 'raashiin' ? 'Raashiin' : (_voNCat === 'bagaash' ? 'Bagaash' : 'Qalab');
+      const category = _voNCat === 'raashiin' ? 'Raashiin' : (_voNCat === 'bagaash' ? 'Bagaash' : (_voNCat === 'adeeg' ? 'Adeeg' : 'Qalab'));
       const packCfg = readPackConfigFromForm('vo', category);
       const voSpec = { category, ...packCfg };
       const unitKey = document.getElementById('vo-unit')?.value || getDefaultUnitKeyForCategory(voSpec);
@@ -13854,6 +14108,35 @@
       if (totalEl) totalEl.textContent = formatMoney(grandTotal);
       if (countEl) countEl.textContent = String(items.length);
       if (saveBtn) saveBtn.innerHTML = `<i class="fa-solid fa-floppy-disk mr-1"></i> Keydi Dalabka (${items.length})`;
+      if (typeof updateVendorOrderSplitPreview === 'function') updateVendorOrderSplitPreview();
+    }
+
+    function getVendorOrderCombinedTotal() {
+      const draftItems = Array.isArray(window._vendorOrderDraftItems) ? window._vendorOrderDraftItems : [];
+      let total = draftItems.reduce((sum, it) => sum + ((Number(it.orderQty) || 0) * (Number(it.unitCost) || 0)), 0);
+      const pendingName = (document.getElementById('vo-item-name')?.value || '').trim();
+      if (pendingName) {
+        const q = Math.max(0, parseFloat(document.getElementById('vo-qty')?.value || '0') || 0);
+        const c = Math.max(0, parseFloat(document.getElementById('vo-unit-cost')?.value || '0') || 0);
+        total += q * c;
+      }
+      return roundMoney(total);
+    }
+
+    function onVendorOrderPaymentChannelChange() {
+      const ch = document.getElementById('vo-payment-channel')?.value || 'cash';
+      const box = document.getElementById('vo-partial-box');
+      if (box) box.classList.toggle('hidden', ch !== 'partial');
+      if (ch === 'partial') updateVendorOrderSplitPreview();
+    }
+
+    function updateVendorOrderSplitPreview() {
+      const debtEl = document.getElementById('vo-debt-preview');
+      if (!debtEl) return;
+      const total = getVendorOrderCombinedTotal();
+      const paid = Math.max(0, parseFloat(document.getElementById('vo-paid-amount')?.value || '0') || 0);
+      const debt = Math.max(0, roundMoney(total - paid));
+      debtEl.textContent = formatMoney(debt);
     }
 
     function submitVendorOrderGoods(e) {
@@ -13897,6 +14180,25 @@
       const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
       const totalCost = roundMoney(finalItems.reduce((sum, it) => sum + ((Number(it.orderQty) || 0) * (Number(it.unitCost) || 0)), 0));
 
+      let paidAmount = paymentChannel === 'credit' ? 0 : totalCost;
+      let debtAmount = paymentChannel === 'credit' ? totalCost : 0;
+      let paidChannel = paymentChannel === 'credit' ? 'credit' : (paymentChannel === 'bank' ? 'bank' : 'cash');
+      let paymentMethodLabel = channelMeta.label;
+
+      if (paymentChannel === 'partial') {
+        const rawPaid = Math.max(0, parseFloat(document.getElementById('vo-paid-amount')?.value || '0') || 0);
+        paidAmount = roundMoney(Math.min(rawPaid, totalCost));
+        debtAmount = roundMoney(Math.max(0, totalCost - paidAmount));
+        paidChannel = document.getElementById('vo-paid-channel')?.value === 'bank' ? 'bank' : 'cash';
+        if (paidAmount <= 0 || debtAmount <= 0) {
+          showToast('Split Payment: fadlan geli lacag ka badan $0 kuna yar wadarta dalabka ($' + totalCost.toFixed(2) + ').', 'warning');
+          document.getElementById('vo-paid-amount')?.focus();
+          return;
+        }
+        const paidMeta = getPaymentChannelMeta(paidChannel);
+        paymentMethodLabel = `Split: ${paidMeta.shortLabel} ${formatMoney(paidAmount)} + Dayn ${formatMoney(debtAmount)}`;
+      }
+
       appState.purchaseOrders.unshift({
         id: poId,
         date: nowStr,
@@ -13906,7 +14208,10 @@
         vendorPhone: matchedVendor ? matchedVendor.phone : '',
         vendorLabel,
         paymentChannel,
-        paymentMethod: channelMeta.label,
+        paymentMethod: paymentMethodLabel,
+        paidAmount,
+        debtAmount,
+        paidChannel,
         notes,
         status: 'pending',
         items: finalItems,
@@ -14086,12 +14391,16 @@
                   <option value="Qalab" selected>Qalab</option>
                   <option value="Raashiin">Raashiin</option>
                   <option value="Bagaash">Bagaash</option>
+                  <option value="Adeeg">Adeeg</option>
                 </select>
               </div>
               <div class="lg:col-span-2">
                 <label for="vo-pack-type" class="block text-xs font-bold text-amber-800 mb-1">Xirxirka *</label>
                 <select id="vo-pack-type" onchange="onVendorOrderPackTypeChange()" required class="w-full px-3 py-2.5 rounded-xl border border-amber-200 bg-amber-50/40 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
                   <option value="xabo" selected>Xabo (1)</option>
+                  <option value="bagaash_kartoon">Kartoon</option>
+                  <option value="bagaash_nus_kartoon">Nus Kartoon</option>
+                  <option value="bagaash_dersin">Dersin (12 Xabo)</option>
                 </select>
               </div>
               <div id="vo-cfg-kg" class="hidden lg:col-span-12 flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs">
@@ -14133,15 +14442,34 @@
               </div>
               <div class="lg:col-span-3">
                 <label class="block text-xs font-bold text-slate-700 mb-1">Habka Lacagta (Marka la helo)</label>
-                <select id="vo-payment-channel" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+                <select id="vo-payment-channel" onchange="onVendorOrderPaymentChannelChange()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
                   <option value="cash">Cash (Caddaan)</option>
                   <option value="bank">Bank / Mobile Money</option>
                   <option value="credit">Dayn (Accounts Payable)</option>
+                  <option value="partial">Qayb Lacag + Qayb Dayn (Split)</option>
                 </select>
               </div>
               <div class="lg:col-span-3">
                 <label class="block text-xs font-bold text-slate-700 mb-1">Taariikhda La Filayo</label>
                 <input type="date" id="vo-expected-date" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
+              </div>
+
+              <div id="vo-partial-box" class="hidden lg:col-span-12 p-3 rounded-xl bg-rose-50/70 border border-rose-200 grid sm:grid-cols-3 gap-3 items-end">
+                <div>
+                  <label for="vo-paid-amount" class="block text-[11px] font-bold text-rose-900 mb-1">Lacagta Hadda La Dhiibayo ($) *</label>
+                  <input type="number" id="vo-paid-amount" min="0" step="0.01" value="0" oninput="updateVendorOrderSplitPreview()" placeholder="0.00" class="w-full px-3 py-2 rounded-lg border border-rose-300 bg-white text-xs font-bold text-right text-slate-900" />
+                </div>
+                <div>
+                  <label for="vo-paid-channel" class="block text-[11px] font-bold text-rose-900 mb-1">Habka Lacagta Hore</label>
+                  <select id="vo-paid-channel" class="w-full px-3 py-2 rounded-lg border border-rose-300 bg-white text-xs font-bold text-slate-800">
+                    <option value="cash">Cash (Caddaan)</option>
+                    <option value="bank">Bank / Mobile Money</option>
+                  </select>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-white border border-rose-200">
+                  <span class="text-[11px] font-bold text-slate-600">Daynta Haraysa:</span>
+                  <strong id="vo-debt-preview" class="text-sm font-display font-extrabold text-rose-700">$0.00</strong>
+                </div>
               </div>
 
               <div class="lg:col-span-8">
@@ -14570,6 +14898,9 @@
                           ${it.lastDiscrepancy && it.lastDiscrepancy.poId ? `<button type="button" onclick="openPurchaseOrderReceiptModal('${it.lastDiscrepancy.poId}')" title="Daabac / PDF faahfaahinta ${it.lastDiscrepancy.poId}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold"><i class="fa-solid fa-print"></i></button>` : ''}
                           <button type="button" onclick="openEditVendorInventoryModal('${it.sku}')" ${!canEditVendors ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canEditVendors ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
                             <i class="fa-solid fa-pen-to-square"></i> Edit
+                          </button>
+                          <button type="button" onclick="confirmDeleteInventoryItem('${it.sku}', 'vendors')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} title="${isCurrentUserSuperOrAdmin() ? 'Tirtir alaabtan' : 'Admin Only'}" class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                            <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-trash-can' : 'fa-lock'}"></i> Tirtir
                           </button>
                         </div>
                       </td>
@@ -18066,6 +18397,7 @@
                 <option value="Qalab" ${normalizeItemTaxCategory(item) === 'qalab' ? 'selected' : ''}>Qalab</option>
                 <option value="Raashiin" ${normalizeItemTaxCategory(item) === 'raashiin' ? 'selected' : ''}>Raashiin</option>
                 <option value="Bagaash" ${normalizeItemTaxCategory(item) === 'bagaash' ? 'selected' : ''}>Bagaash</option>
+                <option value="Adeeg" ${normalizeItemTaxCategory(item) === 'adeeg' ? 'selected' : ''}>Adeeg</option>
               </select>
             </div>
             <div>
@@ -18144,6 +18476,50 @@
       pushRealtimeDatabaseUpdate('edit-inventory');
       showToast(`Alaabta ${item.sku} waa la saxay!`, 'success');
       renderProcurementTab(document.getElementById('ws-content-area'));
+    }
+
+    function confirmDeleteInventoryItem(sku, sourceTab = 'procurement') {
+      if (!enforceAdminOnlyEdit('tirtirto alaabtan bakhaarka')) return;
+      const item = (appState.inventory || []).find(i => i.sku === sku);
+      if (!item) return;
+      const safeName = escapeProdAttr(item.name || sku);
+      const safeSku = escapeProdAttr(item.sku);
+      const stockVal = Number(item.stock) || 0;
+      const stockNote = stockVal > 0
+        ? `<br><br><span class="text-amber-700 font-semibold">Fiiro gaar ah:</span> Alaabtan waxay leedahay haraa dhan <strong>${formatStockDisplay(item)}</strong>. Tirtiristeedu waxay si toos ah uga saaraysaa labada dhinac (Iibka/Sale &amp; Soo Iibsiga/Purchase); haddii loo baahdo wax ka beddel xisaabta, ka sax <strong>General Journal</strong>.`
+        : '';
+      const safeSource = sourceTab === 'vendors' ? 'vendors' : 'procurement';
+      openDeleteConfirmModal(
+        `Tirtir Alaabta: ${item.name || sku}`,
+        `Ma hubtaa inaad si joogto ah u tirtirto alaabta <strong>${safeName}</strong> (<span class="font-mono">${safeSku}</span>)?${stockNote}`,
+        `deleteInventoryItem('${safeSku.replace(/'/g, "\\'")}', '${safeSource}')`
+      );
+      const modal = document.getElementById('pos-tx-modal');
+      if (modal) modal.classList.add('flex');
+    }
+
+    function deleteInventoryItem(sku, sourceTab = 'procurement') {
+      if (!enforceAdminOnlyEdit('tirtirto alaabtan bakhaarka')) return;
+      if (!Array.isArray(appState.inventory)) return;
+      const idx = appState.inventory.findIndex(i => i.sku === sku);
+      if (idx === -1) return;
+      const removed = appState.inventory.splice(idx, 1)[0];
+
+      // Remove from active POS cart if present
+      if (Array.isArray(appState.posCart)) {
+        appState.posCart = appState.posCart.filter(line => !line || line.sku !== sku);
+      }
+
+      scheduleAutoSave(true, true);
+      pushRealtimeDatabaseUpdate('delete-inventory');
+      showToast(`Alaabta ${removed.name || sku} (${removed.sku}) waa la tirtiray!`, 'success');
+
+      const container = document.getElementById('ws-content-area');
+      if (sourceTab === 'vendors' && typeof renderVendorsTab === 'function') {
+        renderVendorsTab(container);
+      } else if (typeof renderProcurementTab === 'function') {
+        renderProcurementTab(container);
+      }
     }
 
     function openEditCustomerModal(idOrName) {
@@ -19166,11 +19542,125 @@
     }
 
     // -----------------------------------------------------------------------
+    // 18A-1. EDIT COMPANY NAME INSIDE WORKSPACE (ADMIN ONLY)
+    // -----------------------------------------------------------------------
+    function openEditCompanyNameModal() {
+      if (!isCurrentUserSuperOrAdmin()) {
+        showToast('Kaliya Admin-ka shirkadda ayaa bedeli kara magaca shirkadda.', 'warning');
+        return;
+      }
+      const modal = document.getElementById('pos-tx-modal');
+      const contentEl = document.getElementById('pos-tx-modal-content');
+      if (!modal || !contentEl) return;
+
+      const activeUser = getCurrentAccessUser();
+      const activeComp = getUserCompany(activeUser);
+      const currentNameRaw = (activeComp && activeComp.name) || (appState.user && appState.user.org) || '';
+      const currentNameAttr = String(currentNameRaw).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+      modal.classList.add('z-[90]');
+      contentEl.innerHTML = `
+        <div class="flex items-start justify-between border-b border-slate-100 pb-4 mb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-building text-lg"></i>
+            </div>
+            <div>
+              <h3 class="font-display font-extrabold text-lg text-slate-900">Bedel Magaca Shirkadda</h3>
+              <p class="text-xs text-slate-500">Isbeddelku isla markiiba wuu ka muuqanayaa workspace-ka, warbixinnada iyo biilasha.</p>
+            </div>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <form onsubmit="saveEditedCompanyName(event)" class="space-y-4">
+          <div>
+            <label for="ws-edit-company-name-input" class="block text-xs font-bold text-slate-700 mb-1.5">Magaca Cusub ee Shirkadda</label>
+            <input type="text" id="ws-edit-company-name-input" required minlength="2" maxlength="120" value="${currentNameAttr}" placeholder="Geli magaca shirkadda..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Ka noqo</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-check"></i>
+              <span>Keydi Magaca</span>
+            </button>
+          </div>
+        </form>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => {
+        const inp = document.getElementById('ws-edit-company-name-input');
+        if (inp) { inp.focus(); inp.select(); }
+      }, 40);
+    }
+
+    function saveEditedCompanyName(e) {
+      if (e) e.preventDefault();
+      if (!isCurrentUserSuperOrAdmin()) {
+        showToast('Kaliya Admin-ka shirkadda ayaa bedeli kara magaca shirkadda.', 'warning');
+        return;
+      }
+      const inp = document.getElementById('ws-edit-company-name-input');
+      const newName = inp ? String(inp.value || '').trim() : '';
+      if (newName.length < 2) {
+        showToast('Fadlan geli magac shirkadeed oo sax ah (ugu yaraan 2 xaraf).', 'warning');
+        if (inp) inp.focus();
+        return;
+      }
+
+      const activeUser = getCurrentAccessUser();
+      const activeComp = getUserCompany(activeUser);
+      if (activeComp) {
+        activeComp.name = newName;
+      }
+      if (appState.user) {
+        appState.user.org = newName;
+      }
+
+      if (appState.userDataById && typeof appState.userDataById === 'object') {
+        const companyId = activeComp ? activeComp.id : null;
+        if (companyId && appState.userDataById[companyId]) {
+          if (appState.userDataById[companyId].user) appState.userDataById[companyId].user.org = newName;
+          appState.userDataById[companyId].companyName = newName;
+        }
+        const relatedUsers = companyId && Array.isArray(appState.accessUsers)
+          ? appState.accessUsers.filter(u => u && u.companyId === companyId)
+          : (activeUser ? [activeUser] : []);
+        relatedUsers.forEach(u => {
+          const rec = appState.userDataById[u.id];
+          if (rec) {
+            if (rec.user) rec.user.org = newName;
+            rec.companyName = newName;
+          }
+        });
+      }
+
+      if (typeof snapshotCurrentUserWorkspaceData === 'function' && appState.currentSessionUserId) {
+        snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+      }
+      if (typeof syncWorkspaceHeader === 'function') syncWorkspaceHeader();
+      if (typeof populateLoginCompanyDropdown === 'function') populateLoginCompanyDropdown();
+
+      if (typeof scheduleAutoSave === 'function') scheduleAutoSave(true, true);
+      if (typeof pushRealtimeDatabaseUpdate === 'function') pushRealtimeDatabaseUpdate('update-company-name');
+
+      closePosTxModal();
+      showToast(`Magaca shirkadda waa la beddelay: "${newName}"`, 'success');
+
+      if (typeof switchWorkspaceTab === 'function' && appState.activeWorkspaceTab) {
+        switchWorkspaceTab(appState.activeWorkspaceTab, true, true);
+      }
+    }
+
     // 18A-2. PER-COMPANY WORKSPACE BACKUP (.JSON), RESTORE & EXCEL EXPORT
     // -----------------------------------------------------------------------
     function openCompanyDataToolsModal() {
       if (!isCurrentUserSuperOrAdmin()) {
-        showToast('Kaliya Admin-ka shirkadda ayaa geli kara Backup & Export.', 'warning');
+        showToast('Kaliya Admin-ka shirkadda ayaa geli kara Backup, Restore & Export.', 'warning');
         return;
       }
       const modal = document.getElementById('pos-tx-modal');
@@ -20236,12 +20726,35 @@
 
     function deletePlatformCompany(companyId) {
       if (companyId === 'comp_hilaac') return;
+      const removedUsers = (appState.accessUsers || []).filter(u => u.companyId === companyId);
+      const removedUserIds = removedUsers.map(u => u.id);
+      const wasActiveCompany = removedUserIds.includes(appState.currentSessionUserId);
+
+      if (!appState.deletedCompanyIds || typeof appState.deletedCompanyIds !== 'object') {
+        appState.deletedCompanyIds = {};
+      }
+      appState.deletedCompanyIds[companyId] = Date.now();
       appState.companies = (appState.companies || []).filter(c => c.id !== companyId);
       appState.accessUsers = (appState.accessUsers || []).filter(u => u.companyId !== companyId);
       delete appState.userDataById[companyId];
-      scheduleAutoSave(true);
+      removedUserIds.forEach(uid => { delete appState.userDataById[uid]; });
+
+      if (wasActiveCompany) {
+        appState.currentSessionUserId = null;
+        if (Array.isArray(appState.posCart)) appState.posCart = [];
+        if (typeof clearDeviceActiveSession === 'function') clearDeviceActiveSession();
+        const fallbackUser = appState.accessUsers.find(u => u.companyId === 'comp_hilaac') || appState.accessUsers[0];
+        if (fallbackUser) {
+          loadUserWorkspaceData(fallbackUser.id, fallbackUser.fullName || '', '', '', fallbackUser.plan || 'super', true);
+          if (typeof syncWorkspaceHeader === 'function') syncWorkspaceHeader();
+          if (typeof renderWorkspaceSidebarModules === 'function') renderWorkspaceSidebarModules();
+          if (typeof switchWorkspaceTab === 'function') switchWorkspaceTab('overview', true, true);
+        }
+      }
+
+      scheduleAutoSave(true, true);
       pushRealtimeDatabaseUpdate('platform-delete-company');
-      showToast('Shirkadda waa laga tirtiray Platform-ka.', 'info');
+      showToast('Shirkadda iyo xogteedii waa laga tirtiray Platform-ka.', 'info');
       renderPlatformAdminModalContent();
     }
 
@@ -20442,6 +20955,206 @@
       return clean.replace(/\/+$/, '');
     }
 
+    function hasLocalOfflineAdditionsOrEdits(remoteState, localState) {
+      if (hasUnsyncedLocalDataChange) return true;
+      if (!localState || !Array.isArray(localState.companies) || localState.companies.length === 0) return false;
+      if (!remoteState || !Array.isArray(remoteState.companies)) return true;
+
+      const remoteDel = (remoteState.deletedCompanyIds && typeof remoteState.deletedCompanyIds === 'object') ? remoteState.deletedCompanyIds : {};
+      const remoteMod = (remoteState.companyModifiedAt && typeof remoteState.companyModifiedAt === 'object') ? remoteState.companyModifiedAt : {};
+      const localMod = (localState.companyModifiedAt && typeof localState.companyModifiedAt === 'object') ? localState.companyModifiedAt : {};
+      const remoteCompIds = new Set(remoteState.companies.map(c => c && c.id).filter(Boolean));
+      const localData = (localState.userDataById && typeof localState.userDataById === 'object') ? localState.userDataById : {};
+      const remoteData = (remoteState.userDataById && typeof remoteState.userDataById === 'object') ? remoteState.userDataById : {};
+
+      // Any company created offline that does NOT exist in remote (and wasn't deleted online)
+      for (const c of localState.companies) {
+        if (!c || !c.id) continue;
+        const lTime = Math.max(Number(c._updatedAt) || 0, Number(localMod[c.id]) || 0, Number(localData[c.id] && localData[c.id]._updatedAt) || 0);
+        const delTime = Number(remoteDel[c.id]) || 0;
+        if (!remoteCompIds.has(c.id)) {
+          if (delTime === 0 || lTime > delTime) return true;
+        } else {
+          const rTime = Math.max(Number(remoteMod[c.id]) || 0, Number(remoteData[c.id] && remoteData[c.id]._updatedAt) || 0);
+          if (lTime > rTime) return true;
+        }
+      }
+      return false;
+    }
+
+    function mergeXogmaalStatesPerCompany(remoteState, localState) {
+      if (!remoteState || typeof remoteState !== 'object') return localState;
+      if (!localState || typeof localState !== 'object') return remoteState;
+
+      const remoteDel = (remoteState.deletedCompanyIds && typeof remoteState.deletedCompanyIds === 'object') ? remoteState.deletedCompanyIds : {};
+      const localDel = (localState.deletedCompanyIds && typeof localState.deletedCompanyIds === 'object') ? localState.deletedCompanyIds : {};
+      const mergedDeleted = { ...remoteDel };
+      Object.keys(localDel).forEach(cid => {
+        mergedDeleted[cid] = Math.max(Number(mergedDeleted[cid]) || 0, Number(localDel[cid]) || 0);
+      });
+
+      const remoteMod = (remoteState.companyModifiedAt && typeof remoteState.companyModifiedAt === 'object') ? remoteState.companyModifiedAt : {};
+      const localMod = (localState.companyModifiedAt && typeof localState.companyModifiedAt === 'object') ? localState.companyModifiedAt : {};
+      const mergedMod = { ...remoteMod };
+      Object.keys(localMod).forEach(cid => {
+        mergedMod[cid] = Math.max(Number(mergedMod[cid]) || 0, Number(localMod[cid]) || 0);
+      });
+
+      const getCompTime = (comp, modMap, dataById) => {
+        if (!comp || !comp.id) return 0;
+        const rec = dataById && dataById[comp.id];
+        return Math.max(
+          Number(comp._updatedAt) || 0,
+          Number(modMap[comp.id]) || 0,
+          Number(rec && rec._updatedAt) || 0
+        );
+      };
+
+      const isCompanyDeleted = (compId, compTs) => {
+        const delTs = Number(mergedDeleted[compId]) || 0;
+        return delTs > 0 && delTs >= (Number(compTs) || 0);
+      };
+
+      const remoteData = (remoteState.userDataById && typeof remoteState.userDataById === 'object') ? remoteState.userDataById : {};
+      const localData = (localState.userDataById && typeof localState.userDataById === 'object') ? localState.userDataById : {};
+
+      const companyMap = new Map();
+      (Array.isArray(remoteState.companies) ? remoteState.companies : []).forEach(c => {
+        if (!c || !c.id) return;
+        const rTime = getCompTime(c, remoteMod, remoteData);
+        if (isCompanyDeleted(c.id, rTime)) return;
+        companyMap.set(c.id, { comp: { ...c }, time: rTime, source: 'remote' });
+      });
+
+      (Array.isArray(localState.companies) ? localState.companies : []).forEach(c => {
+        if (!c || !c.id) return;
+        const lTime = getCompTime(c, localMod, localData);
+        if (isCompanyDeleted(c.id, lTime)) return;
+        if (!companyMap.has(c.id)) {
+          companyMap.set(c.id, { comp: { ...c }, time: lTime, source: 'local' });
+        } else {
+          const existing = companyMap.get(c.id);
+          if (lTime > existing.time) {
+            companyMap.set(c.id, { comp: { ...existing.comp, ...c }, time: lTime, source: 'local' });
+          }
+        }
+      });
+
+      const mergedCompanies = Array.from(companyMap.values()).map(v => v.comp);
+      const validCompanyIds = new Set(mergedCompanies.map(c => c.id));
+
+      const userMap = new Map();
+      const addUsers = (arr, preferSource) => {
+        (Array.isArray(arr) ? arr : []).forEach(u => {
+          if (!u || !u.id) return;
+          if (u.companyId && !validCompanyIds.has(u.companyId)) return;
+          if (!userMap.has(u.id)) {
+            userMap.set(u.id, { ...u });
+          } else if (preferSource) {
+            const ownerEntry = u.companyId ? companyMap.get(u.companyId) : null;
+            if (ownerEntry && ownerEntry.source === preferSource) {
+              userMap.set(u.id, { ...userMap.get(u.id), ...u });
+            }
+          }
+        });
+      };
+      addUsers(remoteState.accessUsers, 'remote');
+      addUsers(localState.accessUsers, 'local');
+      const mergedUsers = Array.from(userMap.values());
+
+      // Merge userDataById STRICTLY PER-COMPANY!
+      const mergedUserData = {};
+      const allDataKeys = new Set([...Object.keys(remoteData), ...Object.keys(localData)]);
+      const activeLocalUserId = localState.currentSessionUserId;
+      const activeLocalUser = mergedUsers.find(u => u.id === activeLocalUserId);
+      const activeLocalCompanyKey = (activeLocalUser && activeLocalUser.companyId) ? activeLocalUser.companyId : activeLocalUserId;
+
+      allDataKeys.forEach(key => {
+        if (mergedDeleted[key] && isCompanyDeleted(key, Math.max(Number(remoteMod[key]) || 0, Number(localMod[key]) || 0))) {
+          return;
+        }
+        const rRec = remoteData[key];
+        const lRec = localData[key];
+        if (rRec && !lRec) {
+          mergedUserData[key] = JSON.parse(JSON.stringify(rRec));
+          return;
+        }
+        if (lRec && !rRec) {
+          mergedUserData[key] = JSON.parse(JSON.stringify(lRec));
+          return;
+        }
+        const rTime = Math.max(Number(rRec && rRec._updatedAt) || 0, Number(remoteMod[key]) || 0);
+        const lTime = Math.max(Number(lRec && lRec._updatedAt) || 0, Number(localMod[key]) || 0);
+
+        if (lTime > rTime) {
+          mergedUserData[key] = JSON.parse(JSON.stringify(lRec));
+          mergedMod[key] = lTime;
+        } else if (rTime > lTime) {
+          mergedUserData[key] = JSON.parse(JSON.stringify(rRec));
+          mergedMod[key] = rTime;
+        } else {
+          // Tie / legacy untimestamped records: prefer remote to avoid stale offline wipe,
+          // except keep local ONLY for the exact company this device just mutated offline.
+          if (hasUnsyncedLocalDataChange && key === activeLocalCompanyKey) {
+            mergedUserData[key] = JSON.parse(JSON.stringify(lRec));
+          } else {
+            mergedUserData[key] = JSON.parse(JSON.stringify(rRec));
+          }
+        }
+      });
+
+      const mergedBilling = { ...(remoteState.companyBilling || {}) };
+      Object.keys(localState.companyBilling || {}).forEach(cid => {
+        if (!validCompanyIds.has(cid)) return;
+        const entry = companyMap.get(cid);
+        if (!mergedBilling[cid] || (entry && entry.source === 'local')) {
+          mergedBilling[cid] = localState.companyBilling[cid];
+        }
+      });
+
+      const activeKey = (activeLocalCompanyKey && mergedUserData[activeLocalCompanyKey])
+        ? activeLocalCompanyKey
+        : null;
+      const activeSnap = activeKey ? mergedUserData[activeKey] : null;
+      const nowTs = Math.max(Number(remoteState.lastModifiedAt) || 0, Number(localState.lastModifiedAt) || 0, Date.now());
+      const nextRev = Math.max(Number(remoteState.syncRevision) || 0, Number(localState.syncRevision) || 0) + 1;
+
+      const base = {
+        ...remoteState,
+        version: localState.version || remoteState.version || '3.1',
+        savedAt: new Date(nowTs).toISOString(),
+        lastModifiedAt: nowTs,
+        lastModifiedBy: XOGMAAL_CLIENT_ID,
+        syncRevision: nextRev,
+        companyModifiedAt: mergedMod,
+        deletedCompanyIds: mergedDeleted,
+        companyBilling: mergedBilling,
+        companies: mergedCompanies,
+        accessUsers: mergedUsers,
+        userDataById: mergedUserData,
+        currentSessionUserId: (localState.currentSessionUserId && mergedUsers.some(u => u.id === localState.currentSessionUserId))
+          ? localState.currentSessionUserId
+          : (mergedUsers[0] ? mergedUsers[0].id : null),
+        activeWorkspaceTab: localState.activeWorkspaceTab || remoteState.activeWorkspaceTab,
+        activeAccountingSubTab: localState.activeAccountingSubTab || remoteState.activeAccountingSubTab
+      };
+
+      if (activeSnap) {
+        [
+          'user', 'selectedPlan', 'enabledModules', 'customModules', 'journalEntries',
+          'posTransactions', 'posCart', 'purchaseOrders', 'inventory', 'employees',
+          'clients', 'vendors', 'coursesAndProjects', 'productionBatches',
+          'documents', 'cooperativeMembers', 'serviceProvider'
+        ].forEach(field => {
+          if (activeSnap[field] !== undefined) {
+            base[field] = JSON.parse(JSON.stringify(activeSnap[field]));
+          }
+        });
+      }
+
+      return base;
+    }
+
     function applyIncomingCloudPayload(rawPayload) {
       if (!rawPayload) return;
       try {
@@ -20463,13 +21176,17 @@
 
         const localIsUninitialized = !localStorageHadSavedDb && !hasUnsyncedLocalDataChange;
         if (localIsUninitialized || currentTime === 0 || incomingTime > currentTime) {
+          const hadLocalChanges = hasUnsyncedLocalDataChange;
           firebaseLiveState.lastAppliedSignature = sig;
           firebaseLiveState.isApplyingRemote = true;
           firebaseLiveState.remoteHydrated = true;
           localStorageHadSavedDb = true;
-          hasUnsyncedLocalDataChange = false;
           try {
-            applyRestoredFullState(incoming);
+            const stateToApply = hadLocalChanges
+              ? mergeXogmaalStatesPerCompany(incoming, buildFullPersistentState())
+              : incoming;
+            setHasUnsyncedLocalDataChange(false);
+            applyRestoredFullState(stateToApply);
             persistAllDataImmediately(true, false);
             refreshActiveUIAfterSync();
             const wsText = document.getElementById('ws-rtdb-status-text');
@@ -20557,12 +21274,13 @@
                 !hasUnsyncedLocalDataChange
               );
 
-              if (shouldPullRemote) {
+              const rtdbNeedsMerge = hasLocalOfflineAdditionsOrEdits(remoteState, localSnapshot);
+              if (shouldPullRemote && !rtdbNeedsMerge) {
                 firebaseLiveState.isApplyingRemote = true;
                 try {
                   applyRestoredFullState(remoteState);
                   localStorageHadSavedDb = true;
-                  hasUnsyncedLocalDataChange = false;
+                  setHasUnsyncedLocalDataChange(false);
                   persistAllDataImmediately(true, false);
                   refreshActiveUIAfterSync();
                 } finally {
@@ -20573,16 +21291,31 @@
                   showToast(`Waxaa Firebase laga soo dejiyay ${remoteState.companies.length} shirkadood iyo xogtoodii.`, 'success');
                 }
               } else {
+                // BADBAADO: Isku dar (PER-COMPANY MERGE) xogta online-ka iyo isbeddelka offline-ka
+                // si shirkad kale aan loo tirtirin ama wax loogu dhimin!
+                const mergedState = mergeXogmaalStatesPerCompany(remoteState, localSnapshot);
+                firebaseLiveState.isApplyingRemote = true;
+                try {
+                  applyRestoredFullState(mergedState);
+                  localStorageHadSavedDb = true;
+                  persistAllDataImmediately(true, false);
+                  refreshActiveUIAfterSync();
+                } finally {
+                  firebaseLiveState.isApplyingRemote = false;
+                }
                 firebaseLiveState.remoteHydrated = true;
                 await sdk.rtdbSet(stateRef, {
-                  payload: JSON.stringify(localSnapshot),
+                  payload: JSON.stringify(mergedState),
                   updatedAt: new Date().toISOString(),
-                  lastModifiedAt: localTime || Date.now(),
+                  lastModifiedAt: Number(mergedState.lastModifiedAt) || Date.now(),
                   lastModifiedBy: XOGMAAL_CLIENT_ID,
                   projectId: cleanConfig.projectId
                 });
-                hasUnsyncedLocalDataChange = false;
+                setHasUnsyncedLocalDataChange(false);
                 localStorageHadSavedDb = true;
+                if (!silent) {
+                  showToast(`Si ammaan ah ayaa la isugu daray (${mergedState.companies.length} shirkadood) — xogta shirkadaha kale lama taaban.`, 'success');
+                }
               }
             } else if (snap && !snap.exists()) {
               // Database-ku run ahaantii waa maran yahay — markaas oo keliya geli xogta bilowga ah
@@ -20594,7 +21327,7 @@
                 lastModifiedBy: XOGMAAL_CLIENT_ID,
                 projectId: cleanConfig.projectId
               });
-              hasUnsyncedLocalDataChange = false;
+              setHasUnsyncedLocalDataChange(false);
               localStorageHadSavedDb = true;
             }
           } catch (rtdbErr) {
@@ -20685,12 +21418,13 @@
             !hasUnsyncedLocalDataChange
           );
 
-          if (shouldPullRemote) {
+          const fsNeedsMerge = hasLocalOfflineAdditionsOrEdits(remoteState, localSnapshot);
+          if (shouldPullRemote && !fsNeedsMerge) {
             firebaseLiveState.isApplyingRemote = true;
             try {
               applyRestoredFullState(remoteState);
               localStorageHadSavedDb = true;
-              hasUnsyncedLocalDataChange = false;
+              setHasUnsyncedLocalDataChange(false);
               persistAllDataImmediately(true, false);
               refreshActiveUIAfterSync();
             } finally {
@@ -20701,16 +21435,29 @@
               showToast(`Waxaa Firebase laga soo dejiyay ${remoteState.companies.length} shirkadood iyo xogtoodii.`, 'success');
             }
           } else if (!isOfflineMode) {
+            const mergedState = mergeXogmaalStatesPerCompany(remoteState, localSnapshot);
+            firebaseLiveState.isApplyingRemote = true;
+            try {
+              applyRestoredFullState(mergedState);
+              localStorageHadSavedDb = true;
+              persistAllDataImmediately(true, false);
+              refreshActiveUIAfterSync();
+            } finally {
+              firebaseLiveState.isApplyingRemote = false;
+            }
             firebaseLiveState.remoteHydrated = true;
             await sdk.setDoc(stateDocRef, {
-              payload: JSON.stringify(localSnapshot),
+              payload: JSON.stringify(mergedState),
               updatedAt: new Date().toISOString(),
-              lastModifiedAt: localTime || Date.now(),
+              lastModifiedAt: Number(mergedState.lastModifiedAt) || Date.now(),
               lastModifiedBy: XOGMAAL_CLIENT_ID,
               projectId: cleanConfig.projectId
             }, { merge: true }).catch(() => {});
-            hasUnsyncedLocalDataChange = false;
+            setHasUnsyncedLocalDataChange(false);
             localStorageHadSavedDb = true;
+            if (!silent) {
+              showToast(`Si ammaan ah ayaa la isugu daray (${mergedState.companies.length} shirkadood) — xogta shirkadaha kale lama taaban.`, 'success');
+            }
           }
         } else if (!isOfflineMode && snap && !snap.exists()) {
           firebaseLiveState.remoteHydrated = true;
@@ -20721,7 +21468,7 @@
             lastModifiedBy: XOGMAAL_CLIENT_ID,
             projectId: cleanConfig.projectId
           }, { merge: true }).catch(() => {});
-          hasUnsyncedLocalDataChange = false;
+          setHasUnsyncedLocalDataChange(false);
           localStorageHadSavedDb = true;
         }
 
@@ -20789,21 +21536,42 @@
           const payloadObj = firebaseLiveState.pendingPayload;
           firebaseLiveState.pendingPayload = null;
 
+          let safePayload = payloadObj;
           if (firebaseLiveState.engine === 'rtdb' && firebaseLiveState.rtdb) {
             const stateRef = sdk.rtdbRef(firebaseLiveState.rtdb, 'xogmaal_platform/global_state_v1');
+            try {
+              const latestSnap = await sdk.rtdbGet(stateRef);
+              if (latestSnap && latestSnap.exists() && latestSnap.val()) {
+                const lv = latestSnap.val();
+                const lRaw = lv.payload ? lv.payload : lv;
+                const latestRemote = typeof lRaw === 'string' ? JSON.parse(lRaw) : lRaw;
+                if (latestRemote && Array.isArray(latestRemote.companies) && latestRemote.companies.length > 0) {
+                  safePayload = mergeXogmaalStatesPerCompany(latestRemote, payloadObj);
+                }
+              }
+            } catch (_) {}
             await sdk.rtdbSet(stateRef, {
-              payload: JSON.stringify(payloadObj),
+              payload: JSON.stringify(safePayload),
               updatedAt: new Date().toISOString(),
-              lastModifiedAt: Number(payloadObj.lastModifiedAt) || Date.now(),
+              lastModifiedAt: Number(safePayload.lastModifiedAt) || Date.now(),
               lastModifiedBy: XOGMAAL_CLIENT_ID,
               projectId: firebaseLiveState.projectId
             });
           } else if (firebaseLiveState.db) {
             const stateDocRef = sdk.doc(firebaseLiveState.db, 'xogmaal_platform', 'global_state_v1');
+            try {
+              const latestDoc = await sdk.getDoc(stateDocRef);
+              if (latestDoc && latestDoc.exists() && latestDoc.data() && latestDoc.data().payload) {
+                const latestRemote = JSON.parse(latestDoc.data().payload);
+                if (latestRemote && Array.isArray(latestRemote.companies) && latestRemote.companies.length > 0) {
+                  safePayload = mergeXogmaalStatesPerCompany(latestRemote, payloadObj);
+                }
+              }
+            } catch (_) {}
             await sdk.setDoc(stateDocRef, {
-              payload: JSON.stringify(payloadObj),
+              payload: JSON.stringify(safePayload),
               updatedAt: new Date().toISOString(),
-              lastModifiedAt: Number(payloadObj.lastModifiedAt) || Date.now(),
+              lastModifiedAt: Number(safePayload.lastModifiedAt) || Date.now(),
               lastModifiedBy: XOGMAAL_CLIENT_ID,
               projectId: firebaseLiveState.projectId
             }, { merge: true });
@@ -20811,7 +21579,7 @@
 
           firebaseLiveState.permissionError = false;
           firebaseLiveState.lastCloudSync = new Date().toISOString();
-          hasUnsyncedLocalDataChange = false;
+          setHasUnsyncedLocalDataChange(false);
           localStorageHadSavedDb = true;
           const statusTextEl = document.getElementById('ws-rtdb-status-text');
           if (statusTextEl) {
@@ -21120,7 +21888,7 @@
           oracleLiveState.isApplyingRemote = true;
           oracleLiveState.remoteHydrated = true;
           localStorageHadSavedDb = true;
-          hasUnsyncedLocalDataChange = false;
+          setHasUnsyncedLocalDataChange(false);
           try {
             applyRestoredFullState(incoming);
             persistAllDataImmediately(true, false);
