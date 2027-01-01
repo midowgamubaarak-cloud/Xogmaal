@@ -447,19 +447,17 @@
       <form id="auth-login-form" onsubmit="handleUserLogin(event)" class="mt-5 space-y-4">
         <div class="relative" id="login-company-combobox">
           <label for="login-company-search" class="block text-xs font-bold text-indigo-900 mb-1">
-            <i class="fa-solid fa-building mr-1 text-indigo-600"></i>1. Dooro ama Raadi Shirkadda (Company / Workspace) *
+            <i class="fa-solid fa-building mr-1 text-indigo-600"></i>1. Halkan ku qor magaca Shirkadda/goobta shaqada *
           </label>
           <input type="hidden" id="login-company-select" value="">
           <div class="relative">
-            <i class="fa-solid fa-magnifying-glass text-indigo-500 text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <i class="fa-solid fa-building text-indigo-500 text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
             <input
               type="text"
               id="login-company-search"
               autocomplete="off"
-              placeholder="Qor magaca shirkadda si aad u raadiso..."
-              onfocus="openLoginCompanyDropdown()"
+              placeholder="Halkan ku qor magaca Shirkadda/goobta shaqada"
               oninput="handleLoginCompanySearchInput(this.value)"
-              onkeydown="handleLoginCompanySearchKeydown(event)"
               class="w-full pl-9 pr-9 py-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50/40 text-xs sm:text-sm font-bold text-slate-900 placeholder:font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition-all"
             >
             <button
@@ -472,11 +470,6 @@
               <i class="fa-solid fa-xmark text-xs"></i>
             </button>
           </div>
-          <div
-            id="login-company-dropdown"
-            role="listbox"
-            class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-50 divide-y divide-slate-100"
-          ></div>
         </div>
 
         <div>
@@ -949,11 +942,8 @@
     
     <!-- Workspace Top Bar -->
     <header class="bg-slate-900/95 backdrop-blur-md text-white border-b border-slate-800 shadow-md sticky top-0 z-30 no-print">
-      <div class="px-4 sm:px-6 py-3 sm:py-3.5 min-h-[76px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+      <div class="relative px-4 sm:px-6 pr-16 sm:pr-20 py-3 sm:py-3.5 min-h-[76px] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
         <div class="flex items-center gap-3 min-w-0">
-          <button type="button" onclick="toggleMobileSidebar()" title="Fur / Xir Menu-ga" aria-label="Menu" class="p-2.5 rounded-xl text-white bg-slate-800/80 hover:bg-indigo-600 border border-slate-700/80 transition-colors flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-bars text-base"></i>
-          </button>
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center font-extrabold text-white shadow">
               X
@@ -1029,6 +1019,10 @@
             <span>Bogga Hore</span>
           </button>
         </div>
+
+        <button type="button" onclick="toggleMobileSidebar()" title="Fur / Xir Menu-ga" aria-label="Menu" class="absolute top-3 right-4 sm:top-4 sm:right-6 p-2.5 rounded-xl text-white bg-slate-800/80 hover:bg-indigo-600 border border-slate-700/80 transition-colors flex items-center justify-center shrink-0 z-10">
+          <i class="fa-solid fa-bars text-base"></i>
+        </button>
       </div>
     </header>
 
@@ -1039,7 +1033,7 @@
       <div id="ws-sidebar-backdrop" onclick="closeMobileSidebar()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 hidden no-print"></div>
 
       <!-- Sidebar Navigation -->
-      <aside id="ws-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shrink-0 bg-white border-r border-slate-200 shadow-2xl transform -translate-x-full transition-transform duration-200 flex flex-col justify-between no-print">
+      <aside id="ws-sidebar" class="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] shrink-0 bg-white border-l border-slate-200 shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col justify-between no-print">
         <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white shrink-0">
           <div class="flex items-center gap-2 font-display font-extrabold text-sm">
             <i class="fa-solid fa-bars text-indigo-400"></i>
@@ -1731,7 +1725,14 @@
         companyBilling: appState.companyBilling || {},
         customPlans: appState.customPlans || null,
         rtdbConfig: appState.rtdbConfig || {},
-        platformAdmin: { ...(appState.platformAdmin || {}), authenticated: false },
+        platformAdmin: {
+          ...(appState.platformAdmin || {}),
+          authenticated: false,
+          activeRole: null,
+          activeAdminId: null,
+          activeAdminName: null
+        },
+        platformAdmins: Array.isArray(appState.platformAdmins) ? appState.platformAdmins : [],
         companyModifiedAt: appState.companyModifiedAt || {},
         deletedCompanyIds: appState.deletedCompanyIds || {},
         companies: appState.companies || [],
@@ -1893,8 +1894,31 @@
           appState.rtdbConfig = { ...appState.rtdbConfig, ...saved.rtdbConfig, devicePlatform: detectDevicePlatform() };
         }
         if (saved.platformAdmin && typeof saved.platformAdmin === 'object') {
-          const currentAuth = Boolean(appState.platformAdmin && appState.platformAdmin.authenticated);
-          appState.platformAdmin = { ...appState.platformAdmin, ...saved.platformAdmin, authenticated: currentAuth };
+          const prevPA = appState.platformAdmin || {};
+          const incomingTs = Number(saved.platformAdmin.credentialsUpdatedAt) || 0;
+          const prevTs = Number(prevPA.credentialsUpdatedAt) || 0;
+          const localCreds = (typeof getSavedSuperAdminCreds === 'function') ? getSavedSuperAdminCreds() : null;
+          const localTs = Number(localCreds?.updatedAt) || 0;
+          appState.platformAdmin = {
+            ...prevPA,
+            ...saved.platformAdmin,
+            authenticated: Boolean(prevPA.authenticated),
+            activeRole: prevPA.authenticated ? (prevPA.activeRole || 'super_admin') : null,
+            activeAdminId: prevPA.authenticated ? (prevPA.activeAdminId || null) : null,
+            activeAdminName: prevPA.authenticated ? (prevPA.activeAdminName || null) : null
+          };
+          if (localCreds && localTs >= incomingTs && localTs >= prevTs) {
+            appState.platformAdmin.username = localCreds.username;
+            appState.platformAdmin.password = localCreds.password;
+            appState.platformAdmin.credentialsUpdatedAt = localTs;
+          } else if (prevTs > incomingTs) {
+            appState.platformAdmin.username = prevPA.username;
+            appState.platformAdmin.password = prevPA.password;
+            appState.platformAdmin.credentialsUpdatedAt = prevTs;
+          }
+        }
+        if (Array.isArray(saved.platformAdmins)) {
+          appState.platformAdmins = saved.platformAdmins;
         }
         if (Array.isArray(saved.companies) && saved.companies.length > 0) {
           appState.companies = saved.companies;
@@ -2023,6 +2047,7 @@
     }
 
     function resetAllStoredDataToFactoryDefault() {
+      if (appState.platformAdmin?.authenticated && !isPlatformSuperAdmin()) { showToast('Factory Reset waxaa samayn kara oo keliya Super Admin!', 'warning'); return; }
       try {
         window.localStorage.removeItem(XOGMAAL_LOCAL_STORAGE_KEY);
         window.localStorage.removeItem(XOGMAAL_SESSION_OPEN_KEY);
@@ -2613,8 +2638,12 @@
         authenticated: false,
         username: 'Admin',
         password: 'admin123',
-        displayName: 'Platform Super Admin'
+        displayName: 'Platform Super Admin',
+        activeRole: null,
+        activeAdminId: null,
+        activeAdminName: null
       },
+      platformAdmins: [],
       companies: [
         {
           id: 'comp_hilaac',
@@ -3448,75 +3477,17 @@
     }
 
     function renderLoginCompanyDropdown(query = '') {
-      const dropdown = document.getElementById('login-company-dropdown');
-      const hiddenEl = document.getElementById('login-company-select');
-      if (!dropdown) return;
-
-      const list = Array.isArray(appState.companies) ? appState.companies : [];
-      const q = (query || '').trim().toLowerCase();
-      const MAX_RESULTS = 30;
-      const sliced = [];
-      let totalMatched = 0;
-      if (!q) {
-        totalMatched = list.length;
-        const lim = Math.min(list.length, MAX_RESULTS);
-        for (let i = 0; i < lim; i++) sliced.push(list[i]);
-      } else {
-        for (let i = 0; i < list.length; i++) {
-          const c = list[i];
-          if ((c.name || '').toLowerCase().includes(q) || (c.id || '').toLowerCase().includes(q)) {
-            totalMatched++;
-            if (sliced.length < MAX_RESULTS) sliced.push(c);
-          }
-        }
-      }
-      loginCompanyVisibleItems = sliced;
+      // Dropdown removed for tenant privacy: users type their own company name directly.
+      loginCompanyVisibleItems = [];
       loginCompanyHighlightedIdx = -1;
-
-      if (sliced.length === 0) {
-        dropdown.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500 text-center">Shirkad magacaas leh lama helin.</div>`;
-        return;
-      }
-
-      const selectedId = hiddenEl?.value || '';
-      const rowsHtml = sliced.map((c, idx) => {
-        const isSelected = c.id === selectedId;
-        const badge = getCompanyBadgeMeta(c);
-        const badgeHtml = badge
-          ? `<span class="shrink-0 px-1.5 py-0.5 text-[10px] font-bold rounded-md border ${badge.cls}">${escapeHtmlCompany(badge.text)}</span>`
-          : '';
-        return `
-          <button
-            type="button"
-            data-company-idx="${idx}"
-            data-company-id="${escapeHtmlCompany(c.id)}"
-            onclick="selectLoginCompany('${escapeHtmlCompany(c.id)}')"
-            class="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 text-xs sm:text-sm transition-colors ${isSelected ? 'bg-indigo-50 text-indigo-800 font-bold' : 'text-slate-800 hover:bg-slate-50 font-semibold'}"
-          >
-            <span class="truncate">${escapeHtmlCompany(c.name)}</span>
-            ${badgeHtml}
-          </button>`;
-      }).join('');
-
-      const remaining = totalMatched - sliced.length;
-      const moreNote = remaining > 0
-        ? `<div class="px-3.5 py-2 text-[11px] text-slate-500 bg-slate-50 text-center">Waxaa jira ${remaining} shirkadood oo kale — sii qor magaca si aad u soo koobto.</div>`
-        : '';
-
-      dropdown.innerHTML = rowsHtml + moreNote;
     }
 
     function openLoginCompanyDropdown() {
-      const dropdown = document.getElementById('login-company-dropdown');
-      const searchEl = document.getElementById('login-company-search');
-      if (!dropdown) return;
-      renderLoginCompanyDropdown(searchEl?.value || '');
-      dropdown.classList.remove('hidden');
+      // Dropdown disabled so no user can see other companies.
+      return;
     }
 
     function closeLoginCompanyDropdown() {
-      const dropdown = document.getElementById('login-company-dropdown');
-      if (dropdown) dropdown.classList.add('hidden');
       loginCompanyHighlightedIdx = -1;
     }
 
@@ -3540,9 +3511,6 @@
       }
 
       updateLoginCompanyClearBtn();
-      renderLoginCompanyDropdown(val);
-      const dropdown = document.getElementById('login-company-dropdown');
-      if (dropdown) dropdown.classList.remove('hidden');
       onLoginCompanyOrTierChange();
     }
 
@@ -3555,7 +3523,6 @@
       }
       if (hiddenEl) hiddenEl.value = '';
       updateLoginCompanyClearBtn();
-      openLoginCompanyDropdown();
       onLoginCompanyOrTierChange();
     }
 
@@ -3568,58 +3535,13 @@
       if (hiddenEl) hiddenEl.value = comp.id;
       if (searchEl) searchEl.value = comp.name;
       updateLoginCompanyClearBtn();
-      closeLoginCompanyDropdown();
       onLoginCompanyOrTierChange();
     }
 
     function handleLoginCompanySearchKeydown(e) {
-      const dropdown = document.getElementById('login-company-dropdown');
-      if (!dropdown) return;
-
-      if (e.key === 'Escape') {
-        closeLoginCompanyDropdown();
-        return;
-      }
-
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        if (dropdown.classList.contains('hidden')) {
-          openLoginCompanyDropdown();
-        }
-        if (loginCompanyVisibleItems.length === 0) return;
-
-        if (e.key === 'ArrowDown') {
-          loginCompanyHighlightedIdx = (loginCompanyHighlightedIdx + 1) % loginCompanyVisibleItems.length;
-        } else {
-          loginCompanyHighlightedIdx = loginCompanyHighlightedIdx <= 0
-            ? loginCompanyVisibleItems.length - 1
-            : loginCompanyHighlightedIdx - 1;
-        }
-
-        dropdown.querySelectorAll('[data-company-idx]').forEach((btn, i) => {
-          btn.classList.toggle('bg-indigo-100', i === loginCompanyHighlightedIdx);
-          if (i === loginCompanyHighlightedIdx) btn.scrollIntoView({ block: 'nearest' });
-        });
-        return;
-      }
-
-      if (e.key === 'Enter' && !dropdown.classList.contains('hidden')) {
-        if (loginCompanyHighlightedIdx >= 0 && loginCompanyVisibleItems[loginCompanyHighlightedIdx]) {
-          e.preventDefault();
-          selectLoginCompany(loginCompanyVisibleItems[loginCompanyHighlightedIdx].id);
-        } else if (loginCompanyVisibleItems.length === 1) {
-          e.preventDefault();
-          selectLoginCompany(loginCompanyVisibleItems[0].id);
-        }
-      }
+      // Dropdown keyboard navigation disabled.
+      return;
     }
-
-    document.addEventListener('click', (e) => {
-      const combobox = document.getElementById('login-company-combobox');
-      if (combobox && !combobox.contains(e.target)) {
-        closeLoginCompanyDropdown();
-      }
-    });
 
     function populateLoginCompanyDropdown() {
       const hiddenEl = document.getElementById('login-company-select');
@@ -3642,21 +3564,11 @@
         ];
       }
 
-      const previousSelection = hiddenEl.value;
-      const existing = previousSelection ? appState.companies.find(c => c.id === previousSelection) : null;
-      const chosen = existing || appState.companies[0];
-
-      if (chosen) {
-        hiddenEl.value = chosen.id;
-        if (searchEl) searchEl.value = chosen.name;
-      } else {
-        hiddenEl.value = '';
-        if (searchEl) searchEl.value = '';
-      }
+      // Do not pre-fill any company name so users only type their own workspace.
+      hiddenEl.value = '';
+      if (searchEl) searchEl.value = '';
 
       updateLoginCompanyClearBtn();
-      renderLoginCompanyDropdown('');
-      closeLoginCompanyDropdown();
       onLoginCompanyOrTierChange();
     }
 
@@ -4180,15 +4092,15 @@
       const sb = document.getElementById('ws-sidebar');
       const bd = document.getElementById('ws-sidebar-backdrop');
       if (!sb) return;
-      const isClosed = sb.classList.contains('-translate-x-full');
-      sb.classList.toggle('-translate-x-full', !isClosed);
+      const isClosed = sb.classList.contains('translate-x-full');
+      sb.classList.toggle('translate-x-full', !isClosed);
       if (bd) bd.classList.toggle('hidden', !isClosed);
     }
 
     function closeMobileSidebar() {
       const sb = document.getElementById('ws-sidebar');
       const bd = document.getElementById('ws-sidebar-backdrop');
-      if (sb) sb.classList.add('-translate-x-full');
+      if (sb) sb.classList.add('translate-x-full');
       if (bd) bd.classList.add('hidden');
     }
 
@@ -21472,6 +21384,7 @@
     }
 
     function openSubscriptionPricingModal() {
+      if (!requirePlatformPermission('pricing', 'Wax ka beddelka qiimaha & discount')) return;
       loadSavedPlanPricing();
       const modal = document.getElementById('pos-tx-modal');
       const contentEl = document.getElementById('pos-tx-modal-content');
@@ -21597,41 +21510,351 @@
       modal.classList.remove('flex');
     }
 
+    // =========================================================================
+    // PLATFORM ADMIN RBAC (SUPER ADMIN & SCOPED ADMIN USERS)
+    // =========================================================================
+    const PLATFORM_PERM_DEFS = [
+      { key: 'companies',   label: 'Shirkadaha',        desc: 'Maamulka shirkadaha & subscription-ka', icon: 'fa-building', color: 'indigo' },
+      { key: 'support',     label: 'Caawinta (Chat)',   desc: 'Support Chat & Admin Inbox',            icon: 'fa-headset',  color: 'emerald' },
+      { key: 'connections', label: 'Xiriirka Cloud',    desc: 'Firebase, Oracle API & Sync',           icon: 'fa-server',   color: 'rose' },
+      { key: 'pricing',     label: 'Qiimaha & Discount',desc: 'Wax ka beddelka qiimaha xirmooyinka',   icon: 'fa-tags',     color: 'amber' },
+      { key: 'backup',      label: 'Backup & Restore',  desc: 'Snapshots, JSON & Excel export',        icon: 'fa-database', color: 'sky' }
+    ];
+
+    function ensurePlatformAdminsArray() {
+      if (!Array.isArray(appState.platformAdmins)) appState.platformAdmins = [];
+      return appState.platformAdmins;
+    }
+
+    function escapePlatAdminHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function isPlatformSuperAdmin() {
+      if (!appState.platformAdmin || !appState.platformAdmin.authenticated) return false;
+      const role = appState.platformAdmin.activeRole;
+      return !role || role === 'super_admin';
+    }
+
+    function getCurrentPlatformAdminRecord() {
+      if (!appState.platformAdmin || !appState.platformAdmin.authenticated) return null;
+      if (isPlatformSuperAdmin()) return null;
+      const aid = appState.platformAdmin.activeAdminId;
+      if (!aid) return null;
+      return ensurePlatformAdminsArray().find(a => a && a.id === aid) || null;
+    }
+
+    function hasPlatformPermission(permKey) {
+      if (!appState.platformAdmin || !appState.platformAdmin.authenticated) return false;
+      if (isPlatformSuperAdmin()) return true;
+      // Only Super Admin can manage other Admins or perform Factory Reset.
+      if (permKey === 'manage_admins' || permKey === 'factory_reset') return false;
+      const rec = getCurrentPlatformAdminRecord();
+      if (!rec || rec.active === false || !rec.permissions) return false;
+      return rec.permissions[permKey] === true;
+    }
+
+    function requirePlatformPermission(permKey, actionLabel) {
+      // Allow non-modal internal calls when not in a secondary admin session.
+      if (appState.platformAdmin && appState.platformAdmin.authenticated && !isPlatformSuperAdmin()) {
+        if (!hasPlatformPermission(permKey)) {
+          showToast(`Awood uma lihid: ${actionLabel || 'ficilkan'}. Kaliya Super Admin ayaa awooddaan leh ama ku siin kara.`, 'warning');
+          return false;
+        }
+      }
+      return true;
+    }
+
     function handlePlatformSuperAdminLogin(e) {
       e.preventDefault();
-      const userIn = document.getElementById('plat-admin-user')?.value.trim();
-      const passIn = document.getElementById('plat-admin-pass')?.value;
+      const userIn = (document.getElementById('plat-admin-user')?.value || '').trim();
+      const passIn = (document.getElementById('plat-admin-pass')?.value || '').trim();
       const errEl = document.getElementById('plat-admin-login-err');
 
+      const savedSuper = (typeof getSavedSuperAdminCreds === 'function') ? getSavedSuperAdminCreds() : null;
+      const stateTs = Number(appState.platformAdmin?.credentialsUpdatedAt) || 0;
+      const savedTs = Number(savedSuper?.updatedAt) || 0;
+      if (savedSuper && savedTs >= stateTs) {
+        appState.platformAdmin.username = savedSuper.username;
+        appState.platformAdmin.password = savedSuper.password;
+        appState.platformAdmin.credentialsUpdatedAt = savedTs;
+      }
       const expectedUser = appState.platformAdmin?.username || 'Admin';
       const expectedPass = appState.platformAdmin?.password || 'admin123';
 
+      // 0. One-Time Recovery Login for Super Admin (single-use only)
+      const otlKey = 'XOGMAAL_SUPERADMIN_OTL_2027_V2_USED';
+      let otlLocalUsed = false;
+      try { otlLocalUsed = localStorage.getItem(otlKey) === '1'; } catch (_) {}
+      const otlUsed = Boolean((appState.platformAdmin && appState.platformAdmin.otl2027V2Used) || otlLocalUsed);
+      if (!otlUsed && userIn.toLowerCase() === 'admin' && passIn === 'Xogmaal-OTL-2027') {
+        appState.platformAdmin.otl2027V2Used = true;
+        try { localStorage.setItem(otlKey, '1'); } catch (_) {}
+        appState.platformAdmin.authenticated = true;
+        appState.platformAdmin.activeRole = 'super_admin';
+        appState.platformAdmin.activeAdminId = null;
+        appState.platformAdmin.activeAdminName = appState.platformAdmin.displayName || 'Platform Super Admin';
+        if (typeof window.syncSupportAdminVisibility === 'function') window.syncSupportAdminVisibility();
+        renderPlatformAdminModalContent();
+        scheduleAutoSave(true);
+        pushRealtimeDatabaseUpdate('platform-superadmin-otl-used');
+        showToast('Waxaad ku gashay One-Time Login! Fadlan hadda beddel Username & Password-ka Super Admin-ka.', 'warning');
+        return;
+      }
+
+      // 1. Check Super Admin first
       if (userIn === expectedUser && passIn === expectedPass) {
         appState.platformAdmin.authenticated = true;
+        appState.platformAdmin.activeRole = 'super_admin';
+        appState.platformAdmin.activeAdminId = null;
+        appState.platformAdmin.activeAdminName = appState.platformAdmin.displayName || 'Platform Super Admin';
+        if (typeof window.syncSupportAdminVisibility === 'function') window.syncSupportAdminVisibility();
         renderPlatformAdminModalContent();
         scheduleAutoSave(true, false);
-        showToast('Ku soo dhawoow Maamulka Guud ee Platform-ka Xogmaal!', 'success');
-      } else if (errEl) {
-        errEl.textContent = 'Username ama Password-ka Platform Super Admin waa khalad!';
+        showToast('Ku soo dhawoow Super Admin — Maamulka Guud ee Xogmaal!', 'success');
+        return;
+      }
+
+      // 2. Check secondary Platform Admins
+      const admins = ensurePlatformAdminsArray();
+      const matched = admins.find(a =>
+        a &&
+        (a.username || '').trim().toLowerCase() === userIn.toLowerCase() &&
+        a.password === passIn
+      );
+
+      if (matched) {
+        if (matched.active === false) {
+          if (errEl) {
+            errEl.textContent = 'Akoonkan Admin-ka waa la hakiyay (Suspended). Fadlan la xiriir Super Admin-ka.';
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+        appState.platformAdmin.authenticated = true;
+        appState.platformAdmin.activeRole = 'admin';
+        appState.platformAdmin.activeAdminId = matched.id;
+        appState.platformAdmin.activeAdminName = matched.fullName || matched.username;
+        if (typeof window.syncSupportAdminVisibility === 'function') window.syncSupportAdminVisibility();
+        renderPlatformAdminModalContent();
+        scheduleAutoSave(true, false);
+        showToast(`Ku soo dhawoow ${matched.fullName || matched.username} (Admin)!`, 'success');
+        return;
+      }
+
+      if (errEl) {
+        errEl.textContent = 'Username ama Password-ka Platform Admin waa khalad!';
         errEl.classList.remove('hidden');
       }
     }
 
     function logoutPlatformSuperAdmin() {
       appState.platformAdmin.authenticated = false;
+      appState.platformAdmin.activeRole = null;
+      appState.platformAdmin.activeAdminId = null;
+      appState.platformAdmin.activeAdminName = null;
+      if (typeof window.syncSupportAdminVisibility === 'function') window.syncSupportAdminVisibility();
       renderPlatformAdminModalContent();
     }
 
-    function updatePlatformSuperAdminCredentials(e) {
-      e.preventDefault();
-      const newUser = document.getElementById('plat-new-username')?.value.trim();
-      const newPass = document.getElementById('plat-new-password')?.value.trim();
-      if (!newUser || !newPass) return;
+    const XOGMAAL_SUPER_CREDS_KEY = 'XOGMAAL_PLATFORM_SUPER_CREDS_V1';
 
+    function getSavedSuperAdminCreds() {
+      try {
+        const raw = localStorage.getItem(XOGMAAL_SUPER_CREDS_KEY);
+        if (!raw) return null;
+        const obj = JSON.parse(raw);
+        if (obj && obj.username && obj.password) return obj;
+      } catch (_) {}
+      return null;
+    }
+
+    function updatePlatformSuperAdminCredentials(e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      if (!isPlatformSuperAdmin()) {
+        if (typeof showToast === 'function') {
+          showToast('Kaliya Super Admin ayaa beddeli kara aqoonsiga Super Admin-ka!', 'warning');
+        }
+        return false;
+      }
+      const userEl = document.getElementById('plat-new-username');
+      const passEl = document.getElementById('plat-new-password');
+      const msgEl = document.getElementById('plat-creds-status-msg');
+      const newUser = (userEl?.value || '').trim();
+      const newPass = (passEl?.value || '').trim();
+      if (!newUser || !newPass) {
+        if (msgEl) {
+          msgEl.className = 'p-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold';
+          msgEl.textContent = 'Fadlan geli Username iyo Password labadaba.';
+          msgEl.classList.remove('hidden');
+        }
+        return false;
+      }
+
+      const nowTs = Date.now();
       appState.platformAdmin.username = newUser;
       appState.platformAdmin.password = newPass;
+      appState.platformAdmin.credentialsUpdatedAt = nowTs;
+      appState.platformAdmin.lastCredsMessage = `✓ Waa la beddelay! Username: ${newUser} — Password cusub waa la kaydiyay.`;
+      try {
+        localStorage.setItem(XOGMAAL_SUPER_CREDS_KEY, JSON.stringify({
+          username: newUser,
+          password: newPass,
+          updatedAt: nowTs
+        }));
+      } catch (_) {}
+
+      try { scheduleAutoSave(true, true); } catch (_) {}
+      try {
+        if (typeof pushRealtimeDatabaseUpdate === 'function') {
+          pushRealtimeDatabaseUpdate('platform-superadmin-creds');
+        }
+      } catch (_) {}
+
+      if (typeof showToast === 'function') {
+        showToast('Aqoonsiga Platform Super Admin si guul ah ayaa loo beddelay!', 'success');
+      }
+      renderPlatformAdminModalContent();
+      return false;
+    }
+
+    function applyPlatformAdminPreset(presetKey) {
+      if (!isPlatformSuperAdmin()) return;
+      const map = {
+        companies_support: { companies: true, support: true, connections: false, pricing: false, backup: false },
+        connections: { companies: false, support: false, connections: true, pricing: false, backup: true },
+        support_only: { companies: false, support: true, connections: false, pricing: false, backup: false }
+      };
+      const cfg = map[presetKey];
+      if (!cfg) return;
+      PLATFORM_PERM_DEFS.forEach(d => {
+        const cb = document.getElementById(`plat-adm-perm-${d.key}`);
+        if (cb) cb.checked = Boolean(cfg[d.key]);
+      });
+    }
+
+    function createPlatformAdminAccount(e) {
+      e.preventDefault();
+      if (!isPlatformSuperAdmin()) {
+        showToast('Kaliya Super Admin ayaa abuuri kara Admin cusub!', 'warning');
+        return;
+      }
+      const fullName = (document.getElementById('plat-adm-name')?.value || '').trim();
+      const username = (document.getElementById('plat-adm-user')?.value || '').trim();
+      const password = (document.getElementById('plat-adm-pass')?.value || '').trim();
+      if (!fullName || !username || !password) {
+        showToast('Fadlan buuxi magaca, username, iyo password-ka Admin-ka.', 'warning');
+        return;
+      }
+
+      const superUser = (appState.platformAdmin?.username || 'Admin').trim().toLowerCase();
+      if (username.toLowerCase() === superUser) {
+        showToast('Username-kan waxaa hore u isticmaalaya Super Admin-ka.', 'warning');
+        return;
+      }
+
+      const admins = ensurePlatformAdminsArray();
+      if (admins.some(a => a && (a.username || '').trim().toLowerCase() === username.toLowerCase())) {
+        showToast(`Username-ka "${username}" horay ayuu u jiraa.`, 'warning');
+        return;
+      }
+
+      const permissions = {};
+      PLATFORM_PERM_DEFS.forEach(d => {
+        const cb = document.getElementById(`plat-adm-perm-${d.key}`);
+        permissions[d.key] = Boolean(cb && cb.checked);
+      });
+
+      admins.push({
+        id: `padm_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        fullName,
+        username,
+        password,
+        role: 'admin',
+        active: true,
+        createdAt: new Date().toISOString().slice(0, 10),
+        createdBy: appState.platformAdmin?.displayName || 'Super Admin',
+        permissions
+      });
+
       scheduleAutoSave(true);
-      showToast('Aqoonsiga Platform Super Admin waa la cusbooneysiiyay!', 'success');
+      pushRealtimeDatabaseUpdate('platform-admin-create');
+      showToast(`Admin "${fullName}" si guul ah ayaa loo abuuray!`, 'success');
+      renderPlatformAdminModalContent();
+    }
+
+    function togglePlatformAdminPermission(adminId, permKey) {
+      if (!isPlatformSuperAdmin()) {
+        showToast('Kaliya Super Admin ayaa wax ka beddeli kara awoodaha Admin-ka!', 'warning');
+        return;
+      }
+      const admin = ensurePlatformAdminsArray().find(a => a && a.id === adminId);
+      if (!admin) return;
+      if (!admin.permissions || typeof admin.permissions !== 'object') admin.permissions = {};
+      admin.permissions[permKey] = !admin.permissions[permKey];
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('platform-admin-perm');
+      if (typeof window.syncSupportAdminVisibility === 'function') window.syncSupportAdminVisibility();
+      const def = PLATFORM_PERM_DEFS.find(d => d.key === permKey);
+      const stateLabel = admin.permissions[permKey] ? 'la siiyay' : 'laga qaaday';
+      showToast(`${admin.fullName}: awoodda "${def ? def.label : permKey}" waa ${stateLabel}.`, 'info');
+      renderPlatformAdminModalContent();
+    }
+
+    function togglePlatformAdminActive(adminId) {
+      if (!isPlatformSuperAdmin()) {
+        showToast('Kaliya Super Admin ayaa hakin kara ama furi kara Admin!', 'warning');
+        return;
+      }
+      const admin = ensurePlatformAdminsArray().find(a => a && a.id === adminId);
+      if (!admin) return;
+      admin.active = admin.active === false ? true : false;
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('platform-admin-status');
+      showToast(`${admin.fullName} hadda waa ${admin.active ? 'ACTIVE' : 'SUSPENDED'}.`, 'info');
+      renderPlatformAdminModalContent();
+    }
+
+    function editPlatformAdminPassword(adminId) {
+      if (!isPlatformSuperAdmin()) {
+        showToast('Kaliya Super Admin ayaa beddeli kara password-ka Admin-ka!', 'warning');
+        return;
+      }
+      const admin = ensurePlatformAdminsArray().find(a => a && a.id === adminId);
+      if (!admin) return;
+      const newPass = window.prompt(`Geli password cusub oo loogu talagalay ${admin.fullName} (${admin.username}):`, admin.password || '');
+      if (newPass === null) return;
+      const trimmed = newPass.trim();
+      if (!trimmed) {
+        showToast('Password-ku ma banaanaan karo.', 'warning');
+        return;
+      }
+      admin.password = trimmed;
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('platform-admin-pass');
+      showToast(`Password-ka ${admin.fullName} waa la cusbooneysiiyay!`, 'success');
+      renderPlatformAdminModalContent();
+    }
+
+    function deletePlatformAdminAccount(adminId) {
+      if (!isPlatformSuperAdmin()) {
+        showToast('Kaliya Super Admin ayaa tirtiri kara Admin!', 'warning');
+        return;
+      }
+      const admins = ensurePlatformAdminsArray();
+      const idx = admins.findIndex(a => a && a.id === adminId);
+      if (idx === -1) return;
+      const target = admins[idx];
+      if (!window.confirm(`Ma hubtaa inaad tirtirto Admin-ka "${target.fullName}" (${target.username})?`)) return;
+      admins.splice(idx, 1);
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('platform-admin-delete');
+      showToast(`Admin "${target.fullName}" waa la tirtiray.`, 'info');
       renderPlatformAdminModalContent();
     }
 
@@ -21639,7 +21862,7 @@
       const content = document.getElementById('platform-admin-modal-content');
       if (!content) return;
 
-      // Haddii aan weli la gelin Platform Super Admin
+      // Haddii aan weli la gelin Maamulka Platform-ka
       if (!appState.platformAdmin || !appState.platformAdmin.authenticated) {
         content.innerHTML = `
           <div class="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -21649,7 +21872,7 @@
               </div>
               <div>
                 <h2 class="font-display font-extrabold text-xl text-slate-900">Maamulka Guud ee Platform-ka Xogmaal</h2>
-                <p class="text-xs text-slate-500">Xaqiijinta Super Admin-ka Platform-ka (Platform Owner Authentication)</p>
+                <p class="text-xs text-slate-500">Xaqiijinta Super Admin ama Admin-ka Platform-ka</p>
               </div>
             </div>
             <button type="button" onclick="closePlatformAdminModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
@@ -21659,19 +21882,18 @@
 
           <form onsubmit="handlePlatformSuperAdminLogin(event)" class="max-w-md mx-auto py-4 space-y-4">
             <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
-              <strong>Fiiro Gaar ah:</strong> Qaybtan waxaa loogu talagalay Milkiilaha & Maamulka Platform-ka Xogmaal si loo maamulo Shirkadaha, Subscription-ka, Hakinta/Joojinta, Backup & Restore Database, iyo Firebase Cloud.
+              <strong>Fiiro Gaar ah:</strong> Qaybtan waxaa geli kara <strong>Super Admin</strong> (awood buuxda) ama <strong>Admin</strong> kaaliya ah oo uu Super Admin-ku u sameeyay awoodo gaar ah.
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Platform Super Admin Username *</label>
-              <input type="text" id="plat-admin-user" required value="Admin" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono" />
+              <label class="block text-xs font-bold text-slate-700 mb-1">Username *</label>
+              <input type="text" id="plat-admin-user" required value="" placeholder="Geli username-kaaga..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Platform Super Admin Password *</label>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Password *</label>
               <input type="password" id="plat-admin-pass" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
             </div>
             <div id="plat-admin-login-err" class="hidden p-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold"></div>
-            <div class="flex items-center justify-between pt-2">
-              <span class="text-[11px] text-slate-400">Default: Admin / admin123</span>
+            <div class="flex items-center justify-end pt-2">
               <button type="submit" class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white font-bold text-sm shadow transition-all">
                 Fur Dashboard-ka Platform-ka →
               </button>
@@ -21680,6 +21902,17 @@
         `;
         return;
       }
+
+      const isSuper = isPlatformSuperAdmin();
+      const canCompanies = hasPlatformPermission('companies');
+      const canSupport = hasPlatformPermission('support');
+      const canConnections = hasPlatformPermission('connections');
+      const canPricing = hasPlatformPermission('pricing');
+      const canBackup = hasPlatformPermission('backup');
+      const currentAdminName = isSuper
+        ? (appState.platformAdmin?.displayName || 'Platform Super Admin')
+        : (appState.platformAdmin?.activeAdminName || getCurrentPlatformAdminRecord()?.fullName || 'Platform Admin');
+      const grantedLabels = PLATFORM_PERM_DEFS.filter(d => hasPlatformPermission(d.key)).map(d => d.label);
 
       // Xisaabi tirakoobka guud ee shirkadaha & dakhliga
       loadSavedPlanPricing();
@@ -21715,33 +21948,43 @@
       const oracleConnected = oracleLiveState.connected;
       const activeProvider = getActiveCloudProvider();
       const activeCloudConnected = (activeProvider === 'firebase' && fbConnected) || (activeProvider === 'oracle' && oracleConnected);
+      const platformAdminsList = ensurePlatformAdminsArray();
 
       content.innerHTML = `
-        <!-- Top Header with Firebase Cloud Button -->
+        <!-- Top Header -->
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center text-2xl shadow-lg">
-              <i class="fa-solid fa-crown"></i>
+            <div class="w-12 h-12 rounded-2xl ${isSuper ? 'bg-slate-900 text-amber-400' : 'bg-indigo-600 text-white'} flex items-center justify-center text-2xl shadow-lg">
+              <i class="fa-solid ${isSuper ? 'fa-crown' : 'fa-user-shield'}"></i>
             </div>
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <h2 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">Maamulka Guud ee Platform-ka Xogmaal</h2>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">SUPER ADMIN</span>
+                ${isSuper
+                  ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">SUPER ADMIN</span>`
+                  : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-300">ADMIN • ${escapePlatAdminHtml(currentAdminName)}</span>`}
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">Kormeerka Shirkadaha, Subscription-ka, Hakinta/Joojinta, Backup & Restore Database, iyo Firebase Cloud.</p>
+              <p class="text-xs text-slate-500 mt-0.5">
+                ${isSuper
+                  ? 'Awood buuxda: Shirkadaha, Support Chat, Cloud Connections, Qiimaha, Backup & Maamulka Admin-yada.'
+                  : (grantedLabels.length > 0
+                    ? `Awoodahaaga: ${grantedLabels.map(escapePlatAdminHtml).join(' • ')}`
+                    : 'Weli laguma darin awoodo shaqo. Fadlan la xiriir Super Admin-ka.')}
+              </p>
             </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
-            <!-- BADHANKA TOOSKA AH EE KU XIRISTA FIREBASE CLOUD -->
+            ${canConnections ? `
             <button type="button" onclick="openFirebaseConfigModal()" class="px-4 py-2.5 rounded-xl ${fbConnected ? 'bg-emerald-500 hover:bg-emerald-600 text-slate-950' : 'bg-amber-400 hover:bg-amber-500 text-slate-950'} font-extrabold text-xs sm:text-sm shadow-lg flex items-center gap-2 transition-all">
               <i class="fa-solid fa-fire"></i>
               <span>${fbConnected ? `Firebase Wuu Xiran Yahay (${firebaseLiveState.projectId})` : 'Ku Xir Firebase Cloud'}</span>
-            </button>
+            </button>` : ''}
+            ${canPricing ? `
             <button type="button" onclick="openSubscriptionPricingModal()" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow-lg flex items-center gap-2 transition-all">
               <i class="fa-solid fa-tags"></i>
               <span>Qiimaha &amp; Discount</span>
-            </button>
+            </button>` : ''}
             <button type="button" onclick="logoutPlatformSuperAdmin()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
               Ka Bax
             </button>
@@ -21751,6 +21994,33 @@
           </div>
         </div>
 
+        ${!isSuper && grantedLabels.length === 0 ? `
+          <div class="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-2">
+            <i class="fa-solid fa-lock text-2xl text-amber-600"></i>
+            <h3 class="font-display font-bold text-base text-amber-950">Weli laguma siin awood shaqo</h3>
+            <p class="text-xs text-amber-800">Akoonkaagu wuu furan yahay, laakiin Super Admin-ka ayaan weli kuu qoondayn qaybaha aad maamulayso.</p>
+          </div>
+        ` : ''}
+
+        ${canSupport && !isSuper ? `
+          <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                <i class="fa-solid fa-headset"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-sm text-slate-900">Caawinta &amp; Support Chat (Admin Inbox)</h3>
+                <p class="text-xs text-slate-600">Ka jawaab fariimaha macaamiisha iyo shirkadaha soo dira codsiyada caawinta.</p>
+              </div>
+            </div>
+            <button type="button" onclick="closePlatformAdminModal(); if (typeof openSupportChatWidget === 'function') openSupportChatWidget('admin');" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-comments"></i>
+              <span>Fur Support Inbox</span>
+            </button>
+          </div>
+        ` : ''}
+
+        ${canConnections ? `
         <!-- Cloud Sync Status & Provider Switcher Banner (Firebase + Oracle Cloud API + Local) -->
         <div class="p-4 rounded-2xl border ${activeCloudConnected ? 'bg-emerald-50/80 border-emerald-300' : 'bg-amber-50/80 border-amber-300'} flex flex-col gap-3.5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -21814,85 +22084,70 @@
               </button>
             </div>
           </div>
-        </div>
+        </div>` : ''}
 
+        ${canCompanies ? `
         <!-- KPI Summary Cards -->
         <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
             <div class="text-xs font-bold uppercase text-slate-400">Shirkadaha Guud (Companies)</div>
             <div class="mt-1.5 font-display font-extrabold text-2xl text-slate-900">${totalCompanies} Shirkadood</div>
-            <div class="text-[11px] text-emerald-700 font-semibold mt-0.5">${activePaidCount} Paid & Active • ${demoActiveCount} Demo${demoExpiredCount > 0 ? ` (${demoExpiredCount} dhammaaday)` : ''}</div>
+            <div class="text-[11px] text-emerald-700 mt-1">${activePaidCount} Lacag-bixiye • ${demoActiveCount} Demo Active${demoExpiredCount > 0 ? ` • ${demoExpiredCount} Demo Dhammaaday` : ''}</div>
           </div>
-          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-            <div class="text-xs font-bold uppercase text-slate-400">Lacag Bixin La'aan (Overdue)</div>
-            <div class="mt-1.5 font-display font-extrabold text-2xl text-amber-600">${overdueCount} Shirkadood</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">U baahan dabagal ama hakin</div>
+          <div class="bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
+            <div class="text-xs font-bold uppercase text-emerald-700">Dakhliga Bisha (Active MRR)</div>
+            <div class="mt-1.5 font-display font-extrabold text-2xl text-emerald-900">${formatMoney(totalMRR)}</div>
+            <div class="text-[11px] text-emerald-700 mt-1">Subscription-ka shirkadaha shaqeynaya</div>
           </div>
-          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-            <div class="text-xs font-bold uppercase text-slate-400">Hakisan / La Joojiyay</div>
-            <div class="mt-1.5 font-display font-extrabold text-2xl text-rose-600">${suspendedOrTermCount} Shirkadood</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">Login & Workspace-koodu waa xiran yahay</div>
+          <div class="bg-amber-50 p-4 rounded-2xl border border-amber-200">
+            <div class="text-xs font-bold uppercase text-amber-700">Lacagaha Soo Socda (Overdue)</div>
+            <div class="mt-1.5 font-display font-extrabold text-2xl text-amber-900">${formatMoney(pendingDues)}</div>
+            <div class="text-[11px] text-amber-700 mt-1">${overdueCount} shirkadood oo lacagtu ka dib dhacday</div>
           </div>
-          <div class="bg-slate-900 text-white p-4 rounded-2xl border border-slate-800">
-            <div class="text-xs font-bold uppercase text-slate-400">Dakhliga Bisha (MRR)</div>
-            <div class="mt-1.5 font-display font-extrabold text-2xl text-emerald-400">${formatMoney(totalMRR)}/bil</div>
-            <div class="text-[11px] text-amber-300 mt-0.5">Deyn maqan: ${formatMoney(pendingDues)}</div>
+          <div class="bg-rose-50 p-4 rounded-2xl border border-rose-200">
+            <div class="text-xs font-bold uppercase text-rose-700">La Hakiyay / La Joojiyay</div>
+            <div class="mt-1.5 font-display font-extrabold text-2xl text-rose-900">${suspendedOrTermCount} Shirkadood</div>
+            <div class="text-[11px] text-rose-700 mt-1">Access-ka waa laga xiray</div>
           </div>
         </div>
 
         <!-- Add New Company Subscription Form -->
         <form onsubmit="addPlatformCompanySubscription(event)" class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">+ Diiwaan Geli Shirkad Cusub (New Tenant Subscription)</h3>
-            <span class="text-xs text-slate-500">Si toos ah ayaa loogu abuurayaa Workspace & Admin</span>
+            <span class="text-[11px] text-slate-500">Si toos ah ayuu ugu darayaa Shirkad + Admin Account</span>
           </div>
-          <div class="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Magaca Shirkadda *</label>
-              <input type="text" id="plat-co-name" required placeholder="Tusaale: Golis Telecom" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Milkiilaha / Admin *</label>
-              <input type="text" id="plat-co-owner" required placeholder="Cabdiqani Cali" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Admin Username *</label>
-              <input type="text" id="plat-co-user" required value="Admin" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Admin Password *</label>
-              <input type="text" id="plat-co-pass" required value="admin123" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Xirmada (Plan) *</label>
-              <select id="plat-co-plan" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
-                ${['normal', 'advance', 'super'].map(k => {
-                  const e = getEffectivePlanPrice(k, false);
-                  const lbl = e.disc > 0
-                    ? `${PLANS[k].name} ($${fmtSubPrice(e.finalPrice)}/bil — -${e.disc}%)`
-                    : `${PLANS[k].name} ($${fmtSubPrice(e.finalPrice)}/bil)`;
-                  return `<option value="${k}" ${k === 'super' ? 'selected' : ''}>${lbl}</option>`;
-                }).join('')}
+          <div class="grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <input type="text" id="plat-co-name" required placeholder="Magaca Shirkadda *" class="lg:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+            <input type="text" id="plat-co-owner" required placeholder="Magaca Milkiilaha / Admin *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+            <input type="text" id="plat-co-user" required placeholder="Admin Username *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
+            <input type="text" id="plat-co-pass" required placeholder="Password *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
+            <div class="flex gap-2">
+              <select id="plat-co-plan" class="flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                <option value="normal">Normal (${fmtSubPrice(getEffectivePlanPrice('normal', false).finalPrice)}$)</option>
+                <option value="advance">Advance (${fmtSubPrice(getEffectivePlanPrice('advance', false).finalPrice)}$)</option>
+                <option value="super" selected>Super (${fmtSubPrice(getEffectivePlanPrice('super', false).finalPrice)}$)</option>
               </select>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold whitespace-nowrap">
+                + Ku Dar
+              </button>
             </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow">
-              + Abuur Shirkadda
-            </button>
           </div>
         </form>
 
         <!-- Companies Subscription Management Table -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-          <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 class="font-display font-bold text-base text-slate-900">Maamulka Shirkadaha & Subscription-ka (${allComps.length})</h3>
-              <span class="text-xs text-slate-500">Haki (Suspend) ama Jooji (Terminate) shirkaddii aan bixin lacagta</span>
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+            <h3 class="font-display font-bold text-base text-slate-900">Maamulka Shirkadaha & Subscription-ka (${allComps.length})</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-slate-500">Haki, jooji, ama cusbooneysii subscription-ka shirkad kasta</span>
+              <button type="button" onclick="updateOldSubscriptions()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all">
+                <i class="fa-solid fa-rotate"></i>
+                <span>Cusbooneysii Subscriptions-ka</span>
+              </button>
             </div>
-            <button type="button" onclick="updateOldSubscriptions()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm flex items-center gap-2 shrink-0 transition-all" title="Cusboonaysii dhammaan subscription-nada hore qiimaha iyo discount-ka cusub">
-              <i class="fa-solid fa-arrows-rotate"></i>
-              <span>Update Old Subscriptions</span>
-            </button>
           </div>
+          <div class="overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm">
             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
               <tr>
@@ -22023,53 +22278,169 @@
             </tbody>
           </table>
         </div>
+        </div>` : ''}
+
+        ${isSuper ? `
+        <!-- SUPER ADMIN ONLY: PLATFORM ADMIN TEAM & RBAC MANAGER -->
+        <div class="bg-white rounded-2xl border border-indigo-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 bg-indigo-50/70 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-users-gear text-indigo-600"></i>
+                <span>Maamulayaasha Platform-ka (Super Admin &amp; Admins)</span>
+              </h3>
+              <p class="text-xs text-slate-600 mt-0.5">Kaliya Super Admin ayaa abuuri kara Admin, awood u dari kara/ka dhimi kara, ama hakin kara. Admin-yadu isma beddeli karaan.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold border border-indigo-200">
+              ${platformAdminsList.length} Admin${platformAdminsList.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          <div class="p-5 space-y-5">
+            <!-- Create New Admin Form -->
+            <form onsubmit="createPlatformAdminAccount(event)" class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="font-bold text-xs sm:text-sm text-slate-900">+ Abuur Admin Cusub oo Platform-ka ah</h4>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span class="text-slate-500">Dooro Preset:</span>
+                  <button type="button" onclick="applyPlatformAdminPreset('companies_support')" class="px-2 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold">Shirkado &amp; Caawin</button>
+                  <button type="button" onclick="applyPlatformAdminPreset('connections')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold">Firebase &amp; Oracle</button>
+                  <button type="button" onclick="applyPlatformAdminPreset('support_only')" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold">Caawin Keliya</button>
+                </div>
+              </div>
+              <div class="grid sm:grid-cols-3 gap-2.5">
+                <input type="text" id="plat-adm-name" required placeholder="Magaca Buuxa *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                <input type="text" id="plat-adm-user" required placeholder="Username *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
+                <input type="text" id="plat-adm-pass" required placeholder="Password *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  ${PLATFORM_PERM_DEFS.map(d => `
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 cursor-pointer text-xs font-semibold text-slate-700" title="${escapePlatAdminHtml(d.desc)}">
+                      <input type="checkbox" id="plat-adm-perm-${d.key}" ${d.key === 'companies' || d.key === 'support' ? 'checked' : ''} class="rounded text-indigo-600 focus:ring-indigo-500" />
+                      <i class="fa-solid ${d.icon} text-${d.color}-600 text-[11px]"></i>
+                      <span>${escapePlatAdminHtml(d.label)}</span>
+                    </label>
+                  `).join('')}
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">
+                  + Abuur Admin
+                </button>
+              </div>
+            </form>
+
+            <!-- Admins List -->
+            <div class="overflow-x-auto">
+              ${platformAdminsList.length > 0 ? `
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                    <tr>
+                      <th class="px-3 py-2.5">Admin-ka</th>
+                      <th class="px-3 py-2.5">Xaaladda</th>
+                      <th class="px-3 py-2.5">Awoodaha (Guji si aad ugu darto / uga dhimto)</th>
+                      <th class="px-3 py-2.5 text-right">Ficillada</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${platformAdminsList.map(a => {
+                      const isActive = a.active !== false;
+                      const perms = a.permissions || {};
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-3 py-3">
+                            <div class="font-bold text-slate-900">${escapePlatAdminHtml(a.fullName)}</div>
+                            <div class="text-[11px] text-slate-500 font-mono">User: ${escapePlatAdminHtml(a.username)} • Pass: ${escapePlatAdminHtml(a.password)}</div>
+                          </td>
+                          <td class="px-3 py-3">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isActive ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-rose-100 text-rose-800 border border-rose-200'}">
+                              ${isActive ? 'ACTIVE' : 'SUSPENDED'}
+                            </span>
+                          </td>
+                          <td class="px-3 py-3">
+                            <div class="flex flex-wrap gap-1.5">
+                              ${PLATFORM_PERM_DEFS.map(d => {
+                                const on = perms[d.key] === true;
+                                return `
+                                  <button type="button" onclick="togglePlatformAdminPermission('${escapePlatAdminHtml(a.id)}', '${d.key}')" title="${on ? 'Guji si aad uga qaaddo' : 'Guji si aad u siiso'}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${on ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700' : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200 hover:text-slate-600'}">
+                                    <i class="fa-solid ${on ? 'fa-check' : 'fa-plus'} text-[9px]"></i>
+                                    <span>${escapePlatAdminHtml(d.label)}</span>
+                                  </button>
+                                `;
+                              }).join('')}
+                            </div>
+                          </td>
+                          <td class="px-3 py-3 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                              <button type="button" onclick="editPlatformAdminPassword('${escapePlatAdminHtml(a.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 font-bold" title="Beddel password">
+                                <i class="fa-solid fa-key"></i>
+                              </button>
+                              <button type="button" onclick="togglePlatformAdminActive('${escapePlatAdminHtml(a.id)}')" class="px-2.5 py-1 rounded-lg ${isActive ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold" title="${isActive ? 'Haki' : 'Fur'}">
+                                ${isActive ? 'Haki' : 'Fur'}
+                              </button>
+                              <button type="button" onclick="deletePlatformAdminAccount('${escapePlatAdminHtml(a.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold" title="Tirtir">
+                                <i class="fa-solid fa-trash-can"></i>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              ` : `<p class="text-xs text-slate-500 text-center py-3">Weli Admin kale lama abuurin. Isticmaal foomka sare si aad ugu darto maamule la shaqeeya Super Admin-ka.</p>`}
+            </div>
+          </div>
+        </div>` : ''}
 
         <!-- Backup & Restore Database + Platform Admin Credentials -->
-        <div class="grid lg:grid-cols-12 gap-6">
+        ${canBackup || isSuper ? `
+        <div class="grid lg:grid-cols-12 gap-5">
+          ${canBackup ? `
           <!-- Backup & Restore Database -->
-          <div class="lg:col-span-8 bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+          <div class="${isSuper ? 'lg:col-span-8' : 'lg:col-span-12'} bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="font-display font-bold text-base text-slate-900"><i class="fa-solid fa-database text-indigo-600 mr-1.5"></i>Backup & Restore Database (.JSON & Snapshots)</h3>
-                <p class="text-xs text-slate-500">Soo dejiso nuqul buuxa oo database-ka ah (.json) ama dib u soo celi xog hore.</p>
+                <h3 class="font-display font-bold text-base text-slate-900"><i class="fa-solid fa-database text-indigo-600 mr-1.5"></i>Backup & Restore Database (Xogta Guud)</h3>
+                <p class="text-xs text-slate-500">Soo degso backup JSON ah, soo celi xog hore, ama samee snapshot degdeg ah gudaha browser-ka.</p>
               </div>
-              <button type="button" onclick="createInBrowserSnapshot()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
+              <button type="button" onclick="createInBrowserSnapshot()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
                 + Kaydi Snapshot Hadda
               </button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
-              <button type="button" onclick="downloadFullDatabaseBackup()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shadow">
+            <div class="flex flex-wrap gap-2.5">
+              <button type="button" onclick="downloadFullDatabaseBackup()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2">
                 <i class="fa-solid fa-download"></i>
-                <span>Download Full Database Backup (.json)</span>
+                <span>Soo Degso Full Backup (.JSON)</span>
               </button>
 
-              <button type="button" onclick="openExcelExportModal()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-2 shadow">
+              <button type="button" onclick="openExcelExportModal()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-2">
                 <i class="fa-solid fa-file-excel"></i>
-                <span>Export to Excel (.xlsx)</span>
+                <span>Excel Export</span>
               </button>
 
-              <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow">
+              <label class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-upload"></i>
-                <span>Restore from Backup File (.json)</span>
-                <input type="file" accept=".json,application/json" onchange="handleDatabaseRestoreFile(event)" class="hidden" />
+                <span>Soo Celi Backup File (Restore)</span>
+                <input type="file" accept="application/json" onchange="handleDatabaseRestoreFile(event)" class="hidden" />
               </label>
 
+              ${isSuper ? `
               <button type="button" onclick="resetAllStoredDataToFactoryDefault()" class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">
-                Reset Demo Data
-              </button>
+                Factory Reset
+              </button>` : ''}
             </div>
 
             <!-- In-Browser Snapshots List -->
-            <div class="space-y-2">
-              <div class="text-[11px] font-bold uppercase text-slate-500">In-Browser Restore Snapshots (${snapshots.length})</div>
+            <div class="space-y-2 pt-2 border-t border-slate-200">
+              <div class="text-xs font-bold text-slate-600">Snapshots-ka Kaydsan (${snapshots.length}/5):</div>
               ${snapshots.length > 0 ? snapshots.map((snap, idx) => `
-                <div class="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs">
                   <div>
-                    <strong class="text-slate-900">${snap.label}</strong>
-                    <span class="text-slate-400 ml-2 font-mono">${snap.createdAt}</span>
+                    <div class="font-bold text-slate-800">${snap.label || `Snapshot #${idx + 1}`}</div>
+                    <div class="text-[11px] text-slate-500">${new Date(snap.createdAt).toLocaleString()} • ${snap.companiesCount || 1} shirkadood • ${snap.journalCount || 0} qoraal</div>
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-1.5">
                     <button type="button" onclick="restoreFromBrowserSnapshot(${idx})" class="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-200">
                       Soo Celi (Restore)
                     </button>
@@ -22080,8 +22451,9 @@
                 </div>
               `).join('') : `<p class="text-xs text-slate-400">Weli snapshot gudaha browser-ka laguma kaydin. Guji "+ Kaydi Snapshot Hadda".</p>`}
             </div>
-          </div>
+          </div>` : ''}
 
+          ${isSuper ? `
           <!-- Platform Super Admin Credentials -->
           <form onsubmit="updatePlatformSuperAdminCredentials(event)" class="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
             <h3 class="font-display font-bold text-base text-slate-900 border-b border-slate-100 pb-2.5">
@@ -22090,22 +22462,26 @@
             <p class="text-xs text-slate-500">Beddel Username-ka iyo Password-ka lagu galo Maamulka Guud ee Platform-ka.</p>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Super Admin Username</label>
-              <input type="text" id="plat-new-username" required value="${appState.platformAdmin.username}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              <input type="text" id="plat-new-username" required value="${escapePlatAdminHtml(appState.platformAdmin.username)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Super Admin Password</label>
-              <input type="text" id="plat-new-password" required value="${appState.platformAdmin.password}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              <input type="text" id="plat-new-password" required value="${escapePlatAdminHtml(appState.platformAdmin.password)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+            <div id="plat-creds-status-msg" class="${appState.platformAdmin.lastCredsMessage ? '' : 'hidden '}p-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
+              ${escapePlatAdminHtml(appState.platformAdmin.lastCredsMessage || '')}
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold shadow transition-all">
               Cusbooneysii Aqoonsiga
             </button>
-          </form>
-        </div>
+          </form>` : ''}
+        </div>` : ''}
       `;
     }
 
     function addPlatformCompanySubscription(e) {
       e.preventDefault();
+      if (!requirePlatformPermission('companies', 'Diiwaangelinta shirkad cusub')) return;
       const name = document.getElementById('plat-co-name').value.trim();
       const ownerName = document.getElementById('plat-co-owner').value.trim();
       const username = document.getElementById('plat-co-user').value.trim();
@@ -22258,6 +22634,7 @@
     }
 
     function updateOldSubscriptions() {
+      if (!requirePlatformPermission('companies', 'Cusboonaysiinta subscriptions-ka')) return;
       loadSavedPlanPricing();
       const comps = appState.companies || [];
       if (comps.length === 0) {
@@ -22305,6 +22682,7 @@
     }
 
     function markCompanyPaidAndRenew(companyId) {
+      if (!requirePlatformPermission('companies', 'Cusboonaysiinta lacag-bixinta shirkadda')) return;
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
       const isDemo = isDemoCompany(comp);
@@ -22341,6 +22719,7 @@
     }
 
     function markCompanyOverdue(companyId) {
+      if (!requirePlatformPermission('companies', 'Calaamadaynta Overdue')) return;
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
       comp.billingStatus = 'overdue';
@@ -22352,6 +22731,7 @@
     }
 
     function suspendPlatformCompany(companyId) {
+      if (!requirePlatformPermission('companies', 'Hakinta shirkadda')) return;
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
       comp.status = 'suspended';
@@ -22370,6 +22750,7 @@
     }
 
     function terminatePlatformCompany(companyId) {
+      if (!requirePlatformPermission('companies', 'Joojinta shirkadda')) return;
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
       comp.status = 'terminated';
@@ -22388,6 +22769,7 @@
     }
 
     function deletePlatformCompany(companyId) {
+      if (!requirePlatformPermission('companies', 'Tirtiridda shirkadda')) return;
       if (companyId === 'comp_hilaac') return;
       const removedUsers = (appState.accessUsers || []).filter(u => u.companyId === companyId);
       const removedUserIds = removedUsers.map(u => u.id);
@@ -22422,6 +22804,7 @@
     }
 
     function downloadFullDatabaseBackup() {
+      if (!requirePlatformPermission('backup', 'Soo dejinta Full Backup')) return;
       const fullState = buildFullPersistentState();
       const blob = new Blob([JSON.stringify(fullState, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -22460,6 +22843,7 @@
     }
 
     function createInBrowserSnapshot() {
+      if (!requirePlatformPermission('backup', 'Sameynta Snapshot')) return;
       const snaps = getSnapshotsList();
       const fullState = buildFullPersistentState();
       snaps.unshift({
@@ -22474,6 +22858,7 @@
     }
 
     function restoreFromBrowserSnapshot(idx) {
+      if (!requirePlatformPermission('backup', 'Soo celinta Snapshot')) return;
       const snaps = getSnapshotsList();
       const target = snaps[idx];
       if (!target || !target.payload) return;
@@ -22485,6 +22870,7 @@
     }
 
     function deleteBrowserSnapshot(idx) {
+      if (!requirePlatformPermission('backup', 'Tirtiridda Snapshot')) return;
       const snaps = getSnapshotsList();
       snaps.splice(idx, 1);
       saveSnapshotsList(snaps);
@@ -22504,6 +22890,7 @@
     }
 
     function openFirebaseConfigModal() {
+      if (!requirePlatformPermission('connections', 'Maamulka xiriirka Firebase')) return;
       const saved = getSavedFirebaseConfig() || {};
       const fields = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
       fields.forEach(key => {
@@ -23291,6 +23678,7 @@
     }
 
     async function forceCloudSyncNow() {
+      if (!requirePlatformPermission('connections', 'Cloud Sync')) return;
       const activeProvider = getActiveCloudProvider();
       if (activeProvider === 'oracle') {
         if (!oracleLiveState.connected) {
@@ -23417,6 +23805,7 @@
     }
 
     async function setActiveCloudProvider(provider) {
+      if (!requirePlatformPermission('connections', 'Beddelidda Cloud Provider-ka')) return;
       if (!['local', 'firebase', 'oracle'].includes(provider)) return;
       window.localStorage.setItem(XOGMAAL_CLOUD_PROVIDER_KEY, provider);
 
@@ -23458,6 +23847,7 @@
     }
 
     function openOracleConfigModal() {
+      if (!requirePlatformPermission('connections', 'Maamulka xiriirka Oracle Cloud')) return;
       const saved = getSavedOracleConfig() || {};
       const urlEl = document.getElementById('oracle-input-apiUrl');
       const tokenEl = document.getElementById('oracle-input-apiToken');
@@ -25160,12 +25550,12 @@ xmlns="http://www.w3.org/TR/REC-html40">
 
         // --- Auth Modal ---
         'Sign Up (Isdiiwaan Geli)': { en: 'Sign Up (Create Account)', ar: 'إنشاء حساب جديد', fr: 'Inscription (Créer un compte)', es: 'Registrarse (Crear cuenta)', de: 'Registrieren (Konto erstellen)' },
-        '1. Dooro ama Raadi Shirkadda (Company / Workspace) *': {
-          en: '1. Search or Select Company / Workspace *',
-          ar: '1. ابحث أو اختر الشركة / مساحة العمل *',
-          fr: '1. Rechercher ou choisir l’entreprise *',
-          es: '1. Busca o elige la empresa *',
-          de: '1. Unternehmen suchen oder wählen *'
+        '1. Halkan ku qor magaca Shirkadda/goobta shaqada *': {
+          en: '1. Enter Company / Workspace Name *',
+          ar: '1. أدخل اسم الشركة / مساحة العمل *',
+          fr: '1. Entrez le nom de l’entreprise / espace de travail *',
+          es: '1. Escribe el nombre de la empresa / espacio de trabajo *',
+          de: '1. Firmen- / Arbeitsbereichsnamen eingeben *'
         },
         '2. Dooro Heerka Gelitaanka (Admin / Sub-Admin / User) *': {
           en: '2. Select Access Tier (Admin / Sub-Admin / User) *',
@@ -28363,12 +28753,12 @@ xmlns="http://www.w3.org/TR/REC-html40">
   <!-- ===================================================================== -->
   <!-- FLOATING SUPPORT & LIVE CHAT WIDGET (VISITOR + ADMIN INBOX)           -->
   <!-- ===================================================================== -->
-  <div id="support-chat-launcher" class="fixed bottom-5 right-5 no-print" style="z-index: 9998;">
+  <div id="support-chat-launcher" class="fixed bottom-5 right-5 no-print select-none" style="z-index: 9998; touch-action: none;">
     <button
       type="button"
-      onclick="toggleSupportChatWidget()"
-      title="Support & Chat"
-      class="relative w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xl shadow-indigo-600/35 flex items-center justify-center transition-all hover:scale-105 focus:outline-none focus:ring-4 focus:ring-indigo-300"
+      id="support-launcher-btn"
+      title="Support & Chat (Jiid si aad u rarto)"
+      class="relative w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xl shadow-indigo-600/35 flex items-center justify-center transition-transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-indigo-300 cursor-grab active:cursor-grabbing"
     >
       <i id="support-launcher-icon" class="fa-solid fa-comments text-xl"></i>
       <span id="support-unread-badge" style="display:none;" class="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 border-2 border-white text-[10px] font-extrabold text-white items-center justify-center">0</span>
@@ -28380,7 +28770,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     class="fixed right-4 sm:right-5 bg-white rounded-3xl border border-slate-200 shadow-2xl flex-col overflow-hidden no-print fade-in"
     style="display: none; bottom: 88px; width: min(calc(100vw - 2rem), 384px); max-height: 78vh; z-index: 9999;"
   >
-    <div class="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+    <div id="support-chat-drag-handle" title="Jiid si aad u rarto daaqadda" class="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0 cursor-move select-none" style="touch-action: none;">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shrink-0">
           <i class="fa-solid fa-headset"></i>
@@ -28403,6 +28793,9 @@ xmlns="http://www.w3.org/TR/REC-html40">
         >
           Maamulka
         </button>
+        <span class="w-6 h-6 text-slate-400 flex items-center justify-center pointer-events-none" aria-hidden="true">
+          <i class="fa-solid fa-up-down-left-right text-[11px]"></i>
+        </span>
         <button
           type="button"
           onclick="closeSupportChatWidget()"
@@ -28710,7 +29103,12 @@ xmlns="http://www.w3.org/TR/REC-html40">
       }
 
       function canAccessSupportAdminInbox() {
-        return typeof isCurrentUserSuperOrAdmin === 'function' && isCurrentUserSuperOrAdmin() === true;
+        // Strictly Platform Super Admin or Platform Admin granted 'support' permission.
+        // Visitors and tenant/company users can NEVER see or enter the Maamulka support inbox.
+        return Boolean(
+          typeof hasPlatformPermission === 'function' &&
+          hasPlatformPermission('support') === true
+        );
       }
 
       window.syncSupportAdminVisibility = function () {
@@ -28971,6 +29369,48 @@ xmlns="http://www.w3.org/TR/REC-html40">
         return m + ':' + (r < 10 ? '0' : '') + r;
       }
 
+      function formatSupportFileSize(bytes) {
+        const b = Number(bytes) || 0;
+        if (b < 1024) return `${b} B`;
+        if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+        return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function getSupportFileIconMeta(fileName, mimeType) {
+        const ext = String(fileName || '').toLowerCase().split('.').pop();
+        const mime = String(mimeType || '').toLowerCase();
+        if (ext === 'pdf' || mime.includes('pdf')) return { icon: 'fa-file-pdf', cls: 'text-rose-500', label: 'PDF' };
+        if (['xls', 'xlsx', 'csv'].includes(ext) || mime.includes('sheet') || mime.includes('excel')) return { icon: 'fa-file-excel', cls: 'text-emerald-600', label: 'Excel' };
+        if (['doc', 'docx'].includes(ext) || mime.includes('word')) return { icon: 'fa-file-word', cls: 'text-sky-600', label: 'Word' };
+        if (['png', 'jpg', 'jpeg', 'webp'].includes(ext) || mime.startsWith('image/')) return { icon: 'fa-file-image', cls: 'text-indigo-500', label: 'Sawir' };
+        return { icon: 'fa-file-lines', cls: 'text-slate-500', label: 'Dukumiinti' };
+      }
+
+      window.openSupportDocumentPreview = function (dataUrl, fileName, mimeType) {
+        try {
+          const parts = String(dataUrl || '').split(',');
+          if (parts.length < 2) return;
+          const bstr = atob(parts[1]);
+          const u8 = new Uint8Array(bstr.length);
+          for (let i = 0; i < bstr.length; i++) u8[i] = bstr.charCodeAt(i);
+          const inferred = mimeType || (parts[0].match(/:(.*?);/) || [])[1] || 'application/octet-stream';
+          const blob = new Blob([u8], { type: inferred });
+          const blobUrl = URL.createObjectURL(blob);
+          const win = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+          if (!win) {
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = fileName || 'document';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          }
+          setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 60000);
+        } catch (err) {
+          if (typeof showToast === 'function') showToast('Lama furi karin faylkan, fadlan soo degso (Download).', 'warning');
+        }
+      };
+
       function renderSupportMessageContent(m, isSelf) {
         if (m && m.type === 'audio' && m.audioUrl) {
           const dur = formatSupportDuration(m.durationSec || 0);
@@ -28981,8 +29421,119 @@ xmlns="http://www.w3.org/TR/REC-html40">
             </div>
           `;
         }
+        if (m && m.type === 'file' && m.fileDataUrl) {
+          const meta = getSupportFileIconMeta(m.fileName, m.mimeType);
+          const safeName = escSupportHtml(m.fileName || 'Document.pdf');
+          const safeUrl = escSupportHtml(m.fileDataUrl);
+          const safeMime = escSupportHtml(m.mimeType || 'application/octet-stream');
+          const sizeTxt = formatSupportFileSize(m.fileSize || 0);
+          const isImage = String(m.mimeType || '').startsWith('image/');
+          const cardCls = isSelf
+            ? 'bg-white/15 border-white/25 text-white'
+            : 'bg-slate-50 border-slate-200 text-slate-800';
+          const btnCls = isSelf
+            ? 'bg-white/20 hover:bg-white/30 text-white'
+            : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200';
+          return `
+            <div class="space-y-2 min-w-[190px] max-w-[240px]">
+              ${isImage ? `<img src="${safeUrl}" alt="${safeName}" onclick="window.openSupportDocumentPreview(this.getAttribute('src'), '${safeName.replace(/'/g, '&#39;')}', '${safeMime}')" class="w-full max-h-40 object-cover rounded-xl cursor-pointer border ${isSelf ? 'border-white/20' : 'border-slate-200'}" />` : ''}
+              <div class="flex items-center gap-2.5 p-2 rounded-xl border ${cardCls}">
+                <div class="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-sm">
+                  <i class="fa-solid ${meta.icon} ${meta.cls} text-base"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-[11px] truncate" title="${safeName}">${safeName}</div>
+                  <div class="text-[10px] opacity-80">${meta.label} • ${sizeTxt}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-url="${safeUrl}" data-name="${safeName}" data-mime="${safeMime}" onclick="window.openSupportDocumentPreview(this.dataset.url, this.dataset.name, this.dataset.mime)" class="flex-1 py-1 px-2 rounded-lg text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-colors ${btnCls}">
+                  <i class="fa-solid fa-up-right-from-square text-[9px]"></i><span>Fur</span>
+                </button>
+                <a href="${safeUrl}" download="${safeName}" class="flex-1 py-1 px-2 rounded-lg text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-colors ${btnCls}">
+                  <i class="fa-solid fa-download text-[9px]"></i><span>Soo degso</span>
+                </a>
+              </div>
+            </div>
+          `;
+        }
         return `<div class="whitespace-pre-wrap break-words">${escSupportHtml(m.text)}</div>`;
       }
+
+      function appendSupportFileMessage(role, fileName, mimeType, fileSize, fileDataUrl) {
+        const now = new Date().toISOString();
+        const msgObj = {
+          sender: role === 'admin' ? 'admin' : 'visitor',
+          type: 'file',
+          fileName: fileName || 'document.pdf',
+          mimeType: mimeType || 'application/pdf',
+          fileSize: Number(fileSize) || 0,
+          fileDataUrl,
+          text: `Fayl: ${fileName || 'document.pdf'}`,
+          time: now
+        };
+        if (role === 'admin') {
+          const threadId = window._supportActiveAdminThreadId;
+          if (!threadId) return;
+          const threads = loadSupportThreads().slice();
+          const thread = threads.find(t => t.id === threadId);
+          if (!thread || thread.status === 'closed') return;
+          if (!Array.isArray(thread.messages)) thread.messages = [];
+          thread.messages.push(msgObj);
+          thread.updatedAt = now;
+          thread.unreadForAdmin = 0;
+          saveSupportThreads(threads);
+          window.renderSupportChatWidget();
+          return;
+        }
+        const profile = loadVisitorProfile();
+        if (!profile) return;
+        const threads = loadSupportThreads().slice();
+        let thread = threads.find(t => t.id === profile.id);
+        if (!thread) {
+          thread = {
+            id: profile.id,
+            senderName: profile.name,
+            contact: profile.contact || '',
+            unreadForAdmin: 0,
+            updatedAt: now,
+            messages: []
+          };
+          threads.unshift(thread);
+        }
+        if (!Array.isArray(thread.messages)) thread.messages = [];
+        thread.messages.push(msgObj);
+        thread.updatedAt = now;
+        thread.unreadForAdmin = (Number(thread.unreadForAdmin) || 0) + 1;
+        saveSupportThreads(threads);
+        window.renderSupportChatWidget();
+      }
+
+      window.handleSupportFileSelect = function (role, inputEl) {
+        if (!inputEl || !inputEl.files || !inputEl.files[0]) return;
+        const file = inputEl.files[0];
+        const MAX_BYTES = 3 * 1024 * 1024; // 3 MB limit for browser/cloud sync
+        window._supportVoiceError = '';
+        if (file.size > MAX_BYTES) {
+          window._supportVoiceError = 'Faylku waa ka weyn yahay 3 MB. Fadlan soo dir PDF ama dukumiinti ka yar 3 MB.';
+          inputEl.value = '';
+          window.renderSupportChatWidget();
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function () {
+          if (typeof reader.result === 'string') {
+            appendSupportFileMessage(role, file.name, file.type, file.size, reader.result);
+          }
+          inputEl.value = '';
+        };
+        reader.onerror = function () {
+          window._supportVoiceError = 'Lama akhrin karin faylkan. Fadlan isku day mar kale.';
+          inputEl.value = '';
+          window.renderSupportChatWidget();
+        };
+        reader.readAsDataURL(file);
+      };
 
       function appendSupportVoiceMessage(role, audioUrl, durationSec) {
         const now = new Date().toISOString();
@@ -29167,7 +29718,11 @@ xmlns="http://www.w3.org/TR/REC-html40">
               : `
               ${window._supportVoiceError ? `<div class="text-[10px] text-rose-600 font-semibold mb-1.5">${escSupportHtml(window._supportVoiceError)}</div>` : ''}
               ${isThreadTypingFor(thread, 'visitor') ? `<div class="text-[10px] font-bold text-indigo-600 mb-1 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span><span>${escSupportHtml(thread.senderName)} wuu qorayaa...</span></div>` : ''}
-              <form onsubmit="sendAdminSupportReply(event)" class="flex items-center gap-2">
+              <form onsubmit="sendAdminSupportReply(event)" class="flex items-center gap-1.5">
+                <label title="Dir PDF ama Dukumiinti (max 3MB)" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold shrink-0 flex items-center justify-center cursor-pointer transition-colors">
+                  <i class="fa-solid fa-paperclip"></i>
+                  <input type="file" id="support-admin-file-input" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,application/pdf" onchange="window.handleSupportFileSelect('admin', this)" class="hidden" />
+                </label>
                 <button
                   type="button"
                   onclick="window.toggleSupportVoiceRecording('admin')"
@@ -29275,7 +29830,11 @@ xmlns="http://www.w3.org/TR/REC-html40">
         footer.innerHTML = `
           ${window._supportVoiceError ? `<div class="text-[10px] text-rose-600 font-semibold mb-1.5">${escSupportHtml(window._supportVoiceError)}</div>` : ''}
           ${myThread && isThreadTypingFor(myThread, 'admin') ? `<div class="text-[10px] font-bold text-emerald-600 mb-1 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>Maamulku wuu qorayaa...</span></div>` : ''}
-          <form onsubmit="sendVisitorSupportMessage(event)" class="flex items-center gap-2">
+          <form onsubmit="sendVisitorSupportMessage(event)" class="flex items-center gap-1.5">
+            <label title="Dir PDF ama Dukumiinti (max 3MB)" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold shrink-0 flex items-center justify-center cursor-pointer transition-colors">
+              <i class="fa-solid fa-paperclip"></i>
+              <input type="file" id="support-visitor-file-input" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,application/pdf" onchange="window.handleSupportFileSelect('visitor', this)" class="hidden" />
+            </label>
             <button
               type="button"
               onclick="window.toggleSupportVoiceRecording('visitor')"
@@ -29341,6 +29900,173 @@ xmlns="http://www.w3.org/TR/REC-html40">
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') closeLandingAuthMenu();
     });
+  </script>
+  <script>
+    (function () {
+      const LAUNCHER_POS_KEY = 'XOGMAAL_SUPPORT_LAUNCHER_POS_V1';
+      const WIDGET_POS_KEY = 'XOGMAAL_SUPPORT_WIDGET_POS_V1';
+      const EDGE_PAD = 8;
+
+      function clampPos(left, top, el) {
+        const w = el.offsetWidth || 56;
+        const h = el.offsetHeight || 56;
+        const maxLeft = Math.max(EDGE_PAD, window.innerWidth - w - EDGE_PAD);
+        const maxTop = Math.max(EDGE_PAD, window.innerHeight - h - EDGE_PAD);
+        return {
+          left: Math.min(Math.max(EDGE_PAD, left), maxLeft),
+          top: Math.min(Math.max(EDGE_PAD, top), maxTop)
+        };
+      }
+
+      function applyFixedPos(el, pos) {
+        if (!el || !pos) return;
+        const c = clampPos(pos.left, pos.top, el);
+        el.style.setProperty('left', c.left + 'px', 'important');
+        el.style.setProperty('top', c.top + 'px', 'important');
+        el.style.setProperty('right', 'auto', 'important');
+        el.style.setProperty('bottom', 'auto', 'important');
+      }
+
+      function loadPos(key) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          const p = JSON.parse(raw);
+          if (typeof p.left === 'number' && typeof p.top === 'number') return p;
+        } catch (e) {}
+        return null;
+      }
+
+      function savePos(key, pos) {
+        try { localStorage.setItem(key, JSON.stringify(pos)); } catch (e) {}
+      }
+
+      function getClientXY(e) {
+        if (e.touches && e.touches.length > 0) {
+          return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+        if (e.changedTouches && e.changedTouches.length > 0) {
+          return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+        }
+        return { x: e.clientX, y: e.clientY };
+      }
+
+      function makeDraggable(el, handle, storageKey, opts) {
+        if (!el || !handle) return;
+        const ignoreInteractive = Boolean(opts && opts.ignoreInteractive);
+        const onClickOnly = opts && typeof opts.onClickOnly === 'function' ? opts.onClickOnly : null;
+
+        let dragging = false;
+        let moved = false;
+        let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+        let prevTransition = '';
+
+        function onStart(e) {
+          if (e.type === 'mousedown' && e.button !== 0) return;
+          if (ignoreInteractive && e.target && e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
+
+          const pt = getClientXY(e);
+          const rect = el.getBoundingClientRect();
+          dragging = true;
+          moved = false;
+          startX = pt.x;
+          startY = pt.y;
+          origLeft = rect.left;
+          origTop = rect.top;
+          prevTransition = el.style.transition;
+          el.style.transition = 'none';
+          if (handle) handle.style.cursor = 'grabbing';
+        }
+
+        function onMove(e) {
+          if (!dragging) return;
+          const pt = getClientXY(e);
+          const dx = pt.x - startX;
+          const dy = pt.y - startY;
+          if (!moved && Math.hypot(dx, dy) < 5) return;
+          moved = true;
+          applyFixedPos(el, { left: origLeft + dx, top: origTop + dy });
+          if (e.cancelable) e.preventDefault();
+        }
+
+        function onEnd() {
+          if (!dragging) return;
+          dragging = false;
+          el.style.transition = prevTransition || '';
+          if (handle) handle.style.cursor = '';
+          if (moved) {
+            const rect = el.getBoundingClientRect();
+            savePos(storageKey, { left: Math.round(rect.left), top: Math.round(rect.top) });
+          } else if (onClickOnly) {
+            onClickOnly();
+          }
+        }
+
+        handle.addEventListener('mousedown', onStart);
+        handle.addEventListener('touchstart', onStart, { passive: true });
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('touchmove', onMove, { passive: false });
+        document.addEventListener('mouseup', onEnd);
+        document.addEventListener('touchend', onEnd);
+        document.addEventListener('touchcancel', onEnd);
+      }
+
+      function initSupportDraggable() {
+        const launcher = document.getElementById('support-chat-launcher');
+        const launcherBtn = document.getElementById('support-launcher-btn');
+        const widget = document.getElementById('support-chat-widget');
+        const dragHandle = document.getElementById('support-chat-drag-handle');
+
+        const savedLauncher = loadPos(LAUNCHER_POS_KEY);
+        if (savedLauncher && launcher) applyFixedPos(launcher, savedLauncher);
+
+        // Always apply saved widget position whenever opened (even in same session).
+        const origOpen = window.openSupportChatWidget;
+        if (typeof origOpen === 'function' && !origOpen._draggableWrapped) {
+          const wrapped = function () {
+            const res = origOpen.apply(this, arguments);
+            const p = loadPos(WIDGET_POS_KEY);
+            if (p && widget) applyFixedPos(widget, p);
+            return res;
+          };
+          wrapped._draggableWrapped = true;
+          window.openSupportChatWidget = wrapped;
+        }
+
+        // ignoreInteractive: false so the circular launcher <button> itself is draggable!
+        makeDraggable(launcher, launcherBtn, LAUNCHER_POS_KEY, {
+          ignoreInteractive: false,
+          onClickOnly: function () {
+            if (typeof window.toggleSupportChatWidget === 'function') {
+              window.toggleSupportChatWidget();
+            }
+          }
+        });
+
+        // ignoreInteractive: true so Maamulka and X buttons in the header stay clickable.
+        makeDraggable(widget, dragHandle, WIDGET_POS_KEY, {
+          ignoreInteractive: true,
+          onClickOnly: null
+        });
+
+        window.addEventListener('resize', function () {
+          if (launcher && launcher.style.left && launcher.style.left !== 'auto') {
+            const r = launcher.getBoundingClientRect();
+            applyFixedPos(launcher, { left: r.left, top: r.top });
+          }
+          if (widget && widget.style.display !== 'none' && widget.style.left && widget.style.left !== 'auto') {
+            const r = widget.getBoundingClientRect();
+            applyFixedPos(widget, { left: r.left, top: r.top });
+          }
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSupportDraggable);
+      } else {
+        initSupportDraggable();
+      }
+    })();
   </script>
 </body>
 </html>
