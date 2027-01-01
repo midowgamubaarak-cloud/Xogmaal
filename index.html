@@ -2953,7 +2953,10 @@
       const comp = getUserCompany(u);
       if (getCompanyEffectiveStatus(comp) !== 'active') return false;
       if (isCurrentUserSuperOrAdmin()) return true;
-      if (!u.canEdit || !u.actions || !u.actions.edit) return false;
+      const hasEditFlag =
+        (u.canEdit === true && (!u.actions || u.actions.edit !== false)) ||
+        Boolean(u.actions && u.actions.edit === true && u.canEdit !== false);
+      if (!hasEditFlag) return false;
       if (moduleId && u.modules && u.modules[moduleId] === false) return false;
       return true;
     }
@@ -6029,7 +6032,7 @@
     }
 
     function openEditCoaModal(code) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo account Chart of Accounts')) return;
+      if (!enforceEditPermission('wax ka beddelo account Chart of Accounts')) return;
       const acc = (appState.accounts || []).find(a => a && String(a.code) === String(code));
       if (!acc) return;
       const currentGroup = COA_MAIN_GROUPS.find(g => g.category === acc.category && g.subCategory === acc.subCategory) || COA_MAIN_GROUPS[0];
@@ -6068,7 +6071,7 @@
 
     function saveEditedCoaAccount(e, code) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiso isbeddelka account')) return;
+      if (!enforceEditPermission('keydiso isbeddelka account')) return;
       const acc = (appState.accounts || []).find(a => a && String(a.code) === String(code));
       if (!acc) return;
       const groupKey = document.getElementById('edit-coa-group')?.value || 'current_assets';
@@ -6197,8 +6200,8 @@
                             <td class="px-5 py-2.5 text-right font-mono font-bold text-slate-900">${formatMoney(bal)}</td>
                             <td class="px-5 py-2.5 text-right no-print whitespace-nowrap">
                               <div class="inline-flex items-center gap-1">
-                                <button type="button" onclick="openEditCoaModal('${escapeProdAttr(acc.code)}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold" title="Edit">
-                                  <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                                <button type="button" onclick="openEditCoaModal('${escapeProdAttr(acc.code)}')" ${!canCurrentUserEdit('accounting') ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${canCurrentUserEdit('accounting') ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold" title="Edit">
+                                  <i class="fa-solid ${canCurrentUserEdit('accounting') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                                 </button>
                                 <button type="button" onclick="confirmDeleteCoaAccount('${escapeProdAttr(acc.code)}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold" title="Tirtir">
                                   <i class="fa-solid fa-trash-can"></i>
@@ -7320,8 +7323,8 @@
                     <i class="fa-solid fa-paper-plane text-[10px]"></i><span>Fariin</span>
                   </button>
                 ` : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700">Sifir</span>`}
-                <button type="button" onclick="openEditVendorModal('${v.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
-                  <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                <button type="button" onclick="openEditVendorModal('${v.id}')" ${!canCurrentUserEdit('vendors') ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${canCurrentUserEdit('vendors') ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                  <i class="fa-solid ${canCurrentUserEdit('vendors') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                   <span>Edit</span>
                 </button>
               </div>
@@ -8526,7 +8529,7 @@
     function filterJournalEntries(query) {
       window._journalSearchQuery = query || '';
       const fs = computeFinancialStatements();
-      const canEditAcc = isCurrentUserSuperOrAdmin();
+      const canEditAcc = canCurrentUserEdit('accounting');
       const currentUser = getCurrentAccessUser();
       const canDeleteAcc = currentUser && (currentUser.role === 'Super Admin' || (currentUser.actions && currentUser.actions.delete));
       const hasQuery = Boolean((query || '').trim());
@@ -8555,7 +8558,7 @@
     }
 
     function renderJournalView(fs) {
-      const canEditAcc = isCurrentUserSuperOrAdmin();
+      const canEditAcc = canCurrentUserEdit('accounting');
       const currentUser = getCurrentAccessUser();
       const canDeleteAcc = currentUser && (currentUser.role === 'Super Admin' || (currentUser.actions && currentUser.actions.delete));
       const q = window._journalSearchQuery || '';
@@ -8615,7 +8618,7 @@
     }
 
     function openEditJournalEntryModal(entryId) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo diiwaanka General Journal-ka')) return;
+      if (!enforceEditPermission('wax ka beddelo diiwaanka General Journal-ka')) return;
       const entry = (appState.journalEntries || []).find(j => j.id === entryId);
       if (!entry) return;
 
@@ -8684,7 +8687,7 @@
 
     function saveEditedJournalEntry(e, entryId) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiyo sixidda General Journal-ka')) return;
+      if (!enforceEditPermission('keydiyo sixidda General Journal-ka')) return;
 
       const entry = (appState.journalEntries || []).find(j => j.id === entryId);
       if (!entry) return;
@@ -9249,18 +9252,29 @@
                 <input
                   type="text"
                   id="pos-inventory-search"
+                  autocomplete="off"
                   oninput="filterPosInventoryTable(this.value)"
-                  placeholder="Raadi alaabta: Qor magaca alaabta (tusaale: Laptop) ama code number-ka (tusaale: XM-001)..."
-                  class="w-full pl-9 pr-9 py-2 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none bg-indigo-50/30 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400"
+                  onkeydown="handlePosSearchBarcodeKeydown(event)"
+                  placeholder="Raadi ama Scan Barcode / magaca alaabta / SKU..."
+                  class="w-full pl-9 pr-20 py-2 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none bg-indigo-50/30 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400"
                 />
-                <i class="fa-solid fa-magnifying-glass text-indigo-600 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <i class="fa-solid fa-barcode text-indigo-600 text-sm absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                 <button
                   type="button"
                   id="pos-inventory-search-clear"
                   onclick="clearPosInventorySearch()"
-                  class="hidden text-slate-400 hover:text-rose-600 text-xs absolute right-3 top-1/2 -translate-y-1/2"
+                  title="Nadiifi raadinta"
+                  class="hidden text-slate-400 hover:text-rose-600 text-xs absolute right-11 top-1/2 -translate-y-1/2"
                 >
                   <i class="fa-solid fa-circle-xmark"></i>
+                </button>
+                <button
+                  type="button"
+                  onclick="focusPosBarcodeScanner()"
+                  title="Diyaar u noqo Scan Barcode (POS Scanner)"
+                  class="px-2 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 text-[10px] font-extrabold absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 transition-colors"
+                >
+                  <i class="fa-solid fa-expand text-[10px]"></i>
                 </button>
               </div>
 
@@ -9294,7 +9308,7 @@
               </thead>
               <tbody id="pos-inventory-tbody" class="divide-y divide-slate-100">
                 ${appState.inventory.length > 0 ? appState.inventory.map(item => `
-                  <tr class="hover:bg-slate-50 pos-inv-row" data-search="${(item.name + ' ' + item.sku + ' ' + (item.vendorName || '') + ' ' + (item.category || '')).toLowerCase()}">
+                  <tr class="hover:bg-slate-50 pos-inv-row" data-search="${(item.name + ' ' + item.sku + ' ' + (item.barcode || '') + ' ' + (item.vendorName || '') + ' ' + (item.category || '')).toLowerCase()}">
                     <td class="pl-4 pr-1 py-3.5 align-middle">
                       <input
                         type="checkbox"
@@ -9309,7 +9323,7 @@
                     <td class="px-4 py-3.5">
                       <div class="font-bold text-slate-800">${item.name}</div>
                       <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <span class="font-mono text-[11px] text-slate-400">${item.sku}${item.vendorName ? ` • <span class="text-amber-700 font-sans font-semibold">${item.vendorName}</span>` : ''}</span>
+                        <span class="font-mono text-[11px] text-slate-400">${item.sku}${item.barcode ? ` • <span class="text-indigo-600 font-mono font-semibold" title="Barcode"><i class="fa-solid fa-barcode mr-0.5 text-[10px]"></i>${escapeProdAttr(item.barcode)}</span>` : ''}${item.vendorName ? ` • <span class="text-amber-700 font-sans font-semibold">${item.vendorName}</span>` : ''}</span>
                         <select
                           onchange="setInventoryItemTaxCategory('${item.sku}', this.value)"
                           ${!canEditProc ? 'disabled' : ''}
@@ -9615,6 +9629,31 @@
           </div>
           <div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
             <div class="flex items-center gap-1.5">
+              <label for="inv-barcode" class="font-bold text-slate-700"><i class="fa-solid fa-barcode mr-1 text-indigo-600"></i>Barcode:</label>
+              <div class="inline-flex items-center gap-1">
+                <input
+                  type="text"
+                  id="inv-barcode"
+                  autocomplete="off"
+                  onkeydown="handleInvBarcodeInputKeydown(event, 'inv-name', '')"
+                  placeholder="Scan ama qor..."
+                  class="w-36 sm:w-44 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-mono font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                <button
+                  type="button"
+                  onclick="generateAutoBarcode('inv-barcode')"
+                  title="Samee Barcode EAN-13 si otomaatig ah"
+                  class="px-2 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-bold whitespace-nowrap"
+                >Auto</button>
+                <button
+                  type="button"
+                  onclick="openBarcodeLabelFromInput('inv-barcode', 'inv-name', 'inv-price', '')"
+                  title="Daabac sumadda Barcode-ka"
+                  class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-[11px] font-bold whitespace-nowrap"
+                ><i class="fa-solid fa-print"></i></button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
               <label for="inv-cat" class="font-bold text-slate-700"><i class="fa-solid fa-tags mr-1 text-indigo-600"></i>Nooca:</label>
               <select id="inv-cat" onchange="onInvCategoryChange()" class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 <option value="Qalab" selected>Qalab</option>
@@ -9803,7 +9842,10 @@
               <tbody class="divide-y divide-slate-100">
                 ${filteredProcInv.length > 0 ? filteredProcInv.map(item => `
                   <tr class="hover:bg-slate-50">
-                    <td class="px-5 py-3 font-mono text-xs font-bold text-slate-500">${item.sku}</td>
+                    <td class="px-5 py-3 font-mono text-xs font-bold text-slate-500">
+                      <div>${item.sku}</div>
+                      ${item.barcode ? `<div class="text-[10px] text-indigo-600 font-semibold mt-0.5"><i class="fa-solid fa-barcode mr-1"></i>${escapeProdAttr(item.barcode)}</div>` : ''}
+                    </td>
                     <td class="px-5 py-3 font-bold text-slate-900">${item.name}</td>
                     <td class="px-5 py-3 text-xs text-amber-800 font-semibold">${item.vendorName || '—'}</td>
                     <td class="px-5 py-3 text-center">
@@ -9813,8 +9855,11 @@
                     <td class="px-5 py-3 text-right font-mono font-bold text-emerald-700">${formatMoney(item.price)}<span class="text-[10px] text-slate-400">/${getBaseUnitShort(item)}</span></td>
                     <td class="px-5 py-3 text-right no-print whitespace-nowrap">
                       <div class="inline-flex items-center gap-1.5">
-                        <button type="button" onclick="openEditInventoryItemModal('${item.sku}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} title="${isCurrentUserSuperOrAdmin() ? 'Wax ka beddel' : 'Admin Only'}" class="px-2.5 py-1.5 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
-                          <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                        <button type="button" onclick="openBarcodeLabelModal('${item.sku}')" title="Daabac sumadda Barcode-ka" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold inline-flex items-center gap-1">
+                          <i class="fa-solid fa-print"></i>
+                        </button>
+                        <button type="button" onclick="openEditInventoryItemModal('${item.sku}')" ${!canCurrentUserEdit('procurement') ? 'disabled' : ''} title="${canCurrentUserEdit('procurement') ? 'Wax ka beddel' : 'Edit Permission waa xiran yahay'}" class="px-2.5 py-1.5 rounded-lg ${canCurrentUserEdit('procurement') ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                          <i class="fa-solid ${canCurrentUserEdit('procurement') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                           <span>Edit</span>
                         </button>
                         <button type="button" onclick="confirmDeleteInventoryItem('${item.sku}', 'procurement')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} title="${isCurrentUserSuperOrAdmin() ? 'Tirtir alaabtan' : 'Admin Only'}" class="px-2.5 py-1.5 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
@@ -9901,7 +9946,7 @@
                         <i class="fa-solid fa-print"></i>
                         <span class="hidden sm:inline">Print</span>
                       </button>
-                      <button type="button" onclick="openEditPosTransactionModal('${tx.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} title="${isCurrentUserSuperOrAdmin() ? 'Wax ka beddel (Admin)' : 'Keliya Admin ayaa wax ka beddeli kara'}" class="px-2.5 py-1.5 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold flex items-center gap-1">
+                      <button type="button" onclick="openEditPosTransactionModal('${tx.id}')" ${!canCurrentUserEdit('procurement') ? 'disabled' : ''} title="${canCurrentUserEdit('procurement') ? 'Wax ka beddel' : 'Edit Permission waa xiran yahay'}" class="px-2.5 py-1.5 rounded-lg ${canCurrentUserEdit('procurement') ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold flex items-center gap-1">
                         <i class="fa-solid fa-pen-to-square"></i>
                         <span class="hidden sm:inline">Edit</span>
                       </button>
@@ -9956,6 +10001,15 @@
       e.preventDefault();
       if (!enforceEditPermission('ku daro ama wax ka beddelo bakhaarka')) return;
       const name = document.getElementById('inv-name').value.trim();
+      const barcode = (document.getElementById('inv-barcode')?.value || '').trim();
+      if (barcode) {
+        const dupItem = findInventoryItemByBarcode(barcode);
+        if (dupItem) {
+          showToast(`Barcode-kan (${barcode}) waxaa horay loogu diiwaangeliyay "${dupItem.name}" (${dupItem.sku}).`, 'warning');
+          document.getElementById('inv-barcode')?.focus();
+          return;
+        }
+      }
       const category = document.getElementById('inv-cat').value.trim() || 'Qalab';
       const rawQty = parseFloat(document.getElementById('inv-stock').value);
       const rawCost = parseFloat(document.getElementById('inv-cost').value);
@@ -9980,6 +10034,7 @@
       const sku = `XM-${String(appState.inventory.length + 1).padStart(3, '0')}`;
       const newInvObj = {
         sku,
+        barcode,
         name,
         category,
         packType: packCfg.packType,
@@ -11662,6 +11717,412 @@
       if (box) box.classList.toggle('hidden', val !== 'partial');
     }
 
+    // -----------------------------------------------------------------------
+    // BARCODE ENGINE & POS HARDWARE SCANNER SUPPORT (EAN-13 / Code-128 / HID)
+    // -----------------------------------------------------------------------
+    function findInventoryItemByBarcode(rawCode, excludeSku = '') {
+      const code = String(rawCode || '').trim().toLowerCase();
+      if (!code) return null;
+      return (appState.inventory || []).find(i =>
+        i &&
+        i.sku !== excludeSku &&
+        String(i.barcode || '').trim().toLowerCase() === code
+      ) || null;
+    }
+
+    function computeEan13CheckDigit(twelveDigits) {
+      const s = String(twelveDigits || '').replace(/\D/g, '').padStart(12, '0').slice(0, 12);
+      let sum = 0;
+      for (let i = 0; i < 12; i++) {
+        const d = parseInt(s[i], 10);
+        sum += (i % 2 === 0) ? d : d * 3;
+      }
+      return String((10 - (sum % 10)) % 10);
+    }
+
+    function generateValidEan13Barcode() {
+      // Uses internal GS1 retail prefix 200-299 reserved for in-store barcodes
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const tsPart = String(Date.now()).slice(-7);
+        const rndPart = String(Math.floor(Math.random() * 100)).padStart(2, '0');
+        const body12 = '200' + tsPart + rndPart;
+        const candidate = body12 + computeEan13CheckDigit(body12);
+        if (!findInventoryItemByBarcode(candidate)) {
+          return candidate;
+        }
+      }
+      const fallback12 = '200' + String(Math.floor(100000000 + Math.random() * 899999999));
+      return fallback12 + computeEan13CheckDigit(fallback12);
+    }
+
+    function generateAutoBarcode(inputId) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const code = generateValidEan13Barcode();
+      input.value = code;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      playPosScannerBeep('success');
+      showToast(`Barcode cusub waa la sameeyay: ${code}`, 'info');
+    }
+
+    function playPosScannerBeep(kind = 'success') {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!window._xogmaalScannerAudioCtx) {
+          window._xogmaalScannerAudioCtx = new AudioCtx();
+        }
+        const ctx = window._xogmaalScannerAudioCtx;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        const now = ctx.currentTime;
+        if (kind === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.16);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1040, now);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        }
+      } catch (_) {}
+    }
+
+    function focusPosBarcodeScanner() {
+      const input = document.getElementById('pos-inventory-search');
+      if (input) {
+        input.value = '';
+        filterPosInventoryTable('');
+        input.focus();
+        showToast('POS Scanner waa diyaar — scan garee alaabta.', 'info');
+      }
+    }
+
+    function handleInvBarcodeInputKeydown(event, nextFocusId = '', excludeSku = '') {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const input = event.target;
+      const code = String(input.value || '').trim();
+      input.value = code;
+      if (!code) return;
+      const dup = findInventoryItemByBarcode(code, excludeSku);
+      if (dup) {
+        playPosScannerBeep('error');
+        showToast(`Barcode-kan (${code}) waxaa horay loogu diiwaangeliyay "${dup.name}" (${dup.sku})!`, 'warning');
+        input.select();
+        return;
+      }
+      playPosScannerBeep('success');
+      showToast(`Barcode la aqoonsaday: ${code} ✓`, 'success');
+      if (nextFocusId) {
+        const nextEl = document.getElementById(nextFocusId);
+        if (nextEl && !String(nextEl.value || '').trim()) {
+          nextEl.focus();
+        }
+      }
+    }
+
+    function handlePosSearchBarcodeKeydown(event) {
+      if (event.key !== 'Enter') return;
+      const input = event.target;
+      const code = String(input.value || '').trim();
+      if (!code) return;
+      event.preventDefault();
+      event.stopPropagation();
+      processPosBarcodeScan(code);
+    }
+
+    function processPosBarcodeScan(rawCode) {
+      const code = String(rawCode || '').trim();
+      if (!code) return false;
+      if (!enforceEditPermission('ku daro alaab dambiisha POS-ka')) return false;
+
+      const lower = code.toLowerCase();
+      // Exact barcode match first, then exact SKU fallback
+      let item = findInventoryItemByBarcode(code);
+      if (!item) {
+        item = (appState.inventory || []).find(i => i && String(i.sku || '').trim().toLowerCase() === lower) || null;
+      }
+
+      if (!item) {
+        playPosScannerBeep('error');
+        showToast(`Barcode / SKU lama helin: "${code}"`, 'warning');
+        const input = document.getElementById('pos-inventory-search');
+        if (input) input.select();
+        return false;
+      }
+
+      if ((Number(item.stock) || 0) <= 0) {
+        playPosScannerBeep('error');
+        showToast(`Bakhaarka "${item.name}" waa dhammaaday (0 ${getBaseUnitShort(item)}).`, 'warning');
+        const input = document.getElementById('pos-inventory-search');
+        if (input) {
+          input.value = '';
+          filterPosInventoryTable('');
+          input.focus();
+        }
+        return false;
+      }
+
+      const unitKey = getRequestedUnitKeyForSku(item.sku);
+      const unitMeta = getUnitMeta(item, unitKey);
+      const qtyToAdd = 1;
+      const baseToAdd = roundStock(qtyToAdd * unitMeta.factor);
+      const discountPct = getRequestedDiscountPctForSku(item.sku);
+      const taxPct = getRequestedTaxPctForSku(item.sku);
+      if (!appState.posCart) appState.posCart = [];
+      const reservedBase = getCartReservedBaseStockForSku(item.sku);
+
+      if (roundStock(reservedBase + baseToAdd) > roundStock(item.stock)) {
+        playPosScannerBeep('error');
+        showToast(`Bakhaarka "${item.name}" waxaa ku haray ${formatStockDisplay(item)} (dambiisha: ${formatStockNumber(reservedBase)} ${getBaseUnitShort(item)}).`, 'warning');
+        return false;
+      }
+
+      const existingLine = appState.posCart.find(l => l.sku === item.sku && (l.unitKey || getDefaultUnitKeyForCategory(item)) === unitMeta.key);
+      const unitCost = roundMoney((Number(item.cost) || 0) * unitMeta.factor);
+      const unitPrice = roundMoney((Number(item.price) || 0) * unitMeta.factor);
+
+      if (existingLine) {
+        existingLine.qty = roundStock(existingLine.qty + qtyToAdd);
+        existingLine.baseQty = roundStock(existingLine.qty * unitMeta.factor);
+        existingLine.unitCost = unitCost;
+        existingLine.unitPrice = unitPrice;
+        if (discountPct > 0) existingLine.discountPct = discountPct;
+        existingLine.taxPct = taxPct;
+      } else {
+        appState.posCart.push({
+          sku: item.sku,
+          barcode: item.barcode || '',
+          name: item.name,
+          category: item.category || (isRaashiinCategory(item) ? 'Raashiin' : 'Qalab'),
+          packType: getItemPackType(item),
+          packSize: getItemPackSize(item),
+          packCount: getItemPackCount(item),
+          unitKey: unitMeta.key,
+          unitLabel: unitMeta.short,
+          unitFactor: unitMeta.factor,
+          qty: qtyToAdd,
+          baseQty: baseToAdd,
+          unitCost,
+          unitPrice,
+          discountPct,
+          taxPct
+        });
+      }
+
+      playPosScannerBeep('success');
+      scheduleAutoSave(true);
+      pushRealtimeDatabaseUpdate('barcode-scan-add-cart');
+      showToast(`✓ Scan: ${item.name} (+1 ${unitMeta.short} • ${formatMoney(unitPrice)})`, 'success');
+      renderProcurementTab(document.getElementById('ws-content-area'));
+      requestAnimationFrame(() => {
+        const nextSearch = document.getElementById('pos-inventory-search');
+        if (nextSearch) {
+          nextSearch.value = '';
+          filterPosInventoryTable('');
+          nextSearch.focus();
+        }
+      });
+      return true;
+    }
+
+    // Zero-dependency SVG barcode renderer (Code-128 Subset B) for label printing
+    function renderCode128BarcodeSvg(rawValue, options = {}) {
+      const text = String(rawValue || '').trim();
+      if (!text) return '';
+      const patterns = [
+        '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213',
+        '221312','231212','112232','122132','122231','113222','123122','123221','223211','221132',
+        '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211',
+        '212123','212321','232121','111323','131123','131321','112313','132113','132311','211313',
+        '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331',
+        '231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+        '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214',
+        '112412','122114','122411','142112','142211','241211','221114','413111','241112','134111',
+        '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141',
+        '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
+        '114131','311141','411131','211412','211214','211232','2331112'
+      ];
+      const codes = [104]; // Start Code B
+      let checksum = 104;
+      for (let i = 0; i < text.length; i++) {
+        let code = text.charCodeAt(i) - 32;
+        if (code < 0 || code > 95) code = 31; // '?' fallback
+        codes.push(code);
+        checksum += code * (i + 1);
+      }
+      codes.push(checksum % 103);
+      codes.push(106); // Stop
+
+      const barW = Number(options.barWidth) || 2;
+      const barH = Number(options.height) || 58;
+      const quiet = barW * 10;
+      let x = quiet;
+      const rects = [];
+      for (let c = 0; c < codes.length; c++) {
+        const pat = patterns[codes[c]];
+        for (let p = 0; p < pat.length; p++) {
+          const w = parseInt(pat[p], 10) * barW;
+          if (p % 2 === 0) {
+            rects.push(`<rect x="${x}" y="0" width="${w}" height="${barH}" fill="#0f172a"/>`);
+          }
+          x += w;
+        }
+      }
+      const totalW = x + quiet;
+      const safeLabel = escapeProdAttr(text);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${barH + 22}" width="100%" style="max-width:${Math.min(340, totalW)}px;height:auto;display:block;margin:0 auto;">${rects.join('')}<text x="${totalW / 2}" y="${barH + 17}" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14" font-weight="700" letter-spacing="2" fill="#0f172a">${safeLabel}</text></svg>`;
+    }
+
+    function openBarcodeLabelModal(sku) {
+      const item = (appState.inventory || []).find(i => i.sku === sku);
+      if (!item) return;
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      if (!modal || !content) return;
+      const code = String(item.barcode || item.sku || '').trim();
+      const svgMarkup = renderCode128BarcodeSvg(code, { barWidth: 2, height: 64 });
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4 no-print">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-barcode text-indigo-600 text-lg"></i>
+            <h3 class="font-display font-extrabold text-lg text-slate-900">Sumadda Barcode-ka Alaabta</h3>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <div id="xogmaal-barcode-print-area" class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center space-y-2">
+          <div class="font-display font-extrabold text-base text-slate-900">${escapeProdAttr(item.name || '')}</div>
+          <div class="text-sm font-extrabold text-emerald-700">${formatMoney(item.price)} <span class="text-xs font-semibold text-slate-500">/${getBaseUnitShort(item)}</span></div>
+          <div class="pt-2">${svgMarkup}</div>
+          <div class="text-[11px] font-mono text-slate-400">SKU: ${escapeProdAttr(item.sku || '')}${item.barcode ? '' : ' (Barcode ma leh — SKU ayaa la adeegsaday)'}</div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-4 no-print">
+          <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Xir</button>
+          <button type="button" onclick="printBarcodeLabelNow()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i>
+            <span>Daabac Barcode</span>
+          </button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openBarcodeLabelFromInput(codeInputId, nameInputId, priceInputId, sku = '') {
+      const codeInput = document.getElementById(codeInputId);
+      const liveCode = String(codeInput ? codeInput.value : '').trim();
+      const item = sku ? (appState.inventory || []).find(i => i.sku === sku) : null;
+      const code = liveCode || String((item && (item.barcode || item.sku)) || '').trim();
+      if (!code) {
+        showToast('Fadlan marka hore scan garee, qor, ama guji "Auto" si aad Barcode u sameyso.', 'warning');
+        if (codeInput) codeInput.focus();
+        return;
+      }
+      const nameEl = document.getElementById(nameInputId);
+      const priceEl = document.getElementById(priceInputId);
+      const prodName = String((nameEl && nameEl.value) || (item && item.name) || 'Alaab').trim();
+      const rawPrice = (priceEl && priceEl.value !== '') ? parseFloat(priceEl.value) : (item ? Number(item.price) : 0);
+      const prodPrice = Number.isFinite(rawPrice) ? rawPrice : 0;
+      const unitShort = item ? getBaseUnitShort(item) : 'xabo';
+
+      const modal = document.getElementById('pos-tx-modal');
+      const content = document.getElementById('pos-tx-modal-content');
+      if (!modal || !content) return;
+      const svgMarkup = renderCode128BarcodeSvg(code, { barWidth: 2, height: 64 });
+      content.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4 no-print">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-barcode text-indigo-600 text-lg"></i>
+            <h3 class="font-display font-extrabold text-lg text-slate-900">Sumadda Barcode-ka Alaabta</h3>
+          </div>
+          <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <div id="xogmaal-barcode-print-area" class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center space-y-2">
+          <div class="font-display font-extrabold text-base text-slate-900">${escapeProdAttr(prodName)}</div>
+          ${prodPrice > 0 ? `<div class="text-sm font-extrabold text-emerald-700">${formatMoney(prodPrice)} <span class="text-xs font-semibold text-slate-500">/${escapeProdAttr(unitShort)}</span></div>` : ''}
+          <div class="pt-2">${svgMarkup}</div>
+          <div class="text-[11px] font-mono text-slate-400">${sku ? `SKU: ${escapeProdAttr(sku)}` : 'Barcode Cusub'}</div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-4 no-print">
+          <button type="button" onclick="closePosTxModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Xir</button>
+          <button type="button" onclick="printBarcodeLabelNow()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i>
+            <span>Daabac Barcode</span>
+          </button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function printBarcodeLabelNow() {
+      const el = document.getElementById('xogmaal-barcode-print-area');
+      if (!el) return;
+      const win = window.open('', '_blank', 'width=420,height=320');
+      if (!win) {
+        window.print();
+        return;
+      }
+      win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Barcode Label</title><style>body{margin:0;padding:18px;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;background:#fff}.card{border:1px solid #cbd5e1;border-radius:10px;padding:14px 18px;text-align:center;max-width:340px;width:100%}@media print{body{padding:0}.card{border:none}}</style></head><body><div class="card">${el.innerHTML}</div><script>window.onload=function(){window.print();}<\/script></body></html>`);
+      win.document.close();
+    }
+
+    // Global Hardware HID Barcode Scanner Listener (active on POS screen only)
+    if (!window._xogmaalBarcodeScannerBound) {
+      window._xogmaalBarcodeScannerBound = true;
+      let _scanBuf = '';
+      let _scanLastTs = 0;
+      document.addEventListener('keydown', (e) => {
+        if (appState.activeWorkspaceTab !== 'procurement') return;
+        const posSearch = document.getElementById('pos-inventory-search');
+        if (!posSearch) return; // Not currently on POS sub-tab
+
+        const modal = document.getElementById('pos-tx-modal');
+        if (modal && !modal.classList.contains('hidden')) return;
+
+        const target = e.target;
+        const tag = (target && target.tagName) ? target.tagName.toUpperCase() : '';
+        // If focused inside pos-inventory-search, its own Enter handler handles it cleanly
+        if (target === posSearch) return;
+        // Never intercept typing in other inputs/textareas/selects
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable)) return;
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+        const now = Date.now();
+        if (now - _scanLastTs > 90) {
+          _scanBuf = '';
+        }
+        _scanLastTs = now;
+
+        if (e.key === 'Enter') {
+          if (_scanBuf.length >= 4) {
+            const scanned = _scanBuf;
+            _scanBuf = '';
+            e.preventDefault();
+            processPosBarcodeScan(scanned);
+          } else {
+            _scanBuf = '';
+          }
+          return;
+        }
+        if (e.key && e.key.length === 1) {
+          _scanBuf += e.key;
+        }
+      });
+    }
+
     function addToPosCart(sku) {
       if (!enforceEditPermission('ku daro alaab dambiisha POS-ka')) return;
       const item = appState.inventory.find(i => i.sku === sku);
@@ -11695,6 +12156,7 @@
       } else {
         appState.posCart.push({
           sku: item.sku,
+          barcode: item.barcode || '',
           name: item.name,
           category: item.category || (isRaashiinCategory(item) ? 'Raashiin' : 'Qalab'),
           packType: getItemPackType(item),
@@ -12204,7 +12666,7 @@
     }
 
     function openEditPosTransactionModal(txId) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo rasiidhka POS-ka')) return;
+      if (!enforceEditPermission('wax ka beddelo rasiidhka POS-ka')) return;
       const tx = (appState.posTransactions || []).find(t => t.id === txId);
       if (!tx) return;
 
@@ -12288,7 +12750,7 @@
 
     function saveEditedPosTransaction(e, txId) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiyo sixidda rasiidhka POS-ka')) return;
+      if (!enforceEditPermission('keydiyo sixidda rasiidhka POS-ka')) return;
       const tx = (appState.posTransactions || []).find(t => t.id === txId);
       if (!tx) return;
 
@@ -13195,6 +13657,14 @@
               <input type="text" id="edit-vinv-cat" value="${(item.category || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
             </div>
             <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-indigo-700 mb-1"><i class="fa-solid fa-barcode mr-1"></i>Barcode (Scan ama Qor)</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" id="edit-vinv-barcode" autocomplete="off" onkeydown="handleInvBarcodeInputKeydown(event, '', '${item.sku}')" value="${escapeProdAttr(item.barcode || '')}" placeholder="Scan ama qor barcode..." class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-indigo-300 bg-white text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button type="button" onclick="generateAutoBarcode('edit-vinv-barcode')" title="Samee Barcode cusub" class="px-2.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-bold whitespace-nowrap">Auto</button>
+                <button type="button" onclick="openBarcodeLabelFromInput('edit-vinv-barcode', 'edit-vinv-name', 'edit-vinv-price', '${item.sku}')" title="Daabac sumadda Barcode-ka" class="px-2.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold"><i class="fa-solid fa-print"></i></button>
+              </div>
+            </div>
+            <div class="sm:col-span-2">
               <label class="block text-xs font-bold text-slate-700 mb-1">Shirkadda / Vendor-ka</label>
               <input type="text" id="edit-vinv-vendor" list="edit-vinv-vendor-list" value="${(item.vendorName || '').replace(/"/g, '&quot;')}" placeholder="Vendor Guud" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
               <datalist id="edit-vinv-vendor-list">
@@ -13236,6 +13706,15 @@
       if (!item) return;
 
       const name = (document.getElementById('edit-vinv-name')?.value || '').trim();
+      const newBarcode = (document.getElementById('edit-vinv-barcode')?.value || '').trim();
+      if (newBarcode) {
+        const dupItem = findInventoryItemByBarcode(newBarcode, sku);
+        if (dupItem) {
+          showToast(`Barcode-kan (${newBarcode}) waxaa horay loogu diiwaangeliyay "${dupItem.name}" (${dupItem.sku}).`, 'warning');
+          document.getElementById('edit-vinv-barcode')?.focus();
+          return;
+        }
+      }
       const category = (document.getElementById('edit-vinv-cat')?.value || '').trim() || 'Alaab Guud';
       const vendorName = (document.getElementById('edit-vinv-vendor')?.value || '').trim();
       const stock = Math.max(0, roundStock(parseFloat(document.getElementById('edit-vinv-stock')?.value || '0') || 0));
@@ -13243,6 +13722,7 @@
       const price = Math.max(0, parseFloat(document.getElementById('edit-vinv-price')?.value || '0') || 0);
 
       if (!name) return;
+      item.barcode = newBarcode;
       item.name = name;
       item.category = category;
       item.vendorName = vendorName;
@@ -13479,12 +13959,14 @@
             invItem.stock = roundStock((Number(invItem.stock) || 0) + baseReceivedQty);
             invItem.cost = baseUnitCost;
             if (baseUnitPrice > 0) invItem.price = baseUnitPrice;
+            if (it.barcode && !invItem.barcode) invItem.barcode = String(it.barcode).trim();
             if (!it.sku) it.sku = invItem.sku;
           } else {
             const newSku = it.sku || `XM-${String(appState.inventory.length + 1).padStart(3, '0')}`;
             it.sku = newSku;
             invItem = {
               sku: newSku,
+              barcode: String(it.barcode || '').trim(),
               name: it.name,
               category: it.category || 'Qalab',
               packType: it.packType || (isRaashiinCategory(it.category || 'Qalab') ? 'loor' : 'xabo'),
@@ -14378,8 +14860,8 @@
                 <h3 class="font-bold text-base text-slate-900">${emp.name}</h3>
                 <div class="flex items-center justify-between gap-2 pt-1">
                   <p class="text-xs text-slate-500">${emp.role} • ${emp.dept}</p>
-                  <button type="button" onclick="openEditEmployeeModal(${empIdx})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="no-print px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
-                    <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                  <button type="button" onclick="openEditEmployeeModal(${empIdx})" ${!canCurrentUserEdit('hr') ? 'disabled' : ''} class="no-print px-2.5 py-1 rounded-lg ${canCurrentUserEdit('hr') ? 'bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                    <i class="fa-solid ${canCurrentUserEdit('hr') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                     <span>Edit</span>
                   </button>
                 </div>
@@ -14559,8 +15041,8 @@
                     <span class="text-slate-500">AR: </span>
                     <span class="font-mono font-bold ${sum.netBalance > 0 ? 'text-amber-700' : 'text-emerald-700'}">${formatMoney(Math.max(0, sum.netBalance))}</span>
                   </div>
-                  <button type="button" onclick="openEditCustomerModal('${(c.id || c.name).replace(/'/g, "\'")}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="no-print px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
-                    <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                  <button type="button" onclick="openEditCustomerModal('${(c.id || c.name).replace(/'/g, "\'")}')" ${!canCurrentUserEdit('customers') ? 'disabled' : ''} class="no-print px-2.5 py-1 rounded-lg ${canCurrentUserEdit('customers') ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                    <i class="fa-solid ${canCurrentUserEdit('customers') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                     <span>Edit</span>
                   </button>
                 </div>
@@ -14657,8 +15139,8 @@
                     <td class="px-5 py-3 text-right font-mono text-slate-700">${formatMoney(sum.totalVolume || c.value || 0)}</td>
                     <td class="px-5 py-3 text-right font-mono font-bold ${sum.netBalance > 0 ? 'text-amber-700' : 'text-emerald-700'}">${formatMoney(Math.max(0, sum.netBalance))}</td>
                     <td class="px-5 py-3 text-right no-print">
-                      <button type="button" onclick="openEditCustomerModal('${(c.id || c.name).replace(/'/g, "\'")}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
-                        <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                      <button type="button" onclick="openEditCustomerModal('${(c.id || c.name).replace(/'/g, "\'")}')" ${!canCurrentUserEdit('customers') ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canCurrentUserEdit('customers') ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                        <i class="fa-solid ${canCurrentUserEdit('customers') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                         <span>Edit</span>
                       </button>
                     </td>
@@ -15052,8 +15534,10 @@
       const unitPrice = !isNaN(rawPrice) && rawPrice > 0 ? rawPrice : safeCost;
       if (!itemName || orderQty <= 0 || isNaN(unitCost)) return null;
       const matchedInv = (appState.inventory || []).find(i => (i.name || '').trim().toLowerCase() === itemName.toLowerCase());
+      const barcode = (document.getElementById('vo-barcode')?.value || '').trim() || (matchedInv ? (matchedInv.barcode || '') : '');
       return {
         sku: matchedInv ? matchedInv.sku : '',
+        barcode,
         name: itemName,
         category,
         packType: packCfg.packType,
@@ -15085,10 +15569,12 @@
       const qtyEl = document.getElementById('vo-qty');
       const costEl = document.getElementById('vo-unit-cost');
       const priceEl = document.getElementById('vo-unit-price');
+      const barcodeEl = document.getElementById('vo-barcode');
       if (nameEl) nameEl.value = '';
       if (qtyEl) qtyEl.value = '1';
       if (costEl) costEl.value = '';
       if (priceEl) priceEl.value = '';
+      if (barcodeEl) barcodeEl.value = '';
       updateVendorOrderLiveTotal();
       renderVendorOrderDraftList();
       showToast(`${item.name} (${formatStockNumber(item.orderQty)} ${item.unitLabel}) waa lagu daray liiska dalabka!`, 'success');
@@ -15127,7 +15613,10 @@
         return `
           <tr class="hover:bg-amber-50/40">
             <td class="px-3 py-2 text-[11px] font-bold text-slate-400">${idx + 1}</td>
-            <td class="px-3 py-2 text-xs font-bold text-slate-900">${it.name}</td>
+            <td class="px-3 py-2 text-xs font-bold text-slate-900">
+              <div>${it.name}</div>
+              ${it.barcode ? `<div class="text-[10px] text-indigo-600 font-mono font-semibold mt-0.5"><i class="fa-solid fa-barcode mr-1"></i>${escapeProdAttr(it.barcode)}</div>` : ''}
+            </td>
             <td class="px-3 py-2 text-[11px] text-slate-600">${it.category} • ${getPackTypeLabel(it.packType)}</td>
             <td class="px-3 py-2 text-[11px] font-semibold text-emerald-700">${it.unitLabel || getBaseUnitShort(it)}</td>
             <td class="px-3 py-2 text-xs font-bold text-center text-slate-900">${formatStockNumber(it.orderQty)}</td>
@@ -15307,8 +15796,8 @@
                     <span class="text-slate-500">AP: </span>
                     <span class="font-mono font-bold ${sum.netBalance > 0 ? 'text-rose-700' : 'text-emerald-700'}">${formatMoney(Math.max(0, sum.netBalance))}</span>
                   </div>
-                  <button type="button" onclick="openEditVendorModal('${v.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="no-print px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
-                    <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                  <button type="button" onclick="openEditVendorModal('${v.id}')" ${!canCurrentUserEdit('vendors') ? 'disabled' : ''} class="no-print px-2.5 py-1 rounded-lg ${canCurrentUserEdit('vendors') ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                    <i class="fa-solid ${canCurrentUserEdit('vendors') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                     <span>Edit</span>
                   </button>
                 </div>
@@ -15508,9 +15997,17 @@
                 </div>
               </div>
 
-              <div class="lg:col-span-8">
+              <div class="lg:col-span-4">
                 <label class="block text-xs font-bold text-slate-700 mb-1">Faahfaahin / Notes</label>
                 <input type="text" id="vo-notes" placeholder="Qoraal kooban oo ku saabsan dalabka..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div class="lg:col-span-4">
+                <label for="vo-barcode" class="block text-xs font-bold text-indigo-700 mb-1"><i class="fa-solid fa-barcode mr-1"></i>Barcode (Scan ama Qor)</label>
+                <div class="flex items-center gap-1.5">
+                  <input type="text" id="vo-barcode" autocomplete="off" onkeydown="handleInvBarcodeInputKeydown(event, 'vo-notes', '')" placeholder="Scan ama qor barcode..." class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-indigo-300 bg-white text-xs font-mono font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button type="button" onclick="generateAutoBarcode('vo-barcode')" title="Samee Barcode EAN-13 si otomaatig ah" class="px-2.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-bold whitespace-nowrap">Auto</button>
+                  <button type="button" onclick="openBarcodeLabelFromInput('vo-barcode', 'vo-item-name', 'vo-unit-price', '')" title="Daabac sumadda Barcode-ka" class="px-2.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold"><i class="fa-solid fa-print"></i></button>
+                </div>
               </div>
               <div class="lg:col-span-4 flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
                 <div>
@@ -16929,7 +17426,7 @@
                   const hasByOut = Boolean(b.byName && (Number(b.byQty) || 0) > 0);
                   const extraByList = getExtraByproductsFromBatch(b);
                   const isHarvested = isFactory || hasFarmBatchOutput(b);
-                  const canEditRow = isFactory ? isCurrentUserSuperOrAdmin() : (canEditItem || isCurrentUserSuperOrAdmin());
+                  const canEditRow = Boolean(canEditItem || isCurrentUserSuperOrAdmin());
                   return `
                     <tr class="${rowBeingEdited ? 'bg-indigo-50/80 ring-1 ring-inset ring-indigo-300' : 'hover:bg-slate-50'}">
                       <td class="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">${b.date || '—'}</td>
@@ -17034,7 +17531,7 @@
     }
 
     function syncAllProducedInventoryStocks(silent = false) {
-      if (!silent && !enforceAdminOnlyEdit('saxdo tirada bakhaarka waxsoosaarka')) return;
+      if (!silent && !enforceEditPermission('saxdo tirada bakhaarka waxsoosaarka')) return;
       const mismatches = getProducedStockMismatches();
       if (mismatches.length === 0) {
         if (!silent) showToast('Tirada alaabta waxsoosaarka ee bakhaarka waa sax!', 'success');
@@ -17309,7 +17806,7 @@
       const batchType = b.type || 'factory';
       const isFactory = batchType === 'factory';
       if (isFactory) {
-        if (!enforceAdminOnlyEdit('keydiso isbeddelka waxsoosaarka')) return;
+        if (!enforceEditPermission('keydiso isbeddelka waxsoosaarka')) return;
       } else {
         if (!enforceEditPermission('keydiso isbeddelka dalagga')) return;
       }
@@ -17588,7 +18085,7 @@
       if (!b) return;
       const isFactory = (b.type || 'factory') === 'factory';
       if (isFactory) {
-        if (!enforceAdminOnlyEdit('wax ka beddelo diiwaanka waxsoosaarka')) return;
+        if (!enforceEditPermission('wax ka beddelo diiwaanka waxsoosaarka')) return;
       } else {
         if (!enforceEditPermission('wax ka beddelo diiwaanka dalagga')) return;
       }
@@ -17738,7 +18235,7 @@
     }
 
     function openEditTraining(trainingId) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo diiwaanka tababarka')) return;
+      if (!enforceEditPermission('wax ka beddelo diiwaanka tababarka')) return;
       appState._editingTrainingId = trainingId;
       appState.activeEduSubTab = 'training';
       renderEducationProductionTab(document.getElementById('ws-content-area'), 'education');
@@ -17804,7 +18301,7 @@
       e.preventDefault();
       const editing = getActiveEditingTraining();
       if (editing) {
-        if (!enforceAdminOnlyEdit('keydiso isbeddelka tababarka')) return;
+        if (!enforceEditPermission('keydiso isbeddelka tababarka')) return;
       } else {
         if (!enforceEditPermission('diiwaan geliso tababar shaqaale')) return;
       }
@@ -18298,8 +18795,8 @@
                     <td class="px-4 py-3 font-mono text-xs font-bold text-indigo-600">${r.journalId || '—'}</td>
                     <td class="px-4 py-3 text-right no-print whitespace-nowrap">
                       <div class="inline-flex items-center gap-1.5">
-                        <button type="button" onclick="openEditTraining('${r.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
-                          <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                        <button type="button" onclick="openEditTraining('${r.id}')" ${!canCurrentUserEdit() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canCurrentUserEdit() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                          <i class="fa-solid ${canCurrentUserEdit() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                           <span>Edit</span>
                         </button>
                         <button type="button" onclick="confirmDeleteEmployeeTraining('${r.id}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir">
@@ -18446,7 +18943,7 @@
     }
 
     function openEditDetailedProject(origIndex) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo mashruuca')) return;
+      if (!enforceEditPermission('wax ka beddelo mashruuca')) return;
       appState._editingProjectIndex = origIndex;
       appState.activeProdSubTab = 'add';
       renderEducationProductionTab(document.getElementById('ws-content-area'), 'production');
@@ -18456,7 +18953,7 @@
       e.preventDefault();
       const editIdx = getActiveEditingProjectIndex();
       if (editIdx >= 0) {
-        if (!enforceAdminOnlyEdit('keydiso isbeddelka mashruuca')) return;
+        if (!enforceEditPermission('keydiso isbeddelka mashruuca')) return;
       } else {
         if (!enforceEditPermission('diwaangeliso mashruuc cusub')) return;
       }
@@ -18851,8 +19348,8 @@
                   <td class="px-5 py-3"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">${escapeProdAttr(cm.templateType || 'blank')}</span></td>
                   <td class="px-5 py-3 text-right no-print whitespace-nowrap">
                     <div class="inline-flex items-center gap-1.5">
-                      <button type="button" onclick="openEditCustomModuleModal('${escapeProdAttr(cm.id)}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
-                        <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                      <button type="button" onclick="openEditCustomModuleModal('${escapeProdAttr(cm.id)}')" ${!canCurrentUserEdit() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canCurrentUserEdit() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1">
+                        <i class="fa-solid ${canCurrentUserEdit() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                         <span>Edit</span>
                       </button>
                       <button type="button" onclick="confirmDeleteCustomModule('${escapeProdAttr(cm.id)}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir Module">
@@ -18891,8 +19388,8 @@
                       ${canEditItem ? '+ Horumari +20%' : 'Edit Locked 🔒'}
                     </button>
                     <div class="inline-flex items-center gap-1.5">
-                      <button type="button" onclick="openEditDetailedProject(${origIndex})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
-                        <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                      <button type="button" onclick="openEditDetailedProject(${origIndex})" ${!canCurrentUserEdit('production') ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canCurrentUserEdit('production') ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                        <i class="fa-solid ${canCurrentUserEdit('production') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                         <span>Edit</span>
                       </button>
                       <button type="button" onclick="confirmDeleteCourseOrProject(${origIndex}, 'production')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1" title="Tirtir">
@@ -18977,8 +19474,8 @@
                     <span>Diiwaan Geli Kharash (${fin.expenses.length})</span>
                   </button>
                   <div class="inline-flex items-center gap-1.5">
-                    <button type="button" onclick="openEditDetailedProject(${origIndex})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
-                      <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                    <button type="button" onclick="openEditDetailedProject(${origIndex})" ${!canCurrentUserEdit('production') ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canCurrentUserEdit('production') ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                      <i class="fa-solid ${canCurrentUserEdit('production') ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                       <span>Edit</span>
                     </button>
                     <button type="button" onclick="confirmDeleteCourseOrProject(${origIndex}, 'production')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1" title="Tirtir">
@@ -19041,8 +19538,8 @@
                     ${canEditItem ? ((item.startDate && item.endDate) ? '+ Cusbooneysii % (Taariikh)' : '+ Horumari +20%') : 'Edit Locked 🔒'}
                   </button>
                   <div class="inline-flex items-center gap-1.5">
-                    <button type="button" onclick="openEditCourseProjectModal(${origIndex}, '${tabId}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
-                      <i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i>
+                    <button type="button" onclick="openEditCourseProjectModal(${origIndex}, '${tabId}')" ${!canCurrentUserEdit(tabId) ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canCurrentUserEdit(tabId) ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1">
+                      <i class="fa-solid ${canCurrentUserEdit(tabId) ? 'fa-pen-to-square' : 'fa-lock'}"></i>
                       <span>Edit</span>
                     </button>
                     <button type="button" onclick="confirmDeleteCourseOrProject(${origIndex}, '${tabId}')" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-[11px] font-bold inline-flex items-center gap-1" title="Tirtir">
@@ -19139,7 +19636,7 @@
     }
 
     function openEditCustomModuleModal(modId) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo module-ka cusub')) return;
+      if (!enforceEditPermission('wax ka beddelo module-ka cusub')) return;
       const mod = (appState.customModules || []).find(m => m && m.id === modId);
       if (!mod) return;
       const isBlank = !mod.templateType || mod.templateType === 'blank';
@@ -19178,7 +19675,7 @@
 
     function saveEditedCustomModule(e, modId) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiso isbeddelka module-ka')) return;
+      if (!enforceEditPermission('keydiso isbeddelka module-ka')) return;
       const mod = (appState.customModules || []).find(m => m && m.id === modId);
       if (!mod) return;
       const newName = (document.getElementById('edit-cm-name')?.value || '').trim();
@@ -19380,7 +19877,7 @@
               </thead>
               <tbody class="divide-y divide-slate-100">
                 ${mod.records.length > 0 ? mod.records.map((r, rIdx) => `
-                  <tr class="hover:bg-slate-50">${mod.fields.map(f => `<td class="px-5 py-3 font-medium text-slate-800">${r[f] || '—'}</td>`).join('')}<td class="px-5 py-3 text-right no-print whitespace-nowrap"><div class="inline-flex items-center gap-1.5"><button type="button" onclick="openEditCustomRecordModal('${mod.id}', ${rIdx})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1"><i class="fa-solid ${isCurrentUserSuperOrAdmin() ? 'fa-pen-to-square' : 'fa-lock'}"></i><span>Edit</span></button><button type="button" onclick="confirmDeleteCustomRecord('${mod.id}', ${rIdx})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir"><i class="fa-solid fa-trash-can"></i></button></div></td></tr>
+                  <tr class="hover:bg-slate-50">${mod.fields.map(f => `<td class="px-5 py-3 font-medium text-slate-800">${r[f] || '—'}</td>`).join('')}<td class="px-5 py-3 text-right no-print whitespace-nowrap"><div class="inline-flex items-center gap-1.5"><button type="button" onclick="openEditCustomRecordModal('${mod.id}', ${rIdx})" ${!canCurrentUserEdit(mod.id) ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg ${canCurrentUserEdit(mod.id) ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1"><i class="fa-solid ${canCurrentUserEdit(mod.id) ? 'fa-pen-to-square' : 'fa-lock'}"></i><span>Edit</span></button><button type="button" onclick="confirmDeleteCustomRecord('${mod.id}', ${rIdx})" ${!isCurrentUserSuperOrAdmin() ? 'disabled' : ''} class="px-2 py-1 rounded-lg ${isCurrentUserSuperOrAdmin() ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-bold inline-flex items-center gap-1" title="Tirtir"><i class="fa-solid fa-trash-can"></i></button></div></td></tr>
                 `).join('') : `<tr><td colspan="${mod.fields.length + 1}" class="px-5 py-6 text-center text-xs text-slate-400">Weli wax xog ah laguma darin.</td></tr>`}
               </tbody>
             </table>
@@ -19440,7 +19937,7 @@
     // 14B. ADMIN-ONLY RECORD EDIT MODALS (INVENTORY, CUSTOMER, VENDOR, HR, EDU/PROD, CUSTOM)
     // -----------------------------------------------------------------------
     function openEditInventoryItemModal(sku) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo alaabta bakhaarka')) return;
+      if (!enforceEditPermission('wax ka beddelo alaabta bakhaarka')) return;
       const item = (appState.inventory || []).find(i => i.sku === sku);
       if (!item) return;
       const modal = document.getElementById('pos-tx-modal');
@@ -19454,9 +19951,19 @@
           <button type="button" onclick="closePosTxModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <form onsubmit="saveEditedInventoryItem(event, '${item.sku}')" class="space-y-3.5">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Alaabta *</label>
-            <input type="text" id="einv-name" required value="${String(item.name || '').replace(/"/g, '&quot;')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Magaca Alaabta *</label>
+              <input type="text" id="einv-name" required value="${String(item.name || '').replace(/"/g, '&quot;')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-indigo-700 mb-1"><i class="fa-solid fa-barcode mr-1"></i>Barcode (Scan ama Qor)</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" id="einv-barcode" autocomplete="off" onkeydown="handleInvBarcodeInputKeydown(event, '', '${item.sku}')" value="${escapeProdAttr(item.barcode || '')}" placeholder="Scan ama qor barcode..." class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-indigo-300 bg-white text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button type="button" onclick="generateAutoBarcode('einv-barcode')" title="Samee Barcode cusub" class="px-2.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-bold whitespace-nowrap">Auto</button>
+                <button type="button" onclick="openBarcodeLabelFromInput('einv-barcode', 'einv-name', 'einv-price', '${item.sku}')" title="Daabac sumadda Barcode-ka" class="px-2.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold"><i class="fa-solid fa-print"></i></button>
+              </div>
+            </div>
           </div>
           <div class="grid sm:grid-cols-2 gap-3">
             <div>
@@ -19525,9 +20032,19 @@
 
     function saveEditedInventoryItem(e, sku) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiyo wax-ka-beddelka alaabta')) return;
+      if (!enforceEditPermission('keydiyo wax-ka-beddelka alaabta')) return;
       const item = (appState.inventory || []).find(i => i.sku === sku);
       if (!item) return;
+      const newBarcode = (document.getElementById('einv-barcode')?.value || '').trim();
+      if (newBarcode) {
+        const dupItem = findInventoryItemByBarcode(newBarcode, sku);
+        if (dupItem) {
+          showToast(`Barcode-kan (${newBarcode}) waxaa horay loogu diiwaangeliyay "${dupItem.name}" (${dupItem.sku}).`, 'warning');
+          document.getElementById('einv-barcode')?.focus();
+          return;
+        }
+      }
+      item.barcode = newBarcode;
       item.name = document.getElementById('einv-name').value.trim();
       item.category = document.getElementById('einv-cat').value.trim() || 'Qalab';
       const editPackCfg = readPackConfigFromForm('einv', item.category);
@@ -19591,7 +20108,7 @@
     }
 
     function openEditCustomerModal(idOrName) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo macmiilka')) return;
+      if (!enforceEditPermission('wax ka beddelo macmiilka')) return;
       const c = (appState.clients || []).find(x => x.id === idOrName || x.name === idOrName);
       if (!c) return;
       const modal = document.getElementById('pos-tx-modal');
@@ -19645,7 +20162,7 @@
 
     function saveEditedCustomer(e, idOrName) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiyo wax-ka-beddelka macmiilka')) return;
+      if (!enforceEditPermission('keydiyo wax-ka-beddelka macmiilka')) return;
       const c = (appState.clients || []).find(x => x.id === idOrName || x.name === idOrName);
       if (!c) return;
       c.name = document.getElementById('ecus-name').value.trim();
@@ -19662,7 +20179,7 @@
     }
 
     function openEditVendorModal(vendorId) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo vendor-ka')) return;
+      if (!enforceEditPermission('wax ka beddelo vendor-ka')) return;
       const v = (appState.vendors || []).find(x => x.id === vendorId);
       if (!v) return;
       const modal = document.getElementById('pos-tx-modal');
@@ -19706,7 +20223,7 @@
 
     function saveEditedVendor(e, vendorId) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiyo wax-ka-beddelka vendor-ka')) return;
+      if (!enforceEditPermission('keydiyo wax-ka-beddelka vendor-ka')) return;
       const v = (appState.vendors || []).find(x => x.id === vendorId);
       if (!v) return;
       v.company = document.getElementById('evnd-company').value.trim();
@@ -19721,7 +20238,7 @@
     }
 
     function openEditEmployeeModal(empIdx) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo shaqaalaha')) return;
+      if (!enforceEditPermission('wax ka beddelo shaqaalaha')) return;
       const emp = (appState.employees || [])[empIdx];
       if (!emp) return;
       const modal = document.getElementById('pos-tx-modal');
@@ -19774,7 +20291,7 @@
 
     function saveEditedEmployee(e, empIdx) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiyo wax-ka-beddelka shaqaalaha')) return;
+      if (!enforceEditPermission('keydiyo wax-ka-beddelka shaqaalaha')) return;
       const emp = (appState.employees || [])[empIdx];
       if (!emp) return;
       emp.name = document.getElementById('eemp-name').value.trim();
@@ -19790,7 +20307,7 @@
     }
 
     function openEditCourseProjectModal(origIdx, tabId) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo koorso ama mashruuc')) return;
+      if (!enforceEditPermission('wax ka beddelo koorso ama mashruuc')) return;
       const item = (appState.coursesAndProjects || [])[origIdx];
       if (!item) return;
       const modal = document.getElementById('pos-tx-modal');
@@ -19833,7 +20350,7 @@
 
     function saveEditedCourseProject(e, origIdx, tabId) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiyo wax-ka-beddelka')) return;
+      if (!enforceEditPermission('keydiyo wax-ka-beddelka')) return;
       const item = (appState.coursesAndProjects || [])[origIdx];
       if (!item) return;
       item.title = document.getElementById('ecp-title').value.trim();
@@ -19847,7 +20364,7 @@
     }
 
     function openEditCustomRecordModal(modId, recIdx) {
-      if (!enforceAdminOnlyEdit('wax ka beddelo xogta module-kan')) return;
+      if (!enforceEditPermission('wax ka beddelo xogta module-kan')) return;
       const mod = (appState.customModules || []).find(m => m.id === modId);
       if (!mod || !mod.records[recIdx]) return;
       const rec = mod.records[recIdx];
@@ -19880,7 +20397,7 @@
 
     function saveEditedCustomRecord(e, modId, recIdx) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('keydiyo wax-ka-beddelka xogta')) return;
+      if (!enforceEditPermission('keydiyo wax-ka-beddelka xogta')) return;
       const mod = (appState.customModules || []).find(m => m.id === modId);
       if (!mod || !mod.records[recIdx]) return;
       const updated = {};
@@ -20308,12 +20825,17 @@
       const u = appState.accessUsers.find(item => item.id === userId);
       if (!u) return;
       u.canEdit = !u.canEdit;
+      if (!u.actions || typeof u.actions !== 'object') u.actions = {};
       u.actions.edit = u.canEdit;
       u.actions.create = u.canEdit;
 
+      if (typeof markPlatformCompanyModified === 'function' && u.companyId) {
+        markPlatformCompanyModified(u.companyId);
+      }
       syncWorkspaceHeader();
       renderAccessRolesTab(document.getElementById('ws-content-area'));
       scheduleAutoSave(true);
+      if (typeof pushRealtimeDatabaseUpdate === 'function') pushRealtimeDatabaseUpdate('toggle-user-edit');
       showToast(
         `${u.fullName}: Edit Permission waa ${u.canEdit ? 'LA FURAY (ON) ✓' : 'LA XIRAY (OFF) 🔒'}`,
         u.canEdit ? 'success' : 'warning'
@@ -20327,13 +20849,18 @@
       }
       const u = appState.accessUsers.find(item => item.id === userId);
       if (!u) return;
+      if (!u.actions || typeof u.actions !== 'object') u.actions = {};
       u.actions[actionKey] = !u.actions[actionKey];
       if (actionKey === 'edit') {
-        u.canEdit = u.actions.edit;
+        u.canEdit = Boolean(u.actions.edit);
+      }
+      if (typeof markPlatformCompanyModified === 'function' && u.companyId) {
+        markPlatformCompanyModified(u.companyId);
       }
       syncWorkspaceHeader();
       renderAccessRolesTab(document.getElementById('ws-content-area'));
       scheduleAutoSave(true);
+      if (typeof pushRealtimeDatabaseUpdate === 'function') pushRealtimeDatabaseUpdate('toggle-user-action');
     }
 
     function toggleUserModulePermission(userId, moduleId) {
@@ -20343,10 +20870,15 @@
       }
       const u = appState.accessUsers.find(item => item.id === userId);
       if (!u) return;
+      if (!u.modules || typeof u.modules !== 'object') u.modules = {};
       u.modules[moduleId] = !u.modules[moduleId];
+      if (typeof markPlatformCompanyModified === 'function' && u.companyId) {
+        markPlatformCompanyModified(u.companyId);
+      }
       renderWorkspaceSidebarModules();
       renderAccessRolesTab(document.getElementById('ws-content-area'));
       scheduleAutoSave(true);
+      if (typeof pushRealtimeDatabaseUpdate === 'function') pushRealtimeDatabaseUpdate('toggle-user-module');
     }
 
     function toggleUserActiveStatus(userId) {
@@ -21416,13 +21948,13 @@
                     </td>
                     <td class="px-4 py-3.5">
                       <select onchange="changePlatformCompanyPlan('${c.id}', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
-                        <option value="demo" ${c.plan === 'demo' ? 'selected' : ''}>Tijaabo (Demo — $0 / 1 Bil)</option>
+                        <option value="demo" ${String(c.plan || '').trim().toLowerCase() === 'demo' ? 'selected' : ''}>Tijaabo (Demo — $0 / 1 Bil)</option>
                         ${['normal', 'advance', 'super'].map(k => {
                           const e = getEffectivePlanPrice(k, isYearlyComp);
                           const lbl = e.disc > 0
                             ? `${PLANS[k].name} ($${fmtSubPrice(e.finalPrice)} • -${e.disc}%)`
                             : `${PLANS[k].name} ($${fmtSubPrice(e.finalPrice)})`;
-                          return `<option value="${k}" ${c.plan === k ? 'selected' : ''}>${lbl}</option>`;
+                          return `<option value="${k}" ${String(c.plan || '').trim().toLowerCase() === k ? 'selected' : ''}>${lbl}</option>`;
                         }).join('')}
                       </select>
                     </td>
@@ -21623,19 +22155,47 @@
       });
 
       appState.userDataById[compId] = createEmptyWorkspaceData(compId, ownerName, name, '', plan);
+      markPlatformCompanyModified(compId);
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('platform-add-company');
       showToast(`Shirkadda "${name}" waa la diiwaangeliyay!`, 'success');
       renderPlatformAdminModalContent();
     }
 
+    function markPlatformCompanyModified(companyId, timestamp) {
+      if (!companyId) return 0;
+      if (!appState.companyModifiedAt || typeof appState.companyModifiedAt !== 'object') {
+        appState.companyModifiedAt = {};
+      }
+      const comp = (appState.companies || []).find(c => c.id === companyId);
+      const rec = (appState.userDataById && appState.userDataById[companyId]) ? appState.userDataById[companyId] : null;
+      const prevTs = Math.max(
+        Number(comp && comp._updatedAt) || 0,
+        Number(appState.companyModifiedAt[companyId]) || 0,
+        Number(rec && rec._updatedAt) || 0
+      );
+      const nowTs = Math.max(Number(timestamp) || Date.now(), prevTs + 1);
+      if (comp) comp._updatedAt = nowTs;
+      appState.companyModifiedAt[companyId] = nowTs;
+      if (rec) rec._updatedAt = nowTs;
+      if (typeof XogmaalScaleEngine !== 'undefined' && typeof XogmaalScaleEngine.markCompanyDirty === 'function') {
+        XogmaalScaleEngine.markCompanyDirty(companyId);
+      }
+      if (typeof setHasUnsyncedLocalDataChange === 'function') {
+        setHasUnsyncedLocalDataChange(true);
+      }
+      return nowTs;
+    }
+
     function changePlatformCompanyPlan(companyId, newPlan) {
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
+      const normalizedPlan = String(newPlan || '').trim().toLowerCase();
+      if (!PLANS[normalizedPlan]) return;
       loadSavedPlanPricing();
-      comp.plan = newPlan;
+      comp.plan = normalizedPlan;
       comp.subscriptionUpdatedAt = new Date().toISOString();
-      if (newPlan === 'demo') {
+      if (normalizedPlan === 'demo') {
         const todayIso = new Date().toISOString().slice(0, 10);
         const expDate = new Date();
         expDate.setDate(expDate.getDate() + 30);
@@ -21650,7 +22210,7 @@
         comp.demoExpiresAt = expIso;
         comp.nextDueDate = expIso;
       } else {
-        const eff = getEffectivePlanPrice(newPlan, comp.billingCycle === 'yearly');
+        const eff = getEffectivePlanPrice(normalizedPlan, comp.billingCycle === 'yearly');
         comp.isDemo = false;
         if (comp.billingStatus === 'demo') comp.billingStatus = 'paid';
         comp.demoExpiresAt = '';
@@ -21659,13 +22219,41 @@
         comp.discountLabel = eff.label;
         comp.subscriptionPrice = eff.finalPrice;
       }
-      if (appState.userDataById[companyId]) {
-        appState.userDataById[companyId].selectedPlan = newPlan;
+      if (!appState.userDataById || typeof appState.userDataById !== 'object') {
+        appState.userDataById = {};
       }
+      if (appState.userDataById[companyId]) {
+        appState.userDataById[companyId].selectedPlan = normalizedPlan;
+        appState.userDataById[companyId].subscriptionPrice = comp.subscriptionPrice;
+        appState.userDataById[companyId].basePrice = comp.basePrice;
+        appState.userDataById[companyId].discountPct = comp.discountPct;
+        appState.userDataById[companyId].discountLabel = comp.discountLabel;
+        appState.userDataById[companyId].subscriptionUpdatedAt = comp.subscriptionUpdatedAt;
+      }
+      const activeUser = (typeof getCurrentAccessUser === 'function') ? getCurrentAccessUser() : null;
+      const activeCompany = (typeof getUserCompany === 'function') ? getUserCompany(activeUser) : null;
+      if (activeCompany && activeCompany.id === companyId) {
+        appState.selectedPlan = normalizedPlan;
+        if (typeof selectPlan === 'function') selectPlan(normalizedPlan);
+        const limit = PLANS[normalizedPlan].maxModules;
+        if (typeof limit === 'number' && Array.isArray(appState.enabledModules) && appState.enabledModules.length > limit) {
+          appState.enabledModules = appState.enabledModules.slice(0, limit);
+        }
+        if (normalizedPlan === 'super' && Array.isArray(appState.enabledModules) && !appState.enabledModules.includes('access_roles')) {
+          appState.enabledModules.push('access_roles');
+        }
+        if (typeof snapshotCurrentUserWorkspaceData === 'function' && appState.currentSessionUserId) {
+          snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+        }
+        if (typeof syncWorkspaceHeader === 'function') syncWorkspaceHeader();
+        if (typeof renderWorkspaceSidebarModules === 'function') renderWorkspaceSidebarModules();
+        if (typeof updatePricingUI === 'function') updatePricingUI();
+      }
+      markPlatformCompanyModified(companyId);
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('platform-change-plan');
-      const priceLabel = newPlan === 'demo' ? 'Bilaash • 1 Bil' : `$${Number.isInteger(comp.subscriptionPrice) ? comp.subscriptionPrice : Number(comp.subscriptionPrice || 0).toFixed(2)}`;
-      showToast(`Xirmada ${comp.name} waxaa laga dhigay ${PLANS[newPlan].name} (${priceLabel}).`, 'info');
+      const priceLabel = normalizedPlan === 'demo' ? 'Bilaash • 1 Bil' : `$${Number.isInteger(comp.subscriptionPrice) ? comp.subscriptionPrice : Number(comp.subscriptionPrice || 0).toFixed(2)}`;
+      showToast(`Xirmada ${comp.name} waxaa laga dhigay ${PLANS[normalizedPlan].name} (${priceLabel}).`, 'info');
       renderPlatformAdminModalContent();
     }
 
@@ -21699,7 +22287,10 @@
           appState.userDataById[c.id].discountLabel = eff.label;
           appState.userDataById[c.id].subscriptionUpdatedAt = nowIso;
         }
-        if (changed) updatedCount++;
+        if (changed) {
+          markPlatformCompanyModified(c.id);
+          updatedCount++;
+        }
       });
 
       if (typeof updatePricingUI === 'function') updatePricingUI();
@@ -21737,6 +22328,7 @@
         comp.lastPaidDate = new Date().toISOString().slice(0, 10);
       }
       comp.nextDueDate = newExpiryIso;
+      markPlatformCompanyModified(companyId);
 
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate(isDemo ? 'platform-extend-demo' : 'platform-mark-paid');
@@ -21752,6 +22344,7 @@
       const comp = (appState.companies || []).find(c => c.id === companyId);
       if (!comp) return;
       comp.billingStatus = 'overdue';
+      markPlatformCompanyModified(companyId);
       scheduleAutoSave(true);
       pushRealtimeDatabaseUpdate('platform-mark-overdue');
       showToast(`${comp.name} waxaa lagu calaamadeeyay Overdue.`, 'warning');
@@ -21764,6 +22357,7 @@
       comp.status = 'suspended';
       comp.active = false;
       comp.suspensionReason = 'Lacagta subscription-ka bisha lama bixin wakhtigii loogu talagalay.';
+      markPlatformCompanyModified(companyId);
 
       const curUser = getCurrentAccessUser();
       if (curUser && curUser.companyId === companyId) {
@@ -21781,6 +22375,7 @@
       comp.status = 'terminated';
       comp.active = false;
       comp.suspensionReason = 'Rukhsadda shirkadda gebi ahaan waa la joojiyay (Terminated).';
+      markPlatformCompanyModified(companyId);
 
       const curUser = getCurrentAccessUser();
       if (curUser && curUser.companyId === companyId) {
@@ -23516,6 +24111,9 @@
       }
 
       snapshotCurrentUserWorkspaceData(appState.currentSessionUserId);
+      if (activeCompany && activeCompany.id) {
+        markPlatformCompanyModified(activeCompany.id);
+      }
       syncWorkspaceHeader();
       renderWorkspaceSidebarModules();
       switchWorkspaceTab(appState.activeWorkspaceTab);
@@ -26158,7 +26756,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     }
 
     function spPostActiveServicesForMonth() {
-      if (!enforceAdminOnlyEdit('ku darto sheyada iyo adeegyada active-ka ah Journal-ka')) return;
+      if (!enforceEditPermission('ku darto sheyada iyo adeegyada active-ka ah Journal-ka')) return;
       const month = document.getElementById('sp-srv-post-month')?.value || new Date().toISOString().slice(0, 7);
       appState._spServicePostMonth = month;
       const posted = spAutoPostActiveServiceJournals(month);
@@ -26172,7 +26770,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     }
 
     function spSyncAllToJournal() {
-      if (!enforceAdminOnlyEdit('isku-xirto dhammaan xogta Adeeg Bixiye iyo Journal-ka')) return;
+      if (!enforceEditPermission('isku-xirto dhammaan xogta Adeeg Bixiye iyo Journal-ka')) return;
       const sp = getSPData();
       let synced = 0;
       sp.members.forEach(m => { if (m && Number(m.regFee) > 0 && !m.journalId) { upsertSPMemberRegJournal(m); synced++; } });
@@ -26252,7 +26850,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     // --- ACHIEVEMENTS ---
     function spSaveAchievement(e) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('ku darto ama beddesho guulaha')) return;
+      if (!enforceEditPermission('ku darto ama beddesho guulaha')) return;
       const sp = getSPData();
       const editId = document.getElementById('sp-ach-edit-id')?.value || '';
       const title = (document.getElementById('sp-ach-title')?.value || '').trim();
@@ -26373,7 +26971,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     }
 
     function spStartEditMember(id) {
-      if (!enforceAdminOnlyEdit('wax ka beddesho xubin')) return;
+      if (!enforceEditPermission('wax ka beddesho xubin')) return;
       appState._spEditingMemberId = id;
       renderServiceProviderTab(document.getElementById('ws-content-area'));
     }
@@ -26486,7 +27084,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     }
 
     function spToggleServiceStatus(id) {
-      if (!enforceAdminOnlyEdit('beddesho xaaladda shey ama adeeg')) return;
+      if (!enforceEditPermission('beddesho xaaladda shey ama adeeg')) return;
       const sp = getSPData();
       const target = sp.services.find(sv => sv && sv.id === id);
       if (!target) return;
@@ -26504,7 +27102,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     }
 
     function spStartEditService(id) {
-      if (!enforceAdminOnlyEdit('wax ka beddesho shey ama adeeg')) return;
+      if (!enforceEditPermission('wax ka beddesho shey ama adeeg')) return;
       appState._spEditingServiceId = id;
       renderServiceProviderTab(document.getElementById('ws-content-area'));
     }
@@ -26546,7 +27144,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
 
     // --- BILLING ---
     function spGenerateMonthlyBills() {
-      if (!enforceAdminOnlyEdit('soo saarto biilasha bisha')) return;
+      if (!enforceEditPermission('soo saarto biilasha bisha')) return;
       const sp = getSPData();
       const month = document.getElementById('sp-billing-month')?.value || new Date().toISOString().slice(0, 7);
       appState._spBillingMonth = month;
@@ -26867,7 +27465,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     // --- EXPENSES & VOUCHERS ---
     function spSaveExpense(e) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('diiwaangeliso ama beddesho foojar kharash')) return;
+      if (!enforceEditPermission('diiwaangeliso ama beddesho foojar kharash')) return;
       const sp = getSPData();
       const editId = document.getElementById('sp-exp-edit-id')?.value || '';
       const payee = (document.getElementById('sp-exp-payee')?.value || '').trim();
@@ -26906,7 +27504,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     }
 
     function spStartEditExpense(id) {
-      if (!enforceAdminOnlyEdit('wax ka beddesho foojar')) return;
+      if (!enforceEditPermission('wax ka beddesho foojar')) return;
       appState._spEditingExpId = id;
       renderServiceProviderTab(document.getElementById('ws-content-area'));
     }
@@ -26943,7 +27541,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
 
     // --- SUMMARY REPORT & INLINE EDIT MODALS (RECEIPTS / BILLS) ---
     function spOpenEditReceiptModal(id) {
-      if (!enforceAdminOnlyEdit('wax ka beddesho rasiid')) return;
+      if (!enforceEditPermission('wax ka beddesho rasiid')) return;
       const rec = getSPData().receipts.find(x => x && x.id === id);
       if (!rec) return;
       const modal = document.getElementById('pos-tx-modal');
@@ -26998,7 +27596,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
 
     function spSaveEditedReceipt(e, id) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('wax ka beddesho rasiid')) return;
+      if (!enforceEditPermission('wax ka beddesho rasiid')) return;
       const sp = getSPData();
       const rec = sp.receipts.find(x => x && x.id === id);
       if (!rec) return;
@@ -27021,7 +27619,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     }
 
     function spOpenEditBillModal(id) {
-      if (!enforceAdminOnlyEdit('wax ka beddesho biil')) return;
+      if (!enforceEditPermission('wax ka beddesho biil')) return;
       const bill = getSPData().bills.find(x => x && x.id === id);
       if (!bill) return;
       const modal = document.getElementById('pos-tx-modal');
@@ -27071,7 +27669,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
 
     function spSaveEditedBill(e, id) {
       e.preventDefault();
-      if (!enforceAdminOnlyEdit('wax ka beddesho biil')) return;
+      if (!enforceEditPermission('wax ka beddesho biil')) return;
       const sp = getSPData();
       const bill = sp.bills.find(x => x && x.id === id);
       if (!bill) return;
@@ -27092,7 +27690,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
     }
 
     function spEditSummaryRow(rawType, id) {
-      if (!enforceAdminOnlyEdit('wax ka beddesho dhaqdhaqaaqan')) return;
+      if (!enforceEditPermission('wax ka beddesho dhaqdhaqaaqan')) return;
       if (rawType === 'receipt') spOpenEditReceiptModal(id);
       else if (rawType === 'bill') spOpenEditBillModal(id);
       else if (rawType === 'member') {
